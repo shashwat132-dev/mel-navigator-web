@@ -2586,10 +2586,13 @@ function renderAll(){
   $("backBtn").setAttribute("aria-label", backLabel ? "Back to " + backLabel : "Back");
   $("backTo").textContent = backLabel ? "to " + backLabel : "Home";
   $("backCur").textContent = viewLabel(Object.assign({}, view, {scrollY:0}));
-  /* On a single selected ops procedure, Home sits beside Back and a
-     smaller "All ops procedures" sits at the right of the top bar. */
+  /* Home sits beside Back on every view except plain Home itself —
+     MEL item details, search results, lists, reader and saved alike —
+     so it is always one tap away. On a single selected ops procedure a
+     smaller "All ops procedures" also sits at the right of the top bar. */
   var opsSelected = view.tab === "procedures" && !view.detailStack.length && !!view.procRef;
-  $("homeBtn").hidden = !opsSelected;
+  var onHome = view.tab === "home" && !view.detailStack.length && !view.searchQuery;
+  $("homeBtn").hidden = onHome;
   $("allOpsBtn").hidden = !opsSelected;
   $("backCur").style.display = opsSelected ? "none" : "";
   $("noticeBox").innerHTML = state.notice
