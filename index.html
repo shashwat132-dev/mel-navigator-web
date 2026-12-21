@@ -71,8 +71,8 @@ h1,h2,h3,h4,p{margin:0}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;border-top:1px solid var(--border);
   background:var(--surface);
   padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
-.tabbar-inner{max-width:48rem;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr)}
-.tabbar button{padding:.75rem 0;font-size:.8125rem;font-weight:600;color:var(--dim)}
+.tabbar-inner{max-width:48rem;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+.tabbar button{padding:.75rem .1rem;font-size:.8125rem;font-weight:600;color:var(--dim);white-space:nowrap}
 .tabbar button.active{color:var(--accent)}
 /* home */
 .view{padding-top:.75rem}
@@ -127,6 +127,7 @@ details.ata-filter>summary::-webkit-details-marker{display:none}
 .pdf-btn{flex:none;border:1px solid var(--border);border-radius:.5rem;padding:.25rem .6rem;
   font-size:.875rem;font-weight:600}
 .show-more{margin-top:.75rem;width:100%}
+.browse-btn{margin-top:1rem;width:100%;padding:.75rem 1rem}
 /* item detail */
 .detail-head{display:flex;align-items:center;gap:.5rem}
 .verify-btn{flex:none;border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
@@ -425,7 +426,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
 <nav class="tabbar" id="tabbar" aria-label="MEL navigator sections" hidden>
   <div class="tabbar-inner">
     <button type="button" data-act="tab" data-tab="home">Home</button>
-    <button type="button" data-act="tab" data-tab="items">Items</button>
+    <button type="button" data-act="tab" data-tab="items">MEL Items</button>
     <button type="button" data-act="tab" data-tab="procedures" aria-label="Operational procedures (o)">Ops</button>
     <button type="button" data-act="tab" data-tab="read">Read</button>
     <button type="button" data-act="tab" data-tab="saved">Saved</button>
@@ -482,7 +483,7 @@ var state = {
   items:[], ecam:[], outline:[], pageTexts:[], pageAta:[],
   itemsByNumber:{}, stats:null,
   notice:"", uploadError:"", loading:false, cancelLoad:false, abortDownload:null,
-  contentsFilter:"", detailNumber:"", detailVariant:0, detailFocusKey:"", pendingCondScroll:"",
+  contentsFilter:"", itemsBrowseOpen:false, detailNumber:"", detailVariant:0, detailFocusKey:"", pendingCondScroll:"",
   pendingProcScroll:false, procVariant:0, procVariantKey:"",
   zoom:1, bookmarkFormOpen:false, bookmarkLabel:"", bookmarkNote:"",
   replaceOpen:false, confirmDelete:false, savedError:"",
@@ -1544,9 +1545,31 @@ function itemsHtml(){
   var anyFilter = filter.ata || filter.category || filter.query ||
     filter.favouritesOnly || filter.placardOnly || filter.procedure;
 
-  var html = '<section class="view"><h2 style="font-size:1rem;font-weight:700">MEL items' +
+  /* MEL Items is where a selected item opens (see openItem). Tapping the
+     tab itself lands clean: a prompt plus recent/favourite items, with
+     the full filtered browse behind one toggle. A filter arriving from
+     elsewhere (Home category buttons) shows its list straight away. */
+  var showBrowse = anyFilter || state.itemsBrowseOpen;
+  var html = '<section class="view"><h2 style="font-size:1rem;font-weight:700">MEL Items' +
     (filter.ata ? " · ATA " + esc(filter.ata) + " " + esc(ATA_LABEL[filter.ata] || "") : "") +
     (filter.category ? " · Cat " + esc(filter.category) : "") + "</h2>";
+  if (!showBrowse){
+    var favs = favouritesList().slice(0, 5);
+    var recents = globalPrefs.itemRecents.slice(0, 5);
+    html += '<p class="dim sm" style="margin-top:.4rem">Pick a MEL item from the Home search ' +
+      "or the contents list — it opens here." +
+      (extractionDone ? ' <span class="mono">' + num(state.stats.distinctItems) + " items</span> in this MEL." : "") +
+      "</p>";
+    if (recents.length) html += '<h2 class="sec">Recent</h2>' + simpleRowsHtml(recents);
+    if (favs.length) html += '<h2 class="sec">★ Favourites</h2>' + simpleRowsHtml(favs);
+    html += '<button type="button" class="btn browse-btn" data-act="items-browse" aria-expanded="false">' +
+      "Browse all items · filters ▾</button></section>";
+    return html;
+  }
+  if (!anyFilter){
+    html += '<button type="button" class="btn browse-btn" data-act="items-browse" aria-expanded="true">' +
+      "Hide browse ▴</button>";
+  }
   if (filter.query){
     html += '<button type="button" class="chip" style="margin-top:.5rem;border-color:var(--accent);color:var(--accent)" ' +
       'data-act="filter" data-key="query" data-value="" aria-label="Clear search filter ' + esc(filter.query) +
@@ -2065,7 +2088,7 @@ function contentsSectionHtml(){
   html += "</div>";
   if (!state.outline.length){
     html += '<p class="empty-note">This PDF has no embedded bookmarks/contents to extract. ' +
-      "Use Items or the home search — both work from the indexed page text.</p>";
+      "Use MEL Items or the home search — both work from the indexed page text.</p>";
   } else {
     html += '<label for="contentsFilter" class="sr-only">Filter contents</label>' +
       '<input id="contentsFilter" class="input" style="margin-top:.6rem" placeholder="Filter ' +
@@ -2134,7 +2157,7 @@ function searchResultsHtml(submitted){
     ? limited(itemResults.items.map(itemCardHtml), 8, "MEL items", "cards") +
       (itemResults.total > itemResults.items.length
         ? '<p class="dim sm" style="margin:.45rem .25rem 0">Showing first ' + itemResults.items.length +
-          " of " + num(itemResults.total) + " — refine the search or use Items filters.</p>"
+          " of " + num(itemResults.total) + " — refine the search or browse MEL Items filters.</p>"
         : "")
     : '<p class="empty-note">' + (results.ataChapter
         ? "No ATA " + results.ataChapter + " items in this MEL."
@@ -2345,6 +2368,7 @@ function loadNav(){
     for (var i = 0; i < parsed.entries.length; i++){
       var e = parsed.entries[i] || {};
       if (e.tab === "search") e.tab = "home"; /* Search tab merged into Home */
+      if (Array.isArray(e.detailStack) && e.detailStack.length) e.tab = "items"; /* item detail lives in MEL Items */
       if (tabs.indexOf(e.tab) === -1) return fallback;
       entries.push({
         tab:e.tab,
@@ -2378,7 +2402,7 @@ function viewLabel(v){
       if (v.itemsFilter.ata) return "ATA " + v.itemsFilter.ata + " items";
       if (v.itemsFilter.category) return "category " + v.itemsFilter.category + " items";
       if (v.itemsFilter.favouritesOnly) return "favourite items";
-      return "Items";
+      return "MEL Items";
     case "read": return "PDF p. " + num(v.page);
     case "saved": return "Saved";
     case "contents": return "Contents";
@@ -2471,16 +2495,22 @@ function scrollToFocusedCond(){
 }
 function openItem(number){
   if (!number) return;
-  /* Keep the condition letter (21-52-01H) in the stack so the detail
-     page can focus that condition; a plain number shows them all.
-     Same item with a different focus is a new entry, so Back returns
-     to the view you came from. */
-  if (view.detailStack[view.detailStack.length - 1] === number){
+  /* Selecting a MEL item anywhere (Home search, contents, ECAM alert,
+     Ops, Read, Saved) moves to the MEL Items tab beside Home, with the
+     item open there. Keep the condition letter (21-52-01H) in the stack
+     so the detail page can focus that condition; a plain number shows
+     them all. From inside another item (cross-reference) the stack
+     grows, so Back returns to that item; from anywhere else Back
+     returns to the view you tapped from. */
+  if (view.tab === "items" &&
+      view.detailStack[view.detailStack.length - 1] === number){
     if (/\d[A-Z]$/.test(number)) scrollToFocusedCond();
     return;
   }
   if (/\d[A-Z]$/.test(number)) state.pendingCondScroll = number;
-  navigate({detailStack:view.detailStack.concat([number])});
+  navigate({tab:"items",
+            detailStack:view.detailStack.length
+              ? view.detailStack.concat([number]) : [number]});
 }
 function jumpTo(page){
   navigate({tab:"read", detailStack:[], page:clampPage(page)});
@@ -2543,9 +2573,10 @@ function renderAll(){
     ? '<p class="notice" role="status"><span style="flex:1">' + esc(state.notice) + "</span>" +
       '<button type="button" class="x" data-act="notice-dismiss" aria-label="Dismiss">×</button></p>'
     : "";
-  var navTab = view.tab === "contents" ? "home" : view.tab;
+  var navTab = view.detailStack.length ? "items"
+    : view.tab === "contents" ? "home" : view.tab;
   Array.prototype.forEach.call($("tabbar").querySelectorAll("button"), function(btn){
-    var active = btn.getAttribute("data-tab") === navTab && !view.detailStack.length;
+    var active = btn.getAttribute("data-tab") === navTab;
     btn.classList.toggle("active", active);
     btn.setAttribute("aria-pressed", active ? "true" : "false");
   });
@@ -2675,7 +2706,7 @@ function renderReaderPage(){
   if (!state.pdf){
     stage.innerHTML = '<div class="reader-error"><p class="sm" style="color:var(--red)">' +
       "The PDF reader library could not load, so pages can't be rendered. " +
-      "Items, search and contents still work from the cached index.</p>" +
+      "MEL Items, search and contents still work from the cached index.</p>" +
       '<button type="button" class="btn" style="margin-top:.75rem" data-act="reload">Reload page</button></div>';
     $("readerStatus").textContent = "";
     return;
@@ -3175,7 +3206,10 @@ function readmeText(){
     "  each variant's applicability and steps kept separate.",
     "  (m) is shown as a plain tag carrying its AMM task/reference",
     "  (from Reference(s), or the proviso) and does not navigate.",
-    "- Items filtered by ATA / category / placard / (o) / (m) / favourites.",
+    "- Selecting a MEL item anywhere (search, contents, ECAM, Ops, Read, Saved)",
+    "  opens it in the MEL Items tab beside Home; tapping that tab itself shows",
+    "  recent/favourite items, with the full ATA / category / placard / (o) / (m) /",
+    "  favourites filtered browse behind one toggle.",
     "- ECAM alert search, including by the MEL item number an alert refers to.",
     "  A reference with a condition letter (`21-52-01H`) opens that condition",
     "  expanded and highlighted, with the item's other conditions collapsed.",
@@ -3264,6 +3298,13 @@ document.addEventListener("click", function(e){
         navigate({tab:tab, detailStack:[], procKind:"o", procRef:"", procPage:0});
       else if (tab === "home")
         navigate({tab:tab, detailStack:[], searchQuery:""});
+      else if (tab === "items"){
+        /* Tapping MEL Items itself: clean landing, filters tucked away. */
+        state.itemsBrowseOpen = false;
+        navigate({tab:tab, detailStack:[],
+                  itemsFilter:Object.assign({}, EMPTY_FILTER), itemsLimit:60});
+        renderAll();
+      }
       else navigate({tab:tab, detailStack:[]});
       break;
     }
@@ -3295,6 +3336,9 @@ document.addEventListener("click", function(e){
       view.itemsLimit = 60; syncEntryInPlace(); rerenderPreservingScroll();
       break;
     case "items-more": view.itemsLimit += 60; syncEntryInPlace(); rerenderPreservingScroll(); break;
+    case "items-browse":
+      state.itemsBrowseOpen = !state.itemsBrowseOpen;
+      rerenderPreservingScroll(); break;
     case "variant": state.detailVariant = +el.getAttribute("data-index"); rerenderPreservingScroll(); break;
     case "proc-variant": state.procVariant = +el.getAttribute("data-index"); rerenderPreservingScroll(); break;
     case "eff-toggle": {
