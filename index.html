@@ -13,12 +13,20 @@
   --bg:#e8ebf5; --surface:#ffffff; --panel:#f2f4fb; --text:#0a1030; --dim:#4d5878;
   --border:#c3cbe0; --accent:#000080; --on-accent:#ffffff;
   --indigo:#000080; --indigo-bg:#e1e7f7; --green:#147a45; --red:#c62828; --radius:14px;
+  /* effectivity: amber when only some aircraft are covered (check
+     yours is listed), green for ALL, red when it was not extracted */
+  --eff:#92400e; --eff-bg:#fef3c7; --eff-border:#d97706; --on-eff:#ffffff;
+  --eff-all:#065f46; --eff-all-bg:#d1fae5; --eff-all-border:#059669;
+  --eff-unknown:#991b1b; --eff-unknown-bg:#fee2e2; --eff-unknown-border:#dc2626;
   font-family:"Avenir Next",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 @media (prefers-color-scheme:dark){
   :root{--bg:#0a1226;--surface:#121e3a;--panel:#0d1830;--text:#e8ecf7;--dim:#9aa8c7;
   --border:#26355c;--accent:#5ea0ff;--on-accent:#04101f;--indigo:#5ea0ff;--indigo-bg:#10294d;
-  --green:#2fbf71;--red:#ff8a80;}
+  --green:#2fbf71;--red:#ff8a80;
+  --eff:#fcd34d;--eff-bg:#3a2a05;--eff-border:#f59e0b;--on-eff:#1a1200;
+  --eff-all:#6ee7b7;--eff-all-bg:#022c22;--eff-all-border:#10b981;
+  --eff-unknown:#fca5a5;--eff-unknown-bg:#450a0a;--eff-unknown-border:#ef4444;}
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -140,6 +148,8 @@ details.ata-filter>summary::-webkit-details-marker{display:none}
   .cat-A{background:#450a0a;color:#fecaca}.cat-B{background:#1e1b4b;color:#c7d2fe}
   .cat-C{background:#082f49;color:#bae6fd}.cat-D{background:#022c22;color:#a7f3d0}}
 .tag{background:var(--panel);border-radius:.4rem;padding:.1rem .4rem;font-size:.75rem;font-weight:600}
+.tag.eff-tag{border:1.5px solid var(--eff-border);background:var(--eff-bg);color:var(--eff);
+  font-size:.8125rem;font-weight:800;padding:.15rem .5rem}
 .item-foot{display:flex;align-items:center;gap:.5rem;margin-top:.4rem}
 .cond-link{flex:1;text-align:left;padding:.25rem 0;font-size:.875rem;font-weight:700;color:var(--accent)}
 .pdf-btn{flex:none;border:1px solid var(--border);border-radius:.5rem;padding:.25rem .6rem;
@@ -179,12 +189,18 @@ details.ata-filter>summary::-webkit-details-marker{display:none}
   padding:.25rem .6rem;font-size:.875rem;font-weight:600}
 .detail-num{display:block;margin-top:.5rem;font-size:1.5rem;font-weight:700;line-height:1.2;color:var(--accent)}
 .detail-title{display:block;margin-top:.1rem;font-size:1.125rem;font-weight:700;line-height:1.25}
-.variant-grid{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:.4rem}
-.variant-btn{border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
-  padding:.4rem .6rem;text-align:left;font-size:.875rem;font-weight:600;line-height:1.3}
-.variant-btn.active{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
-.variant-sub{display:block;font-size:.75rem;font-weight:400;color:var(--dim)}
-.variant-btn.active .variant-sub{color:inherit;opacity:.85}
+/* effectivity variants: picking the wrong one means reading the wrong
+   conditions, so the picker is an amber panel, not a plain row */
+.variant-box{margin-top:.75rem;border:2px solid var(--eff-border);background:var(--eff-bg);
+  border-radius:var(--radius);padding:.6rem .7rem}
+.variant-box>p{font-size:.9375rem;font-weight:800;color:var(--eff)}
+.variant-grid{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:.5rem}
+.variant-btn{border:2px solid var(--eff-border);background:var(--surface);border-radius:.5rem;
+  padding:.45rem .6rem;text-align:left;font-size:.875rem;font-weight:700;line-height:1.3}
+.variant-btn.active{border-color:var(--eff-border);background:var(--eff);color:var(--on-eff);
+  box-shadow:0 0 0 1px var(--eff-border)}
+.variant-sub{display:block;margin-top:.15rem;font-size:.8125rem;font-weight:700;color:var(--eff)}
+.variant-btn.active .variant-sub{color:inherit}
 .cond-card{border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);
   padding:.75rem;margin-top:.75rem;scroll-margin-top:4.25rem}
 .cond-card.focused{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
@@ -205,24 +221,38 @@ table.mel th{border:1px solid var(--border);background:var(--panel);padding:.4re
 table.mel td{border:1px solid var(--border);padding:.5rem .25rem;font-weight:700}
 table.mel td.catcell{background:var(--indigo-bg);font-size:1.25rem}
 table.mel td.num{font-size:1.125rem}
+/* effectivity is highlighted everywhere it appears: amber = only the
+   listed aircraft, green = ALL, red = not extracted (verify on page) */
 .eff-wrap{margin-top:.6rem}
-.eff-btn{display:flex;width:100%;align-items:center;gap:.5rem;border:1px solid var(--border);
-  background:var(--panel);border-radius:.5rem;padding:.4rem .6rem;text-align:left;font-size:.875rem;line-height:1.3}
-.eff-btn.open{border-color:var(--indigo);background:var(--indigo-bg)}
-.eff-label{flex:none;font-weight:700}
-.eff-summary{flex:1;min-width:0;font-size:13px;color:var(--dim)}
-.eff-chev{flex:none;font-weight:700;color:var(--accent)}
-.eff-note{display:none;margin-top:.5rem;border:1px solid var(--indigo);background:var(--indigo-bg);
+.eff-btn{display:flex;width:100%;align-items:center;gap:.5rem;border:2px solid var(--eff-border);
+  background:var(--eff-bg);border-radius:.5rem;padding:.55rem .7rem;text-align:left;
+  font-size:.9375rem;line-height:1.3}
+.eff-btn.open{box-shadow:0 0 0 1px var(--eff-border)}
+.eff-label{flex:none;font-weight:800;letter-spacing:.02em;text-transform:uppercase;
+  font-size:.8125rem;color:var(--eff)}
+.eff-summary{flex:1;min-width:0;font-size:.9375rem;font-weight:800;color:var(--text)}
+.eff-chev{flex:none;font-size:1.05rem;font-weight:800;color:var(--eff)}
+.eff-wrap.eff-all .eff-btn{border-color:var(--eff-all-border);background:var(--eff-all-bg)}
+.eff-wrap.eff-all .eff-btn.open{box-shadow:0 0 0 1px var(--eff-all-border)}
+.eff-wrap.eff-all .eff-label,.eff-wrap.eff-all .eff-chev{color:var(--eff-all)}
+.eff-wrap.eff-unknown .eff-btn{border-color:var(--eff-unknown-border);background:var(--eff-unknown-bg)}
+.eff-wrap.eff-unknown .eff-btn.open{box-shadow:0 0 0 1px var(--eff-unknown-border)}
+.eff-wrap.eff-unknown .eff-label,.eff-wrap.eff-unknown .eff-chev{color:var(--eff-unknown)}
+.eff-note{display:none;margin-top:.5rem;border:2px solid var(--eff-border);background:var(--eff-bg);
   border-radius:.75rem;padding:.6rem .75rem;box-shadow:0 6px 18px rgba(0,0,0,.15)}
+.eff-wrap.eff-all .eff-note{border-color:var(--eff-all-border);background:var(--eff-all-bg)}
+.eff-wrap.eff-unknown .eff-note{border-color:var(--eff-unknown-border);background:var(--eff-unknown-bg)}
 .eff-note.on{display:block}
 .eff-note-head{display:flex;align-items:flex-start;gap:.5rem}
-.eff-note-head p{flex:1;font-size:.875rem;font-weight:700;line-height:1.3}
+.eff-note-head p{flex:1;font-size:.9375rem;font-weight:800;line-height:1.3;color:var(--eff)}
+.eff-wrap.eff-all .eff-note-head p{color:var(--eff-all)}
+.eff-wrap.eff-unknown .eff-note-head p{color:var(--eff-unknown)}
 .eff-close{flex:none;margin:-.25rem -.25rem 0 0;border-radius:.4rem;padding:0 .5rem;
   font-size:1rem;font-weight:700;line-height:1.4;color:var(--dim)}
 .reg-list{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
-.reg{border:1px solid var(--border);background:var(--surface);border-radius:.4rem;
-  padding:.25rem .5rem;font-size:13px;font-weight:700}
-.eff-foot{margin-top:.6rem;border-top:1px solid var(--border);padding-top:.5rem;
+.reg{border:1.5px solid var(--eff-border);background:var(--surface);border-radius:.4rem;
+  padding:.25rem .5rem;font-size:13px;font-weight:800}
+.eff-foot{margin-top:.6rem;border-top:1px solid var(--eff-border);padding-top:.5rem;
   font-size:.75rem;line-height:1.4;color:var(--dim)}
 .eff-foot span{display:block;overflow-wrap:anywhere}
 .techlog{margin-top:.6rem;display:flex;align-items:center;gap:.5rem;background:var(--panel);
@@ -1993,9 +2023,10 @@ function itemCardHtml(item){
     (item.placard ? '<span class="tag">Placard</span>' : "") +
     (item.hasO ? '<span class="tag mono">(o)</span>' : "") +
     (item.hasM ? '<span class="tag mono">(m)</span>' : "") +
-    (item.variants > 1 ? '<span class="tag">' + item.variants + " effectivity variants</span>" : "") +
+    (item.variants > 1 ? '<span class="tag eff-tag">' + item.variants +
+      " effectivity variants — check yours</span>" : "") +
     (item.applicability && item.applicability !== "ALL"
-      ? '<span class="xs dim">' + esc(item.applicability) + "</span>" : "");
+      ? '<span class="tag eff-tag">Effectivity: ' + esc(item.applicability) + "</span>" : "");
   return '<li class="item-card">' +
     '<div class="item-top">' +
       '<button type="button" class="item-main" data-act="open-item" data-number="' + esc(item.number) +
@@ -2242,6 +2273,8 @@ function effectivityHtml(reference, variant, label){
   var regs = text.match(/VT-[A-Z]{3}/g) || [];
   var summary = label === "Applicability" && regs.length
     ? regs.length + " aircraft listed" : applicabilitySummary(text);
+  if (text === "ALL") summary = "ALL aircraft";
+  var stateCls = text === "ALL" ? " eff-all" : (!text ? " eff-unknown" : "");
   var body;
   if (text === "ALL") body = '<p class="mono" style="margin-top:.4rem;font-size:.875rem;font-weight:700">ALL aircraft</p>';
   else if (!text) body = '<p class="dim sm" style="margin-top:.4rem">' + label +
@@ -2257,7 +2290,7 @@ function effectivityHtml(reference, variant, label){
       (variant.section ? "<span>" + esc(variant.section) + " " + esc(variant.sectionTitle) + "</span>" : "") +
       (variant.ident ? '<span class="mono">Ident.: ' + esc(variant.ident) + "</span>" : "") + "</p>"
     : "";
-  return '<div class="eff-wrap">' +
+  return '<div class="eff-wrap' + stateCls + '">' +
     '<button type="button" class="eff-btn" data-act="eff-toggle" aria-expanded="false" aria-pressed="false" ' +
       'aria-label="Show ' + label.toLowerCase() + ' for ' + esc(reference) + (summary ? ": " + esc(summary) : "") + '">' +
       '<span class="eff-label">' + label + '</span>' +
@@ -2542,7 +2575,7 @@ function detailHtml(number){
   }
 
   if (data.variants.length > 1){
-    html += '<div style="margin-top:.75rem"><p class="sm" style="font-weight:600">' +
+    html += '<div class="variant-box"><p>' +
       data.variants.length + " effectivity variants — pick the one covering your aircraft:</p>" +
       '<div class="variant-grid" role="group" aria-label="Effectivity variant">' +
       data.variants.map(function(v, i){
@@ -3188,7 +3221,7 @@ function proceduresHtml(){
         });
         var variantPicker = "";
         if (procVariants.length > 1){
-          variantPicker = '<div style="margin-top:.75rem"><p class="sm" style="font-weight:600">' +
+          variantPicker = '<div class="variant-box"><p>' +
             procVariants.length +
             " effectivity variants — pick the one covering your aircraft:</p>" +
             '<div class="variant-grid" role="group" aria-label="Effectivity variant for ' +
