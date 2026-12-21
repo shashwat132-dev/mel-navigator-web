@@ -192,7 +192,8 @@ table.mel td.num{font-size:1.125rem}
 .proc{background:var(--panel);border-radius:.4rem;padding:.1rem .5rem;font-size:.875rem;font-weight:700}
 button.proc{border:1px solid var(--accent);color:var(--accent);background:var(--surface);
   border-radius:999px;padding:.35rem .75rem;font-weight:600}
-span.proc{display:inline-flex;align-items:center;border:1px solid var(--border);
+span.proc{display:inline-flex;align-items:center;max-width:100%;overflow-wrap:anywhere;
+  border:1px solid var(--border);
   color:var(--dim);background:var(--panel);border-radius:999px;padding:.35rem .75rem;font-weight:600}
 .proc-list{margin-top:.5rem}
 .proc-list>li{border-top:1px solid var(--border);content-visibility:auto;contain-intrinsic-size:auto 44px}
@@ -487,7 +488,7 @@ var state = {
   itemsByNumber:{}, stats:null,
   notice:"", uploadError:"", loading:false, cancelLoad:false, abortDownload:null,
   contentsFilter:"", detailNumber:"", detailVariant:0, detailFocusKey:"", pendingCondScroll:"",
-  pendingProcScroll:false,
+  pendingProcScroll:false, procVariant:0, procVariantKey:"",
   zoom:1, bookmarkFormOpen:false, bookmarkLabel:"", bookmarkNote:"",
   replaceOpen:false, confirmDelete:false, savedError:"",
   uploadFiles:{},     /* prefix -> File chosen in an upload panel */
@@ -1000,9 +1001,12 @@ function listItems(filter, limit){
    titled like "27-64-02A Spoiler 1 or 3". Index it once, sorted by
    reference, so (o) links open the Ops tab — landed on the tapped
    procedure, applicability in a dropdown and steps extracted from the
-   page text — instead of dumping the reader on the raw PDF page. The
-   PDF page stays one tap away as Verify. (m) is an AMM reference: it is
-   shown as a plain tag and never navigates. Maintenance entries are
+   page text — instead of dumping the reader on the raw PDF page. A
+   reference with several effectivity variants under one bookmark gets
+   a variant selector like MEL items, each variant's applicability and
+   steps kept separate. The PDF page stays one tap away as Verify.
+   (m) is an AMM reference: it is shown as a plain tag carrying the
+   extracted AMM task/reference and never navigates. Maintenance entries are
    still indexed so Contents/Search can tell them apart. */
 var PROC_RE = /^(\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z](?:\([A-Z]\))?)\s+(.+)$/;
 var procIndexCache = null, procIndexSource = null;
@@ -1098,8 +1102,16 @@ function proceduresForItem(base){
 }
 function procedureText(proc){
   /* Extracted steps: page text from this procedure's heading up to the
-     next procedure's heading, headers/footers stripped. */
-  var lastPage = proc.page + 15;
+     next procedure's heading, headers/footers stripped.
+     One bookmark can cover several effectivity variants of the same
+     reference — e.g. 27-64-02A Spoiler 1 or 3 appears twice: first for
+     400 listed aircraft (continuing onto the next page), then again
+     for VT-IKW/VT-IKX/VT-IKY with different steps. Each repeated
+     heading (followed by its own Ident./Applicable to:) therefore
+     starts a new variant, so applicability and steps are never merged
+     or mislabelled across variants. Continuation lines before the
+     repeated heading stay with the variant they continue. */
+  var lastPage = proc.page + 60;
   if (proc.nextPage) lastPage = Math.min(lastPage, proc.nextPage);
   else if (proc.sectionEndPage) lastPage = Math.min(lastPage, proc.sectionEndPage);
   if (state.doc) lastPage = Math.min(lastPage, state.doc.pageCount);
@@ -1112,7 +1124,7 @@ function procedureText(proc){
     }
     return -1;
   }
-  var out = [], endPage = proc.page;
+  var entries = [];
   for (var p = proc.page; p <= lastPage; p++){
     var lines = (state.pageTexts[p - 1] || "").split("\n");
     var start = 0, stop = lines.length;
@@ -1127,38 +1139,133 @@ function procedureText(proc){
     for (var i = start; i < stop; i++){
       var line = lines[i].trim();
       if (!line || isHeaderFooter(line)) continue;
-      if (line === proc.ref || line === proc.title) continue;
-      if (line.indexOf(proc.ref + " ") === 0 && line.indexOf(proc.title) !== -1) continue;
       if (/^\d{1,4}$/.test(line)) continue;
       if (/^(operational|maintenance) procedures$/i.test(line)) continue;
-      out.push(line);
-      endPage = p;
+      entries.push({line:line, page:p});
     }
     if (proc.nextRef && p === proc.nextPage) break;
-    if (out.length > 400) break;
+    if (entries.length > 4000) break;
   }
-  /* Applicability ("Applicable to: ALL" or a long registration list
-     wrapped over many lines) and the Ident. line are pulled out of the
-     steps so the card can show applicability as a collapsed dropdown,
-     like effectivity on MEL condition cards. */
-  var applicability = "", ident = "", steps = [], collecting = false;
-  out.forEach(function(line){
-    if (line.indexOf("Applicable to:") === 0){
-      applicability = line.slice("Applicable to:".length).trim();
-      collecting = /,$/.test(applicability);
-      return;
+  /* A heading is a reference at the start of the line whose next lines
+     carry that block's Ident./Applicable to: — a mere mention of a
+     reference inside the steps has neither, so it never splits. */
+  function headingInfo(index){
+    var m = /^(\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z](?:\([A-Z]\))?)(?:\s+(.+))?$/
+      .exec(entries[index].line);
+    if (!m) return null;
+    for (var k = index + 1; k < Math.min(index + 4, entries.length); k++){
+      var next = entries[k].line;
+      if (/^Ident\.:/.test(next) || next.indexOf("Applicable to:") === 0)
+        return {ref:m[1], title:(m[2] || "").trim()};
+      if (k > index + 2) break;
     }
-    if (/^Ident\.:/.test(line)){ ident = line.slice("Ident.:".length).trim(); return; }
-    if (collecting && /^[A-Z]{2}-[A-Z0-9]{3,}(\s*,\s*[A-Z]{2}-[A-Z0-9]{3,})*\s*,?$/.test(line)){
-      applicability += " " + line;
-      collecting = /,$/.test(line);
-      return;
+    return null;
+  }
+  var variants = [];
+  var variant = null, collecting = false;
+  function newVariant(page, title){
+    variant = {page:page, endPage:page, title:title || "", applicability:"",
+               ident:"", steps:[]};
+    variants.push(variant);
+    collecting = false;
+    return variant;
+  }
+  function variantHasContent(){
+    return variant && (variant.applicability || variant.ident || variant.steps.length);
+  }
+  newVariant(proc.page, proc.title);
+  for (var e = 0; e < entries.length; e++){
+    var entry = entries[e], text = entry.line;
+    var heading = headingInfo(e);
+    /* Same reference, allowing an effectivity suffix on either side
+       (27-64-02A vs 27-64-02A(A)/(B)); anything else is the next
+       procedure and ends this extraction. */
+    var sameRef = heading &&
+      heading.ref.replace(/\([A-Z]\)$/, "") === proc.ref.replace(/\([A-Z]\)$/, "");
+    if (heading && !sameRef) break;
+    if (heading && sameRef){
+      if (variantHasContent()) newVariant(entry.page, heading.title || proc.title);
+      else { variant.page = entry.page; variant.title = heading.title || variant.title; }
+      variant.endPage = entry.page;
+      continue;
+    }
+    if (text === proc.ref || text === proc.title ||
+        (text.indexOf(proc.ref + " ") === 0 && text.indexOf(proc.title) !== -1)){
+      /* Heading/header repeat without its own Ident./applicability —
+         not a step, and not enough to start a variant on its own; a
+         following Applicable to: after steps still splits below. */
+      continue;
+    }
+    if (/^Ident\.:/.test(text)){
+      if (variant.steps.length || (variant.ident && variant.applicability))
+        newVariant(entry.page, proc.title);
+      if (!variant.ident) variant.ident = text.slice("Ident.:".length).trim();
+      variant.endPage = entry.page;
+      collecting = false;
+      continue;
+    }
+    if (text.indexOf("Applicable to:") === 0){
+      if (variant.applicability && variant.steps.length)
+        newVariant(entry.page, proc.title);
+      if (!variant.applicability){
+        variant.applicability = text.slice("Applicable to:".length).trim();
+        collecting = /,$/.test(variant.applicability);
+      } else collecting = false;
+      variant.endPage = entry.page;
+      continue;
+    }
+    if (collecting &&
+        /^[A-Z]{2}-[A-Z0-9]{3,}(\s*,\s*[A-Z]{2}-[A-Z0-9]{3,})*\s*,?$/.test(text)){
+      variant.applicability += " " + text;
+      collecting = /,$/.test(text);
+      variant.endPage = entry.page;
+      continue;
     }
     collecting = false;
-    steps.push(line);
+    variant.steps.push(text);
+    variant.endPage = entry.page;
+  }
+  variants = variants.filter(function(v){
+    return v.applicability || v.ident || v.steps.length;
   });
-  return {text:steps.slice(0, 400).join("\n"), applicability:applicability,
-          ident:ident, endPage:endPage, truncated:steps.length > 400};
+  if (!variants.length)
+    variants = [{page:proc.page, endPage:proc.page, title:proc.title,
+                 applicability:"", ident:"", steps:[]}];
+  variants.forEach(function(v){
+    v.truncated = v.steps.length > 400;
+    v.text = v.steps.slice(0, 400).join("\n");
+    delete v.steps;
+  });
+  var first = variants[0];
+  return {variants:variants, text:first.text, applicability:first.applicability,
+          ident:first.ident, endPage:variants[variants.length - 1].endPage,
+          truncated:variants.some(function(v){ return v.truncated; })};
+}
+function ammRefsForCondition(cond){
+  /* The (m) maintenance reference: "(m) Refer to AMM Task
+     27-64-00-040-001" in Reference(s). Some conditions truncate that
+     line ("(m) Refer to AMM Task" with no number) and put the task(s)
+     in the proviso instead ("For Maintenance Procedure, refer to: …"),
+     so fall back to the body — preferring the maintenance-procedure
+     part of it when that marker is present. */
+  function refsIn(text){
+    var out = [], m;
+    var re = /\bAMM\s+(?:Task\s+)?(\d{2}[-–]\d{2}[-–]\d{2}(?:[-–]\d{3}[-–]\d{3}(?:[-–][A-Z])?)?)(?![0-9A-Za-z-])/gi;
+    while ((m = re.exec(text || "")) !== null){
+      var ref = m[1].replace(/–/g, "-");
+      if (out.indexOf(ref) === -1) out.push(ref);
+    }
+    return out;
+  }
+  var refs = refsIn(cond.refs);
+  if (refs.length) return refs;
+  var body = cond.body || "";
+  var marker = /maintenance procedure/i.exec(body);
+  if (marker){
+    refs = refsIn(body.slice(marker.index));
+    if (refs.length) return refs;
+  }
+  return refsIn(body);
 }
 function itemDetail(number){
   var base = number.replace(/(\d)[A-Z]$/, "$1");
@@ -1644,6 +1751,11 @@ function detailHtml(number){
   variant.conditions.forEach(function(c){
     var isFocus = collapseOthers && c.ref === focusRef;
     var isOpen = !collapseOthers || isFocus;
+    var ammRefs = c.hasM ? ammRefsForCondition(c) : [];
+    var maintTag = '<span class="proc mono" title="Maintenance procedure — AMM reference' +
+      (ammRefs.length ? " " + esc(ammRefs.join(", ")) : " not extracted; verify on the PDF page") + '">' +
+      "(m) maintenance procedure · AMM ref" +
+      (ammRefs.length ? " " + esc(ammRefs.join(", ")) : " not extracted") + "</span>";
     html += '<details class="cond-card' + (isFocus ? " focused" : "") + '"' +
       (isFocus ? ' id="focusedCond"' : "") + (isOpen ? " open" : "") + ">" +
       '<summary class="cond-summary" aria-label="Condition ' + esc(c.ref) +
@@ -1668,8 +1780,7 @@ function detailHtml(number){
           (c.hasO ? '<button type="button" class="proc mono" data-act="open-procedure" data-kind="o" data-ref="' +
             esc(c.ref) + '" aria-label="Open operational procedure (o) for ' + esc(c.ref) +
             '">(o) operational procedure ›</button>' : "") +
-          (c.hasM ? '<span class="proc mono" title="Maintenance procedure — AMM reference">' +
-            "(m) maintenance procedure · AMM ref</span>" : "") + "</p>"
+          (c.hasM ? maintTag : "") + "</p>"
         : "") +
       extractedLinesHtml(c.body) +
       (c.refs ? '<div class="refs"><h4>Reference(s)</h4>' + extractedLinesHtml(c.refs) + "</div>" : "") +
@@ -1795,20 +1906,52 @@ function proceduresHtml(){
       var isSelected = selected && proc.ref === selected.ref && proc.page === selected.page;
       if (isSelected){
         var extracted = procedureText(proc);
+        var procVariants = extracted.variants;
+        var procKey = proc.ref + "|" + proc.page;
+        if (state.procVariantKey !== procKey){
+          state.procVariantKey = procKey; state.procVariant = 0;
+        }
+        var procVariantIndex = Math.min(Math.max(state.procVariant, 0),
+                                        procVariants.length - 1);
+        var procVariant = procVariants[procVariantIndex];
         var itemBase = proc.ref.replace(/\([A-Z]\)$/, "").replace(/(\d)[A-Z]$/, "$1");
+        var variantPicker = "";
+        if (procVariants.length > 1){
+          variantPicker = '<div style="margin-top:.75rem"><p class="sm" style="font-weight:600">' +
+            procVariants.length +
+            " effectivity variants — pick the one covering your aircraft:</p>" +
+            '<div class="variant-grid" role="group" aria-label="Effectivity variant for ' +
+            esc(proc.ref) + '">' +
+            procVariants.map(function(v, i){
+              var summary = applicabilitySummary(v.applicability) || "see page";
+              if (v.title && v.title !== proc.title) summary += " · " + v.title;
+              return '<button type="button" class="variant-btn' +
+                (i === procVariantIndex ? " active" : "") +
+                '" data-act="proc-variant" data-index="' + i +
+                '" aria-pressed="' + (i === procVariantIndex) +
+                '" aria-label="Variant ' + (i + 1) + ", page " + v.page + ", " +
+                esc(summary) + '">Variant ' + (i + 1) + " · p. " + num(v.page) +
+                '<span class="variant-sub truncate">' + esc(summary) +
+                "</span></button>";
+            }).join("") + "</div></div>";
+        }
         return '<li class="proc-open"><article class="proc-card" id="selectedProc" ' +
           'aria-label="Operational procedure ' + esc(proc.ref) + " " + esc(proc.title) + '">' +
           '<h3><span class="proc-ref mono">' + esc(proc.ref) + "</span> " +
           esc(proc.title) + ' <span class="tag mono">(o)</span></h3>' +
-          (extracted.applicability
+          variantPicker +
+          (procVariant.title && procVariant.title !== proc.title
+            ? '<p class="dim sm" style="margin-top:.5rem">' + esc(procVariant.title) + "</p>"
+            : "") +
+          (procVariant.applicability
             ? effectivityHtml(proc.ref,
-                {applicability:extracted.applicability, ident:extracted.ident},
+                {applicability:procVariant.applicability, ident:procVariant.ident},
                 "Applicability")
             : "") +
-          (extracted.text
+          (procVariant.text
             ? '<h4 class="proc-steps-head">Procedure</h4>' +
-              procedureStepsHtml(extracted.text) +
-              (extracted.truncated
+              procedureStepsHtml(procVariant.text) +
+              (procVariant.truncated
                 ? '<p class="dim sm" style="margin-top:.5rem">Extracted text truncated — ' +
                   "read the rest on the PDF page.</p>" : "")
             : '<p class="empty-note">No step text was extracted for this procedure — ' +
@@ -1819,9 +1962,10 @@ function proceduresHtml(){
             '" aria-label="Open MEL item ' + esc(itemBase) + '">→ <span class="mono">' +
             esc(itemBase) + "</span></button>" +
           '<button type="button" class="verify-btn mono" data-act="jump" data-page="' +
-            proc.page + '" aria-label="Verify procedure ' + esc(proc.ref) +
-            " on PDF page " + proc.page + '">Verify · PDF p. ' + num(proc.page) +
-            (extracted.endPage > proc.page ? "–" + num(extracted.endPage) : "") +
+            procVariant.page + '" aria-label="Verify procedure ' + esc(proc.ref) +
+            (procVariants.length > 1 ? " variant " + (procVariantIndex + 1) : "") +
+            " on PDF page " + procVariant.page + '">Verify · PDF p. ' + num(procVariant.page) +
+            (procVariant.endPage > procVariant.page ? "–" + num(procVariant.endPage) : "") +
             "</button></div></article></li>";
       }
       var isNearest = proc.ref === nearestRef;
@@ -3042,7 +3186,10 @@ function readmeText(){
     "- (o) operational procedure links open the Ops tab sorted by reference,",
     "  landed on that procedure with applicability in a dropdown and its",
     "  extracted steps below; the PDF page is one tap away as Verify.",
-    "  (m) is shown as a plain AMM-reference tag and does not navigate.",
+    "  A reference with several effectivity variants gets a variant selector,",
+    "  each variant's applicability and steps kept separate.",
+    "  (m) is shown as a plain tag carrying its AMM task/reference",
+    "  (from Reference(s), or the proviso) and does not navigate.",
     "- Items filtered by ATA / category / placard / (o) / (m) / favourites.",
     "- ECAM alert search, including by the MEL item number an alert refers to.",
     "  A reference with a condition letter (`21-52-01H`) opens that condition",
@@ -3161,6 +3308,7 @@ document.addEventListener("click", function(e){
       break;
     case "items-more": view.itemsLimit += 60; syncEntryInPlace(); rerenderPreservingScroll(); break;
     case "variant": state.detailVariant = +el.getAttribute("data-index"); rerenderPreservingScroll(); break;
+    case "proc-variant": state.procVariant = +el.getAttribute("data-index"); rerenderPreservingScroll(); break;
     case "eff-toggle": {
       var wrap = el.closest(".eff-wrap");
       var note = wrap.querySelector(".eff-note");
