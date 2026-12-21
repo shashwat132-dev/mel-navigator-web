@@ -139,6 +139,17 @@ details.ata-filter>summary::-webkit-details-marker{display:none}
   font-size:.875rem;font-weight:600}
 .show-more{margin-top:.75rem;width:100%}
 .browse-btn{margin-top:1rem;width:100%;padding:.75rem 1rem}
+/* Cat list: repair-interval categories at the bottom of MEL Items */
+.cat-list{margin-top:.35rem}
+.cat-list>li{border-top:1px solid var(--border)}
+.cat-list>li:first-child{border-top:0}
+.cat-row{display:flex;width:100%;align-items:center;gap:.65rem;padding:.6rem 0;text-align:left}
+.cat-row.active{background:var(--panel);border-radius:.5rem;padding-left:.5rem;padding-right:.5rem}
+.cat-row .badge{flex:none;min-width:2rem;padding:.25rem .45rem;font-size:1rem}
+.cat-main{flex:1;min-width:0}
+.cat-title{display:block;font-weight:700;line-height:1.3}
+.cat-sub{display:block;margin-top:.1rem;font-size:.8125rem;line-height:1.35;color:var(--dim)}
+.cat-chev{flex:none;color:var(--accent);font-weight:700}
 /* scoped contents lists (MEL Items browse + Operational Procedures):
    ATA chapters expand like the Home contents tree — MEL Items nest one
    level deeper, chapter -> section -> item, each level collapsed
@@ -2087,8 +2098,8 @@ function itemsHtml(){
     if (recents.length) html += '<h2 class="sec">Recent</h2>' + simpleRowsHtml(recents);
     if (favs.length) html += '<h2 class="sec">★ Favourites</h2>' + simpleRowsHtml(favs);
     html += '<button type="button" class="btn browse-btn" data-act="items-browse" aria-expanded="false">' +
-      "Browse all items · contents list ▾</button></section>";
-    return html;
+      "Browse all items · contents list ▾</button>";
+    return html + catListHtml() + "</section>";
   }
   if (!anyFilter){
     html += '<button type="button" class="btn browse-btn" data-act="items-browse" aria-expanded="true">' +
@@ -2103,7 +2114,7 @@ function itemsHtml(){
     [["contents", "Contents list"], ["cards", "All items · filters"]]);
   if (state.itemsBrowseMode === "contents"){
     html += scopedContentsHtml("items", "");
-    return html + "</section>";
+    return html + catListHtml() + "</section>";
   }
   if (filter.query){
     html += '<button type="button" class="chip" style="margin-top:.5rem;border-color:var(--accent);color:var(--accent)" ' +
@@ -2155,7 +2166,7 @@ function itemsHtml(){
     html += '<button type="button" class="btn show-more" data-act="items-more">Show more (' +
       num(list.total - list.items.length) + " remaining)</button>";
   }
-  return html + "</section>";
+  return html + catListHtml() + "</section>";
 }
 
 /* ---------- item detail ---------- */
@@ -2229,6 +2240,45 @@ function validityHtml(category){
     " · day of discovery excluded</span></span>" +
     '<button type="button" class="copy-btn" data-act="tech-copy" data-line="' + esc(line) +
     '" aria-label="Copy ' + esc(line) + '">Copy</button></div>';
+}
+/* Cat list at the bottom of the MEL Items tab: every repair-interval
+   category with its validity counted from today (same rule as the
+   per-condition validity above), plus how much of this MEL falls in
+   it. Tapping a row shows that category's items. */
+function catListHtml(){
+  var today = new Date();
+  var counts = {};
+  if (state.stats) state.stats.categories.forEach(function(x){ counts[x.category] = x; });
+  var rows = ["A","B","C","D","–"].map(function(cat){
+    var c = counts[cat];
+    if (cat === "–" && !c) return "";
+    var title, sub;
+    if (cat === "A"){
+      title = "Cat A · as specified in remarks";
+      sub = "No standard interval — the limit is in the condition text";
+    } else if (cat === "–"){
+      title = "Cat – · no repair interval";
+      sub = "No interval shown in the MEL table";
+    } else {
+      var days = VALIDITY_DAYS[cat];
+      var till = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days);
+      title = "Cat " + cat + " · " + days + " days";
+      sub = "Validity till " + fmtDay(till) + " if logged today";
+    }
+    if (c) sub += " · " + num(c.itemCount) + " items · " + num(c.conditionCount) + " conditions";
+    var active = view.itemsFilter.category === cat;
+    return '<li><button type="button" class="cat-row' + (active ? " active" : "") +
+      '" data-act="show-items" data-category="' + esc(cat) +
+      '" aria-label="Show Cat ' + esc(cat) + ' items: ' + esc(title) + ". " + esc(sub) + '">' +
+      categoryBadge(cat) +
+      '<span class="cat-main"><span class="cat-title mono">' + esc(title) + "</span>" +
+      '<span class="cat-sub">' + esc(sub) + "</span></span>" +
+      '<span class="cat-chev" aria-hidden="true">›</span></button></li>';
+  }).join("");
+  return '<h2 class="sec">Cat list</h2>' +
+    '<p class="dim sm" style="margin-top:.3rem">Repair-interval validity if logged today, ' +
+    esc(fmtDay(today)) + " · day of discovery excluded. Tap a Cat to see its items.</p>" +
+    '<ul class="cat-list">' + rows + "</ul>";
 }
 function ecamCardHtml(e, matchedQuery){
   var refs = (e.itemRefs || []).map(function(ref){
