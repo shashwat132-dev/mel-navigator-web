@@ -94,7 +94,9 @@ h2.sec{margin-top:1.25rem;font-size:1rem;font-weight:700}
 .rows>li{border-top:1px solid var(--border)}
 .rows>li:first-child{border-top:0}
 .row-btn{display:flex;width:100%;align-items:baseline;gap:.75rem;padding:.5rem 0;text-align:left}
-.row-num{flex:none;font-weight:700;color:var(--accent)}
+/* Long combined references (35-30-01B & 35-30-04B & 35-30-05B) wrap
+   at the ampersands instead of pushing the title off a phone. */
+.row-num{flex:0 1 auto;min-width:0;font-weight:700;color:var(--accent)}
 .row-title{flex:1;min-width:0}
 .row-page{flex:none;font-size:.875rem;color:var(--dim)}
 .contents-head{display:flex;align-items:center;gap:.5rem;margin-top:1.25rem}
@@ -137,6 +139,16 @@ details.ata-filter>summary::-webkit-details-marker{display:none}
   font-size:.875rem;font-weight:600}
 .show-more{margin-top:.75rem;width:100%}
 .browse-btn{margin-top:1rem;width:100%;padding:.75rem 1rem}
+/* scoped contents lists (MEL Items browse + Operational Procedures):
+   ATA chapters expand to their entries, like the Home contents tree */
+.mode-toggle{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:.75rem}
+.mode-toggle .btn.active{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.contents-tools{display:flex;align-items:center;gap:.5rem;margin-top:.75rem}
+.contents-tools h3{flex:1;font-size:1rem;font-weight:700}
+.contents-tools .ctrl-btn{padding:.35rem .6rem;font-size:.8125rem}
+.contents-entry{padding-left:2.25rem}
+.contents-section{padding:.55rem .25rem .1rem 2.25rem;font-size:.875rem;font-weight:700;color:var(--dim)}
+.contents-section .mono{color:var(--accent)}
 /* item detail */
 .detail-head{display:flex;align-items:center;gap:.5rem}
 .verify-btn{flex:none;border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
@@ -235,6 +247,10 @@ table.proc-table td{border:1px solid var(--border);padding:.4rem .35rem;
 table.proc-table td:first-child{font-weight:700;white-space:normal;
   overflow-wrap:break-word}
 .proc-table-note{margin-top:.35rem;font-size:.8125rem;color:var(--dim)}
+/* Brake cooling: Energy + 12 OAT columns must fit a phone with no
+   sideways scrolling, so cells shrink instead of the table widening. */
+table.proc-table.dense th{font-size:.6875rem;padding:.3rem .1rem}
+table.proc-table.dense td{font-size:.6875rem;padding:.3rem .1rem}
 .proc-raw-table{margin:.5rem 0 .75rem;border:1px solid var(--indigo);
   background:var(--indigo-bg);border-radius:.5rem;padding:.5rem .6rem}
 .proc-raw-table .proc-table-note{margin:0 0 .4rem;color:var(--text);font-weight:600}
@@ -516,6 +532,11 @@ var state = {
   itemsByNumber:{}, stats:null,
   notice:"", uploadError:"", loading:false, cancelLoad:false, abortDownload:null,
   contentsFilter:"", itemsBrowseOpen:false, detailNumber:"", detailVariant:0, detailFocusKey:"", pendingCondScroll:"",
+  /* Scoped contents lists: session-only mode/filter/expansion, like the
+     Home contents tree — both start as a collapsed chapter list. */
+  itemsBrowseMode:"contents", opsListMode:"contents",
+  itemsContentsFilter:"", opsContentsFilter:"",
+  itemsContentsExpanded:{}, opsContentsExpanded:{},
   pendingProcScroll:false, procVariant:0, procVariantKey:"",
   zoom:1, bookmarkFormOpen:false, bookmarkLabel:"", bookmarkNote:"",
   replaceOpen:false, confirmDelete:false, savedError:"",
@@ -636,16 +657,25 @@ var VALS_RE = /^([A-D]|–|-|—)\s+(\S+)\s+(\S+)\s+(Yes|No|–|-)$/;
 var SECTION_SEARCH = /(?:^|\s)(\d{2}-\d{2}(?:-\d{2})?)\s+-\s+(.+)$/;
 var ATA_HEAD_SEARCH = /(?:^|\s)(\d{2})\s+-\s+[A-Z]/;
 var CROSS_REF_RE = /Refer to Item\s+(\d{2}[-–]\d{2}(?:[-–]\d{2}){1,2}[A-Z]?)/g;
+/* Ident./Applicable to: may carry a footnote number where a temporary
+   revision touched the item ("3 Ident.: MI-25-20-…", "2 Applicable
+   to: VT-…"). Without the optional prefix the second effectivity
+   variant of 25-20-02/03 was never recognised: its applicability was
+   dumped into the notes and its conditions duplicated onto the first
+   variant. */
+var IDENT_RE = /^(?:\d+\s+)?Ident\.:\s*(.*)$/;
+var APPLIC_RE = /^(?:\d+\s+)?Applicable to:\s*(.*)$/;
 
 function isHeaderFooter(line){
   return line === "A320 / A321" || line === "MINIMUM EQUIPMENT LIST" ||
     line.indexOf("MINIMUM EQUIPMENT LIST") !== -1 ||
     line.indexOf("MEL ITEMS") !== -1 || line.indexOf("MEL ENTRIES") !== -1 ||
     line.indexOf("TABLE OF CONTENTS") !== -1 ||
-    line.indexOf("IGO A320") === 0 || /^MEL\s/.test(line) ||
+    line.indexOf("IGO A320") === 0 || /\.txt$/.test(line) || /^MEL\s/.test(line) ||
     (line.indexOf("FLEET") !== -1 && /\bP \d+\/\d+/.test(line)) ||
     ATA_HEAD_SEARCH.test(line) && /^\d{2}\s+-\s+/.test(line) ||
     SECTION_SEARCH.test(line) && !ITEM_RE.test(line) ||
+    /^\d{2}-\d{2}(?:-\d{2})?\s+-\s+\S/.test(line) ||
     line.indexOf("Continued from the previous page") === 0 ||
     line.indexOf("Continued on the following page") === 0;
 }
@@ -688,7 +718,7 @@ function parseMelPages(pages){
   function finishEntry(){
     if (!entry) return;
     var dispatchLines = entry.lines.filter(function(l){
-      return l && l.indexOf("Ident.:") !== 0 && l.indexOf("Applicable to:") !== 0 &&
+      return l && !IDENT_RE.test(l) && !APPLIC_RE.test(l) &&
         l.indexOf("AIRCRAFT STATUS") !== 0 && !/^\.+$/.test(l.replace(/\s/g, "")) &&
         !isHeaderFooter(l);
     });
@@ -740,8 +770,9 @@ function parseMelPages(pages){
           continue;
         }
         if (entry){
-          if (line.indexOf("Applicable to:") === 0){
-            entry.applicability = line.slice("Applicable to:".length).trim();
+          var entryApplic = APPLIC_RE.exec(line);
+          if (entryApplic){
+            entry.applicability = entryApplic[1].trim();
           } else if (entry.applicability && entry.applicability.slice(-1) === "," && /^VT-/.test(line)){
             entry.applicability += " " + line;
           } else {
@@ -759,7 +790,7 @@ function parseMelPages(pages){
         for (var k = i + 1; k < Math.min(i + 9, lines.length); k++){
           var candidate = lines[k] || "";
           if (!candidate) continue;
-          if (candidate.indexOf("Ident.: MI-") === 0){ identLine = candidate; identIndex = k; break; }
+          if (/^(?:\d+\s+)?Ident\.: MI-/.test(candidate)){ identLine = candidate; identIndex = k; break; }
           if (titleExtra.length >= 6) break;
           if (ITEM_RE.test(candidate) || COND_RE.test(candidate) || SECTION_SEARCH.test(candidate)) break;
           titleExtra.push(candidate);
@@ -772,7 +803,7 @@ function parseMelPages(pages){
           title:[itemMatch[2].trim()].concat(titleExtra).join(" ").trim(),
           ata:itemMatch[1].slice(0, 2), section:section, sectionTitle:sectionTitle,
           page:pg.page, endPage:pg.page,
-          ident:identLine.replace(/^Ident\.:\s*/, ""),
+          ident:identLine.replace(/^(?:\d+\s+)?Ident\.:\s*/, ""),
           applicability:"", notes:"", conditions:[]
         };
         for (var pi = pendingConds.length - 1; pi >= 0; pi--){
@@ -803,8 +834,9 @@ function parseMelPages(pages){
         continue;
       }
 
-      if (line.indexOf("Applicable to:") === 0 && item && !cond){
-        item.applicability = line.slice("Applicable to:".length).trim();
+      var applicMatch = APPLIC_RE.exec(line);
+      if (applicMatch && item && !cond){
+        item.applicability = applicMatch[1].trim();
         mode = "applic";
         continue;
       }
@@ -832,7 +864,10 @@ function parseMelPages(pages){
       }
       if (line === "Reference(s)"){ mode = "refs"; continue; }
       if (isHeaderFooter(line)) continue;
-      if (line.indexOf("Ident.:") === 0) continue;
+      if (IDENT_RE.test(line)) continue;
+      /* A lone footnote number before an item note ("1" before the
+         augmented-crew Note on 25-20-01) is not note text. */
+      if (/^\d$/.test(line) && item && !cond) continue;
 
       if (cond && (mode === "body" || mode === "condhead")){
         cond.bodyLines.push(line); cond.endPage = pg.page; mode = "body";
@@ -1039,8 +1074,30 @@ function listItems(filter, limit){
    (m) is an AMM reference: it is shown as a plain tag carrying the
    extracted AMM task/reference and never navigates. Maintenance entries are
    still indexed so Contents/Search can tell them apart. */
-var PROC_RE = /^(\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z](?:\([A-Z]\))?)\s+(.+)$/;
-var procIndexCache = null, procIndexSource = null;
+/* Bookmark references come in four shapes, all meaning one procedure:
+     27-64-02A                    single condition
+     21-52-01D(E)                 combined conditions D and E
+     34-50-09C(E)(F)(G)           combined conditions C, E, F and G
+     21-07-03-03A & 21-21-02B     conditions on two different items
+   The page heading then lists each condition reference on its own
+   line, with the title wrapped around them, before Ident./Applicable. */
+var PROC_RE = /^(\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z](?:\([A-Z]\))*(?:\s*&\s*\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z](?:\([A-Z]\))*)*)\s+(.+)$/;
+function expandProcRefs(ref){
+  var out = [];
+  String(ref || "").split("&").forEach(function(part){
+    part = part.trim();
+    var m = /^(\d{2}-\d{2}(?:-\d{2}){1,2})([A-Z])((?:\([A-Z]\))*)$/.exec(part);
+    if (!m){ if (part) out.push(part); return; }
+    out.push(m[1] + m[2]);
+    var re = /\(([A-Z])\)/g, suffix;
+    while ((suffix = re.exec(m[3])) !== null) out.push(m[1] + suffix[1]);
+  });
+  return out;
+}
+function normTitleText(text){
+  return String(text || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+var procIndexCache = null, procIndexSource = null, procIndexTexts = null;
 function compareProcRef(a, b){
   var pa = a.split("-"), pb = b.split("-");
   for (var i = 0; i < Math.max(pa.length, pb.length); i++){
@@ -1051,7 +1108,8 @@ function compareProcRef(a, b){
   return a < b ? -1 : a > b ? 1 : 0;
 }
 function procedureIndex(){
-  if (procIndexCache && procIndexSource === state.outline) return procIndexCache;
+  if (procIndexCache && procIndexSource === state.outline &&
+      procIndexTexts === state.pageTexts) return procIndexCache;
   var index = {o:[], m:[], byOutlineIdx:{}, sectionPage:{o:0, m:0}};
   var sections = [];
   state.outline.forEach(function(o, idx){
@@ -1067,41 +1125,157 @@ function procedureIndex(){
     }
     var inOrder = [];
     for (var j = sec.start + 1; j < end; j++){
+      if (index.byOutlineIdx[j]) continue; /* already indexed via an outer section */
       var o = state.outline[j];
       var m = PROC_RE.exec(o.title.trim());
       if (!m) continue;
-      var proc = {kind:sec.kind, ref:m[1], title:m[2].trim(), page:o.page,
-                  outlineIdx:j, nextRef:"", nextPage:0,
-                  sectionEndPage:end < state.outline.length ? state.outline[end].page : 0};
-      inOrder.push(proc);
-      if (!index.byOutlineIdx[j]) index.byOutlineIdx[j] = proc;
+      var ref = m[1].replace(/\s*&\s*/g, " & ");
+      var title = cleanExtractedText(m[2].trim())
+        .replace(/\bpb-sw(?=set\b)/g, "pb-sw ");
+      inOrder.push({kind:sec.kind, ref:ref, refs:expandProcRefs(ref), title:title,
+                    page:o.page, outlineIdx:j, bookmarkPages:[o.page],
+                    nextRef:"", nextTitle:"", nextPage:0,
+                    sectionEndPage:end < state.outline.length ? state.outline[end].page : 0});
     }
+    /* Consecutive bookmarks with the same reference and title are
+       effectivity variants of one procedure (36-09-01B(C) is bookmarked
+       three times), not duplicate rows: merge them into one entry whose
+       variant picker covers every bookmarked start. Same reference with
+       a different title is a different procedure and stays separate,
+       even on the same page. */
+    var merged = [];
     inOrder.forEach(function(proc){
-      /* Next procedure in the document (by page, then bookmark order
-         for procedures sharing a page) bounds the extracted text. */
-      var next = null;
-      inOrder.forEach(function(other){
-        if (other === proc) return;
-        var after = other.page > proc.page ||
-          (other.page === proc.page && other.outlineIdx > proc.outlineIdx);
-        if (!after) return;
-        if (!next || other.page < next.page ||
-            (other.page === next.page && other.outlineIdx < next.outlineIdx)) next = other;
+      var prev = merged[merged.length - 1];
+      if (prev && prev.ref === proc.ref &&
+          normTitleText(prev.title) === normTitleText(proc.title)){
+        prev.bookmarkPages.push(proc.page);
+        index.byOutlineIdx[proc.outlineIdx] = prev;
+      } else {
+        merged.push(proc);
+        index.byOutlineIdx[proc.outlineIdx] = proc;
+      }
+    });
+    /* A procedure can exist on the page without a bookmark — in this
+       MEL, 75-24-01B (Engine version check required) sits under the
+       75-24-01A bookmark with its own Ident./Applicable to:/steps, and
+       its (o) condition link had nowhere to land. Scan the section's
+       pages for heading blocks whose references no bookmark covers
+       and index those too, in page order. */
+    if (state.pageTexts && state.pageTexts.length){
+      var indexedRefs = {};
+      merged.forEach(function(proc){
+        proc.refs.forEach(function(ref){ indexedRefs[ref] = 1; });
       });
-      if (next){ proc.nextRef = next.ref; proc.nextPage = next.page; }
-      var dup = index[sec.kind].some(function(x){
-        return x.ref === proc.ref && x.page === proc.page;
-      });
-      if (!dup) index[sec.kind].push(proc);
+      var scanEnd = end < state.outline.length
+        ? state.outline[end].page : state.pageTexts.length;
+      var HEAD_REF_RE = /^(\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z])(?:\s+(.+))?$/;
+      for (var sp = sec.page; sp <= Math.min(scanEnd, state.pageTexts.length); sp++){
+        var scanLines = (state.pageTexts[sp - 1] || "").split("\n")
+          .map(function(l){ return l.trim(); })
+          .filter(function(l){ return l && !isHeaderFooter(l); });
+        for (var si = 0; si < scanLines.length; si++){
+          if (!HEAD_REF_RE.test(scanLines[si])) continue;
+          var blockRefs = [], blockFrags = [], blockEnd = -1;
+          for (var sj = si; sj < Math.min(si + 12, scanLines.length); sj++){
+            var scanText = scanLines[sj];
+            if (/^(?:\d+\s+)?Ident\.:/.test(scanText) ||
+                /^(?:\d+\s+)?Applicable to:/.test(scanText)){
+              blockEnd = sj;
+              break;
+            }
+            var scanMatch = HEAD_REF_RE.exec(scanText);
+            if (scanMatch){
+              blockRefs.push(scanMatch[1]);
+              if (scanMatch[2]) blockFrags.push(scanMatch[2].trim());
+              continue;
+            }
+            if (/\.{4,}/.test(scanText) || /^\d+[.)]\s/.test(scanText) ||
+                /^[\u2010\u2022\u00b7]\s/.test(scanText)) break;
+            blockFrags.push(scanText);
+          }
+          if (blockEnd === -1 || !blockRefs.length) continue;
+          si = blockEnd;
+          /* Title fragment wrapped before the reference line. */
+          var titleFrags = blockFrags.slice();
+          var fragBefore = "";
+          /* Recover the line before the block from the scan position:
+             blockEnd is Ident./Applicable, the block started at the
+             first reference line; walk back over its lines. */
+          var blockStart = blockEnd;
+          while (blockStart > 0 &&
+                 (HEAD_REF_RE.test(scanLines[blockStart - 1]) ||
+                  blockFrags.indexOf(scanLines[blockStart - 1]) !== -1))
+            blockStart--;
+          if (blockStart > 0){
+            var candidate = scanLines[blockStart - 1];
+            if (candidate.length <= 90 && !/[.:]$/.test(candidate) &&
+                !/\.{4,}/.test(candidate) &&
+                candidate !== candidate.toUpperCase())
+              fragBefore = candidate;
+          }
+          if (fragBefore) titleFrags.unshift(fragBefore);
+          var blockTitle = cleanExtractedText(titleFrags.join(" "));
+          if (blockRefs.some(function(ref){ return indexedRefs[ref]; })){
+            /* Heading title extends the bookmark title — 34-50-10B/C
+               are both bookmarked "ADS-B OUT Function", but their
+               headings add "(Required for the intended route … outside
+               / inside the Single European Sky)"; without the suffix
+               the two rows are indistinguishable. */
+            var blockTitleNorm = normTitleText(blockTitle);
+            var bestProc = null, bestCommon = -1;
+            merged.forEach(function(proc){
+              if (!proc.refs.some(function(ref){
+                    return blockRefs.indexOf(ref) !== -1; })) return;
+              var titleNorm = normTitleText(proc.title);
+              var common = 0;
+              while (common < Math.min(titleNorm.length, blockTitleNorm.length) &&
+                     titleNorm.charAt(common) === blockTitleNorm.charAt(common))
+                common++;
+              if (common > bestCommon){ bestCommon = common; bestProc = proc; }
+            });
+            if (bestProc &&
+                blockTitleNorm.length > normTitleText(bestProc.title).length &&
+                blockTitleNorm.indexOf(normTitleText(bestProc.title)) === 0)
+              bestProc.title = blockTitle;
+            continue;
+          }
+          var newRef = blockRefs.join(" & ");
+          var newProc = {kind:sec.kind, ref:newRef, refs:blockRefs.slice(),
+            title:blockTitle,
+            page:sp, outlineIdx:-1, bookmarkPages:[sp],
+            nextRef:"", nextTitle:"", nextPage:0,
+            sectionEndPage:end < state.outline.length ? state.outline[end].page : 0};
+          blockRefs.forEach(function(ref){ indexedRefs[ref] = 1; });
+          var insertAt = merged.length;
+          for (var mi = 0; mi < merged.length; mi++){
+            if (merged[mi].page > sp){ insertAt = mi; break; }
+          }
+          merged.splice(insertAt, 0, newProc);
+        }
+      }
+    }
+    merged.forEach(function(proc, i){
+      /* The next procedure in document (bookmark) order bounds the
+         extracted text — page order alone cannot separate procedures
+         that share a page. */
+      var next = merged[i + 1];
+      if (next){
+        proc.nextRef = next.ref;
+        proc.nextTitle = next.title;
+        proc.nextPage = next.page;
+      }
+      index[sec.kind].push(proc);
     });
   });
   ["o", "m"].forEach(function(kind){
     index[kind].sort(function(a, b){
-      return compareProcRef(a.ref, b.ref) || a.page - b.page;
+      return compareProcRef(a.ref, b.ref) || a.page - b.page ||
+        (a.title < b.title ? -1 : a.title > b.title ? 1 : 0);
     });
   });
   procIndexCache = index;
   procIndexSource = state.outline;
+  procIndexTexts = state.pageTexts;
   return index;
 }
 function findProcedure(kind, ref, page){
@@ -1113,8 +1287,13 @@ function findProcedure(kind, ref, page){
     }
   }
   for (i = 0; i < list.length; i++) if (list[i].ref === ref) return list[i];
-  /* A condition badge (27-64-02A) may map to effectivity variants
-     listed as 27-64-02A(A) / 27-64-02A(B) — land on the first. */
+  /* A condition badge maps to the combined procedure covering it:
+     21-52-01E and 21-52-01D both land on 21-52-01D(E), and
+     21-21-02B lands on 21-07-03-03A & 21-21-02B. */
+  for (i = 0; i < list.length; i++){
+    proc = list[i];
+    if ((proc.refs || expandProcRefs(proc.ref)).indexOf(ref) !== -1) return proc;
+  }
   for (i = 0; i < list.length; i++){
     proc = list[i];
     if (proc.ref.indexOf(ref + "(") === 0) return proc;
@@ -1125,121 +1304,183 @@ function proceduresForItem(base){
   var index = procedureIndex();
   function forKind(kind){
     return index[kind].filter(function(proc){
-      return proc.ref.indexOf(base) === 0 &&
-        /[A-Z(]/.test(proc.ref.charAt(base.length));
+      return (proc.refs || expandProcRefs(proc.ref)).some(function(ref){
+        return ref.indexOf(base) === 0 && /[A-Z]/.test(ref.charAt(base.length));
+      });
     });
   }
   return {o:forKind("o"), m:forKind("m")};
 }
 function procedureText(proc){
-  /* Extracted steps: page text from this procedure's heading up to the
-     next procedure's heading, headers/footers stripped.
-     One bookmark can cover several effectivity variants of the same
-     reference — e.g. 27-64-02A Spoiler 1 or 3 appears twice: first for
-     400 listed aircraft (continuing onto the next page), then again
-     for VT-IKW/VT-IKX/VT-IKY with different steps. Each repeated
-     heading (followed by its own Ident./Applicable to:) therefore
-     starts a new variant, so applicability and steps are never merged
-     or mislabelled across variants. Continuation lines before the
-     repeated heading stay with the variant they continue. */
+  /* Extracted steps: page text from this procedure's heading block up
+     to the next procedure's heading block, headers/footers stripped.
+     A heading block is the condition reference line(s) — one per
+     combined condition, title wrapped around them — immediately
+     followed by that variant's Ident./Applicable to:. One bookmark
+     (or several merged duplicate bookmarks) can cover several
+     effectivity variants: each repeated heading block starts a new
+     variant, so applicability and steps are never merged or
+     mislabelled across variants. Title fragments wrapped around the
+     reference line belong to the heading, never to the steps — a
+     fragment counted as a step used to split off a phantom variant
+     with no applicability. Continuation lines before a repeated
+     heading stay with the variant they continue, and lines before the
+     first heading (the previous procedure continuing on the same
+     page) are not this procedure's steps. */
+  var procRefs = proc.refs || expandProcRefs(proc.ref);
+  var procTitleNorm = normTitleText(proc.title);
+  var nextRefs = proc.nextRef ? expandProcRefs(proc.nextRef) : [];
+  var nextTitleNorm = normTitleText(proc.nextTitle || "");
   var lastPage = proc.page + 60;
   if (proc.nextPage) lastPage = Math.min(lastPage, proc.nextPage);
   else if (proc.sectionEndPage) lastPage = Math.min(lastPage, proc.sectionEndPage);
   if (state.doc) lastPage = Math.min(lastPage, state.doc.pageCount);
   if (lastPage < proc.page) lastPage = proc.page;
-  function headingAt(lines, ref, from){
-    for (var i = from; i < lines.length; i++){
-      var line = lines[i].trim();
-      if (line === ref || line.indexOf(ref + " ") === 0 ||
-          line.indexOf(ref + "(") === 0) return i;
-    }
-    return -1;
-  }
   var entries = [];
   for (var p = proc.page; p <= lastPage; p++){
     var lines = (state.pageTexts[p - 1] || "").split("\n");
-    var start = 0, stop = lines.length;
-    if (p === proc.page){
-      var at = headingAt(lines, proc.ref, 0);
-      if (at !== -1) start = at + 1;
-    }
-    if (proc.nextRef && p === proc.nextPage){
-      var nextAt = headingAt(lines, proc.nextRef, start);
-      if (nextAt !== -1) stop = nextAt;
-    }
-    for (var i = start; i < stop; i++){
+    for (var i = 0; i < lines.length; i++){
       var line = lines[i].trim();
       if (!line || isHeaderFooter(line)) continue;
-      if (/^\d{1,4}$/.test(line)) continue;
       if (/^(operational|maintenance) procedures$/i.test(line)) continue;
       entries.push({line:line, page:p});
     }
-    if (proc.nextRef && p === proc.nextPage) break;
     if (entries.length > 4000) break;
   }
-  /* A heading is a reference at the start of the line whose next lines
-     carry that block's Ident./Applicable to: — a mere mention of a
-     reference inside the steps has neither, so it never splits. */
-  function headingInfo(index){
-    var m = /^(\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z](?:\([A-Z]\))?)(?:\s+(.+))?$/
-      .exec(entries[index].line);
-    if (!m) return null;
-    for (var k = index + 1; k < Math.min(index + 4, entries.length); k++){
-      var next = entries[k].line;
-      if (/^Ident\.:/.test(next) || next.indexOf("Applicable to:") === 0)
-        return {ref:m[1], title:(m[2] || "").trim()};
-      if (k > index + 2) break;
+  /* Ident./Applicable to: may carry a footnote number ("3 Ident.: …",
+     "2 Applicable to: …") where a temporary revision touched the item. */
+  function identOf(text){
+    var m = /^(?:\d+\s+)?Ident\.:\s*(.*)$/.exec(text);
+    return m ? m[1].trim() : null;
+  }
+  function applicOf(text){
+    var m = /^(?:\d+\s+)?Applicable to:\s*(.*)$/.exec(text);
+    return m ? m[1].trim() : null;
+  }
+  var HEAD_REF_RE = /^(\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z])(?:\s+(.+))?$/;
+  function headingBlockAt(index){
+    if (!HEAD_REF_RE.test(entries[index].line)) return null;
+    var refs = [], fragments = [];
+    for (var j = index; j < Math.min(index + 12, entries.length); j++){
+      var text = entries[j].line;
+      if (identOf(text) !== null || applicOf(text) !== null)
+        return {start:index, end:j, refs:refs, fragments:fragments,
+                page:entries[index].page};
+      var m = HEAD_REF_RE.exec(text);
+      if (m){
+        refs.push(m[1]);
+        if (m[2]) fragments.push(m[2].trim());
+        continue;
+      }
+      /* A plain title-fragment line between reference lines. Leader
+         lines and numbered/bulleted steps are not fragments, so a
+         reference mentioned inside the steps never starts a block. */
+      if (/\.{4,}/.test(text) || /^\d+[.)]\s/.test(text) ||
+          /^[‐•·]\s/.test(text)) return null;
+      fragments.push(text);
     }
     return null;
   }
+  function blockMatch(block, refs, titleNorm, prevLine){
+    if (!block.refs.some(function(r){ return refs.indexOf(r) !== -1; }))
+      return false;
+    if (!titleNorm) return true;
+    var fragNorm = normTitleText(block.fragments.join(" "));
+    var withPrevNorm = prevLine
+      ? normTitleText(prevLine + " " + block.fragments.join(" ")) : "";
+    if (fragNorm === titleNorm || withPrevNorm === titleNorm) return true;
+    /* Only part of the wrapped title was captured (the rest sits
+       before the reference line, off this page), or the heading title
+       extends / slightly differs from the bookmark title
+       ("ADS-B OUT Function (Required for the intended route…)" under
+       bookmark "ADS-B OUT Function"): a substantial shared fragment
+       still identifies the block. Exact-title preference above and
+       the exact next-title check keep same-reference neighbours
+       with similar titles apart. */
+    if (fragNorm && fragNorm.length >= Math.min(20, titleNorm.length) &&
+        titleNorm.indexOf(fragNorm) !== -1) return "partial";
+    if (withPrevNorm && titleNorm.indexOf(withPrevNorm) !== -1) return "partial";
+    var candidates = [fragNorm, withPrevNorm];
+    for (var c = 0; c < candidates.length; c++){
+      var cand = candidates[c];
+      if (!cand) continue;
+      var common = 0;
+      while (common < Math.min(cand.length, titleNorm.length) &&
+             cand.charAt(common) === titleNorm.charAt(common)) common++;
+      if (common >= Math.min(20, titleNorm.length) &&
+          common >= Math.min(cand.length, titleNorm.length) / 2)
+        return "partial";
+    }
+    return false;
+  }
+  /* Prefer an exact-title heading block over an earlier partial match:
+     same-reference procedures with different titles share a page
+     (33-20-03A "Return to seat" vs "Return to seat/ Don Oxygen Mask",
+     where the first title is a prefix of the second). */
+  var exactStart = -1;
+  for (var s = 0; s < entries.length; s++){
+    var candidate = headingBlockAt(s);
+    if (candidate && blockMatch(candidate, procRefs, procTitleNorm,
+                                s > 0 ? entries[s - 1].line : "") === true){
+      exactStart = s;
+      break;
+    }
+  }
   var variants = [];
-  var variant = null, collecting = false;
-  function newVariant(page, title){
-    variant = {page:page, endPage:page, title:title || "", applicability:"",
+  var variant = null, collecting = false, started = false;
+  function newVariant(page){
+    variant = {page:page, endPage:page, title:proc.title, applicability:"",
                ident:"", steps:[]};
     variants.push(variant);
     collecting = false;
     return variant;
   }
-  function variantHasContent(){
-    return variant && (variant.applicability || variant.ident || variant.steps.length);
-  }
-  newVariant(proc.page, proc.title);
   for (var e = 0; e < entries.length; e++){
     var entry = entries[e], text = entry.line;
-    var heading = headingInfo(e);
-    /* Same reference, allowing an effectivity suffix on either side
-       (27-64-02A vs 27-64-02A(A)/(B)); anything else is the next
-       procedure and ends this extraction. */
-    var sameRef = heading &&
-      heading.ref.replace(/\([A-Z]\)$/, "") === proc.ref.replace(/\([A-Z]\)$/, "");
-    if (heading && !sameRef) break;
-    if (heading && sameRef){
-      if (variantHasContent()) newVariant(entry.page, heading.title || proc.title);
-      else { variant.page = entry.page; variant.title = heading.title || variant.title; }
-      variant.endPage = entry.page;
-      continue;
+    var block = headingBlockAt(e);
+    if (block){
+      var prevLine = e > 0 ? entries[e - 1].line : "";
+      var match = blockMatch(block, procRefs, procTitleNorm, prevLine);
+      var nextMatch = nextRefs.length
+        ? blockMatch(block, nextRefs, nextTitleNorm, prevLine) : false;
+      if (started && nextMatch === true) break;
+      if (match && (exactStart === -1 || e >= exactStart)){
+        /* A title fragment wrapped before the reference line was
+           provisionally counted as the previous variant's last step. */
+        if (variant && variant.steps.length &&
+            normTitleText(variant.steps[variant.steps.length - 1] + " " +
+                          block.fragments.join(" ")) === procTitleNorm)
+          variant.steps.pop();
+        if (!started || variant.ident || variant.applicability ||
+            variant.steps.length)
+          newVariant(block.page);
+        else
+          variant.page = block.page;
+        variant.endPage = block.page;
+        started = true;
+        collecting = false;
+        e = block.end - 1; /* Ident./Applicable to: is processed next */
+        continue;
+      }
+      if (started) break; /* another procedure's heading block */
+      continue; /* previous procedure's heading, before ours */
     }
-    if (text === proc.ref || text === proc.title ||
-        (text.indexOf(proc.ref + " ") === 0 && text.indexOf(proc.title) !== -1)){
-      /* Heading/header repeat without its own Ident./applicability —
-         not a step, and not enough to start a variant on its own; a
-         following Applicable to: after steps still splits below. */
-      continue;
-    }
-    if (/^Ident\.:/.test(text)){
+    if (!started) continue;
+    var ident = identOf(text);
+    if (ident !== null){
       if (variant.steps.length || (variant.ident && variant.applicability))
-        newVariant(entry.page, proc.title);
-      if (!variant.ident) variant.ident = text.slice("Ident.:".length).trim();
+        newVariant(entry.page);
+      if (!variant.ident) variant.ident = ident;
       variant.endPage = entry.page;
       collecting = false;
       continue;
     }
-    if (text.indexOf("Applicable to:") === 0){
+    var applic = applicOf(text);
+    if (applic !== null){
       if (variant.applicability && variant.steps.length)
-        newVariant(entry.page, proc.title);
+        newVariant(entry.page);
       if (!variant.applicability){
-        variant.applicability = text.slice("Applicable to:".length).trim();
+        variant.applicability = applic;
         collecting = /,$/.test(variant.applicability);
       } else collecting = false;
       variant.endPage = entry.page;
@@ -1253,6 +1494,7 @@ function procedureText(proc){
       continue;
     }
     collecting = false;
+    if (normTitleText(text) === procTitleNorm) continue; /* title repeat */
     variant.steps.push(text);
     variant.endPage = entry.page;
   }
@@ -1840,12 +2082,23 @@ function itemsHtml(){
     if (recents.length) html += '<h2 class="sec">Recent</h2>' + simpleRowsHtml(recents);
     if (favs.length) html += '<h2 class="sec">★ Favourites</h2>' + simpleRowsHtml(favs);
     html += '<button type="button" class="btn browse-btn" data-act="items-browse" aria-expanded="false">' +
-      "Browse all items · filters ▾</button></section>";
+      "Browse all items · contents list ▾</button></section>";
     return html;
   }
   if (!anyFilter){
     html += '<button type="button" class="btn browse-btn" data-act="items-browse" aria-expanded="true">' +
       "Hide browse ▴</button>";
+  }
+  /* Browse all opens on the contents list — every MEL item grouped by
+     ATA chapter — with the filtered item cards one tap away. A filter
+     arriving from elsewhere (ATA, category, search) shows its cards
+     straight away instead. */
+  if (anyFilter) state.itemsBrowseMode = "cards";
+  html += modeToggleHtml("items", state.itemsBrowseMode,
+    [["contents", "Contents list"], ["cards", "All items · filters"]]);
+  if (state.itemsBrowseMode === "contents"){
+    html += scopedContentsHtml("items", "");
+    return html + "</section>";
   }
   if (filter.query){
     html += '<button type="button" class="chip" style="margin-top:.5rem;border-color:var(--accent);color:var(--accent)" ' +
@@ -2123,18 +2376,21 @@ function detailHtml(number){
    Zp fuel-penalty tables (vertical 30-09/30-21 and horizontal
    30-11, transposed), OAT/Max time (21-26), FL APU consumption
    (24-22, transposed), ACT flight-time (28-01-02-31A), Fq/W tank
-   tables (28-07-01) and drift-down ceiling penalty (73-20). A dense numeric matrix that cannot be rebuilt
-   with confidence (brake cooling time, 32-07) stays as mono lines
-   under a verify-on-the-PDF-page warning instead of merging into a
-   paragraph of numbers. */
+   tables (28-07-01), drift-down ceiling penalty (73-20) and the
+   brake cooling time tables (32-07, rebuilt as without/with-fan
+   tables). A dense numeric matrix that cannot be rebuilt with
+   confidence stays as mono lines under a verify-on-the-PDF-page
+   warning instead of merging into a paragraph of numbers. */
 function procTableHtml(table){
   var cols = table.head.length;
-  var first = cols === 2 ? 45 : cols === 3 ? 22 : 34;
+  var first = table.firstCol ||
+    (cols === 2 ? 45 : cols === 3 ? 22 : cols > 6 ? 13 : 34);
   var rest = cols > 1 ? (100 - first) / (cols - 1) : 100;
   var colgroup = "<colgroup>" + table.head.map(function(_, i){
     return '<col style="width:' + (i === 0 ? first : rest) + '%">';
   }).join("") + "</colgroup>";
-  return '<div class="proc-table-wrap"><table class="proc-table">' +
+  return '<div class="proc-table-wrap"><table class="proc-table' +
+    (table.dense ? " dense" : "") + '">' +
     (table.caption ? "<caption>" + esc(table.caption) + "</caption>" : "") +
     colgroup + "<thead><tr>" + table.head.map(function(h){
       return '<th scope="col">' + esc(h) + "</th>";
@@ -2283,8 +2539,99 @@ function detectProcTable(lines, i){
         note:PROC_VERIFY_NOTE}, consumed:j - i};
     }
   }
-  /* Dense numeric matrix (brake cooling): preserve each row as its own
-     mono line under a warning; never merge rows into prose. */
+  /* Brake cooling (32-07-01A(B)). Two print layouts flatten
+     differently. Layout A centres the energy between its two rows:
+       "73 69 72 …" (without fan) / "25" / "27 26 27 …" (with fan)
+     Layout B puts the energy first on the without-fan row:
+       "55 152 153 …" / "46 46 46 …"
+     Both rebuild as a without-fan and a with-fan table, Energy (MJ)
+     against the 12 OAT columns. The table repeats its header across
+     a page break; segments are merged so each variant shows one pair
+     of tables. Energies step by 5 MJ — a row that breaks the step
+     ends the table rather than being guessed at. */
+  function brakeNums(s){
+    return /^[-\u2212]?\d+(?:\s+[-\u2212]?\d+)*$/.test(s)
+      ? s.split(/\s+/) : null;
+  }
+  var brakeExample = /^([\d ]+?) ====>\s*TIME \(min\) WITHOUT BRAKE COOLING FAN$/.exec(line);
+  if (brakeExample && i + 2 < lines.length){
+    var withoutVals = brakeExample[1].trim().split(/\s+/);
+    var energy = "", withVals = null, consumedExample = 0;
+    var withMatch = /^([\d ]+?) ====>\s*TIME \(min\) WITH BRAKE COOLING FAN$/;
+    if (/^\d+$/.test(lines[i + 1]) && (vals = withMatch.exec(lines[i + 2]))){
+      energy = lines[i + 1];
+      withVals = vals[1].trim().split(/\s+/);
+      consumedExample = 3;
+    } else if ((vals = withMatch.exec(lines[i + 1]))){
+      withVals = vals[1].trim().split(/\s+/);
+      if (withoutVals.length === withVals.length + 1){
+        energy = withoutVals.shift();
+        consumedExample = 2;
+      }
+    }
+    if (energy && withVals && withoutVals.length === withVals.length &&
+        withoutVals.length >= 3){
+      var exampleOats = ["-50", "-40", "-30", "-20", "-10", "0", "10",
+        "20", "30", "40", "50", "55"].slice(0, withoutVals.length);
+      return {table:{caption:"Example \u2014 ground brake cooling time (min)",
+        dense:true, firstCol:30,
+        head:["Energy (MJ)"].concat(exampleOats.map(function(o, k){
+          return k === 0 ? "OAT " + o : o;
+        })),
+        rows:[[energy + " \u2014 without fan"].concat(withoutVals),
+              [energy + " \u2014 with fan"].concat(withVals)],
+        note:"Example excerpt from the table below (first " +
+          withoutVals.length + " OAT columns, \u00b0C)."},
+        consumed:consumedExample};
+    }
+  }
+  if (line === "GROUND BRAKE COOLING TIME (min)"){
+    var brakeOats = null, brakeRows = [], brakeAt = i, lastEnergy = null;
+    while (lines[brakeAt] === "GROUND BRAKE COOLING TIME (min)" &&
+           lines[brakeAt + 1] === "ENERGY OAT (\u00b0C)" &&
+           (vals = /^\(MJ\)\s+(.+)$/.exec(lines[brakeAt + 2] || ""))){
+      brakeOats = vals[1].trim().split(/\s+/);
+      brakeAt += 3;
+      var rowEnergy, rowWithout, rowWith, rowLines;
+      while (brakeAt < lines.length){
+        var firstRow = brakeNums(lines[brakeAt]);
+        if (!firstRow) break;
+        if (firstRow.length === brakeOats.length &&
+            /^\d+$/.test(lines[brakeAt + 1] || "") &&
+            (rowWith = brakeNums(lines[brakeAt + 2] || "")) &&
+            rowWith.length === brakeOats.length){
+          rowWithout = firstRow;
+          rowEnergy = lines[brakeAt + 1];
+          rowLines = 3;
+        } else if (firstRow.length === brakeOats.length + 1 &&
+                   (rowWith = brakeNums(lines[brakeAt + 1] || "")) &&
+                   rowWith.length === brakeOats.length){
+          rowEnergy = firstRow[0];
+          rowWithout = firstRow.slice(1);
+          rowLines = 2;
+        } else break;
+        if (lastEnergy !== null && Number(rowEnergy) !== lastEnergy + 5) break;
+        lastEnergy = Number(rowEnergy);
+        brakeRows.push({energy:rowEnergy, without:rowWithout, withFan:rowWith});
+        brakeAt += rowLines;
+      }
+    }
+    if (brakeOats && brakeRows.length >= 3){
+      var brakeHead = ["Energy (MJ)"].concat(brakeOats.map(function(o, k){
+        return k === 0 ? "OAT " + o : o;
+      }));
+      return {tables:[
+        {caption:"Ground brake cooling time (min) \u2014 without brake cooling fan",
+         dense:true, head:brakeHead,
+         rows:brakeRows.map(function(r){ return [r.energy].concat(r.without); })},
+        {caption:"Ground brake cooling time (min) \u2014 with brake cooling fan",
+         dense:true, head:brakeHead, note:PROC_VERIFY_NOTE,
+         rows:brakeRows.map(function(r){ return [r.energy].concat(r.withFan); })}
+      ], consumed:brakeAt - i};
+    }
+  }
+  /* Dense numeric matrix: preserve each row as its own mono line
+     under a warning; never merge rows into prose. */
   function denseNumeric(s){
     var tokens = s.split(/\s+/);
     var numeric = tokens.filter(function(t){
@@ -2312,8 +2659,11 @@ function procedureStepsHtml(text){
       !/[.!?]$/.test(line) && /[A-Z]/.test(line) && line === line.toUpperCase() &&
       /^[A-Z][A-Z /&()+\-–—:']+$/.test(line);
   }
+  function isGraphTitle(line){
+    return /^Brake Energy (with|without) Thrust Reverser Use$/.test(line);
+  }
   function startsBlock(line){
-    return isPhase(line) || /^\d+[.)]\s/.test(line) || /^[a-z][.)]\s/.test(line) ||
+    return isPhase(line) || isGraphTitle(line) || /^\d+[.)]\s/.test(line) || /^[a-z][.)]\s/.test(line) ||
       /^[‐\-–•·]\s/.test(line) || /^(Note|Caution|Warning)\s*:/i.test(line) ||
       leaderParts(line) !== null ||
       (/:$/.test(line) && line.length <= 70);
@@ -2331,6 +2681,10 @@ function procedureStepsHtml(text){
     });
     return blocks.map(function(line){
       var m;
+      if (isGraphTitle(line))
+        return '<h4 class="proc-phase">' + esc(line) + "</h4>" +
+          '<p class="proc-table-note">Graph \u2014 read it on the PDF page ' +
+          "(Verify PDF page below).</p>";
       if (isPhase(line)) return '<h4 class="proc-phase">' + esc(line) + "</h4>";
       if ((m = /^(Note|Caution|Warning)\s*:\s*(.*)$/i.exec(line)))
         return '<p class="proc-note"><strong>' + esc(m[1]) + ":</strong> " + inlineTextHtml(m[2]) + "</p>";
@@ -2356,7 +2710,8 @@ function procedureStepsHtml(text){
     var found = detectProcTable(lines, i);
     if (!found){ segment.push(lines[i]); continue; }
     flush();
-    if (found.table) html += procTableHtml(found.table);
+    if (found.tables) html += found.tables.map(procTableHtml).join("");
+    else if (found.table) html += procTableHtml(found.table);
     else html += '<div class="proc-raw-table"><p class="proc-table-note">' +
       "Table extracted as text — verify values on the PDF page.</p>" +
       found.raw.map(function(rawLine){
@@ -2381,10 +2736,18 @@ function proceduresHtml(){
     html = '<section class="view">';
     list = [selected];
   } else {
+    /* The tab lands on the contents list — every (o) procedure grouped
+       by ATA chapter — with the flat sorted list one tap away. */
     html = '<section class="view"><h2 style="font-size:1rem;font-weight:700">' +
-      'Operational procedures <span class="mono">(o)</span></h2>' +
-      '<p class="dim sm" style="margin-top:.1rem">' + num(list.length) +
-      " procedures, sorted by item reference — tap one to read it here.</p>";
+      'Operational procedures <span class="mono">(o)</span></h2>';
+    if (state.opsListMode === "all"){
+      html += '<p class="dim sm" style="margin-top:.1rem">' + num(list.length) +
+        " procedures, sorted by item reference — tap one to read it here.</p>";
+    }
+    if (list.length){
+      html += modeToggleHtml("ops", state.opsListMode,
+        [["contents", "Contents list"], ["all", "All procedures"]]);
+    }
   }
   if (!list.length){
     html += '<p class="empty-note" role="status">No operational procedures ' +
@@ -2404,7 +2767,7 @@ function proceduresHtml(){
   if (view.procRef && !selected){
     html += '<p class="focus-note" role="status">No (o) procedure for ' +
       '<strong class="mono">' + esc(view.procRef) + "</strong> was extracted — " +
-      "the sorted list below is positioned at the nearest reference; " +
+      "the list below is positioned at the nearest reference; " +
       "verify in the PDF.</p>";
   }
   var nearestRef = "";
@@ -2413,6 +2776,10 @@ function proceduresHtml(){
       if (compareProcRef(list[i].ref, view.procRef) > 0){ nearestRef = list[i].ref; break; }
     }
     if (!nearestRef) nearestRef = list[list.length - 1].ref;
+  }
+  if (!selected && state.opsListMode === "contents"){
+    html += scopedContentsHtml("ops", nearestRef);
+    return html + "</section>";
   }
   html += '<ul class="proc-list" aria-label="Operational procedures, sorted by reference">' +
     list.map(function(proc){
@@ -2427,7 +2794,17 @@ function proceduresHtml(){
         var procVariantIndex = Math.min(Math.max(state.procVariant, 0),
                                         procVariants.length - 1);
         var procVariant = procVariants[procVariantIndex];
-        var itemBase = proc.ref.replace(/\([A-Z]\)$/, "").replace(/(\d)[A-Z]$/, "$1");
+        /* One cross-link per MEL item this procedure serves — a
+           combined reference (21-52-01D(E)) serves one item, an
+           ampersand reference (35-30-01B & 35-30-04B & 35-30-05B)
+           serves three. The chip opens the item at its first
+           condition covered by the procedure. */
+        var itemLinks = [];
+        proc.refs.forEach(function(ref){
+          var base = ref.replace(/(\d)[A-Z]$/, "$1");
+          if (!itemLinks.some(function(link){ return link.base === base; }))
+            itemLinks.push({base:base, ref:ref});
+        });
         var variantPicker = "";
         if (procVariants.length > 1){
           variantPicker = '<div style="margin-top:.75rem"><p class="sm" style="font-weight:600">' +
@@ -2470,10 +2847,12 @@ function proceduresHtml(){
             : '<p class="empty-note">No step text was extracted for this procedure — ' +
               "read it on the PDF page.</p>") +
           '<div class="proc-actions">' +
-          '<button type="button" class="cross-chip" data-act="open-item" data-number="' +
-            esc(proc.ref.replace(/\([A-Z]\)$/, "")) +
-            '" aria-label="Open MEL item ' + esc(itemBase) + '">→ <span class="mono">' +
-            esc(itemBase) + "</span></button>" +
+          itemLinks.map(function(link){
+            return '<button type="button" class="cross-chip" data-act="open-item" data-number="' +
+              esc(link.ref) +
+              '" aria-label="Open MEL item ' + esc(link.base) +
+              '">→ <span class="mono">' + esc(link.base) + "</span></button>";
+          }).join("") +
           '<button type="button" class="verify-btn mono" data-act="jump" data-page="' +
             procVariant.page + '" aria-label="Verify procedure ' + esc(proc.ref) +
             (procVariants.length > 1 ? " variant " + (procVariantIndex + 1) : "") +
@@ -2599,6 +2978,172 @@ function findContentsNode(id){
     });
   })(roots);
   return found;
+}
+
+/* ---------- scoped contents lists (MEL Items + Operational Procedures) ----------
+   The contents list for one section of the MEL: every entry grouped by
+   ATA chapter (MEL items also sub-headed by their section, e.g.
+   21-52), chapters collapsed until tapped, with a filter that expands
+   the matching chapters. Built from the extracted items/procedures
+   themselves, so the counts are the tab's own counts even when the
+   PDF bookmarks are flat or missing. */
+function modeToggleHtml(scope, mode, options){
+  return '<div class="mode-toggle" role="group" aria-label="' +
+    (scope === "items" ? "MEL items view" : "Operational procedures view") + '">' +
+    options.map(function(pair){
+      return '<button type="button" class="btn' + (mode === pair[0] ? " active" : "") +
+        '" data-act="browse-mode" data-scope="' + scope + '" data-mode="' + pair[0] +
+        '" aria-pressed="' + (mode === pair[0]) + '">' + pair[1] + "</button>";
+    }).join("") + "</div>";
+}
+var melContentsCache = null, melContentsSource = null;
+function melContentsEntries(){
+  if (melContentsCache && melContentsSource === state.items) return melContentsCache;
+  var seen = {}, entries = [];
+  state.items.forEach(function(it){
+    if (seen[it.number]) return;
+    seen[it.number] = 1;
+    entries.push({ref:it.number, title:it.title, page:it.page, ata:it.ata,
+                  section:it.section || "", sectionTitle:it.sectionTitle || ""});
+  });
+  entries.sort(function(a, b){ return compareProcRef(a.ref, b.ref); });
+  melContentsCache = entries;
+  melContentsSource = state.items;
+  return entries;
+}
+function opsContentsEntries(){
+  return procedureIndex().o.map(function(proc){
+    return {ref:proc.ref, title:proc.title, page:proc.page,
+            ata:proc.ref.slice(0, 2), section:"", sectionTitle:""};
+  });
+}
+function scopedContentsEntries(scope){
+  return scope === "items" ? melContentsEntries() : opsContentsEntries();
+}
+function scopedContentsRowsHtml(scope, forceRef){
+  var isItems = scope === "items";
+  var noun = isItems ? "item" : "procedure";
+  var entries = scopedContentsEntries(scope);
+  var queryRaw = isItems ? state.itemsContentsFilter : state.opsContentsFilter;
+  var query = queryRaw.trim().toLowerCase();
+  var tokens = searchTokens(query);
+  var expandedMap = isItems ? state.itemsContentsExpanded : state.opsContentsExpanded;
+  var chapters = [], byAta = {}, matched = 0;
+  entries.forEach(function(entry){
+    if (query){
+      var hay = (entry.ref + " " + entry.title + " " + entry.ata + " " +
+        (ATA_LABEL[entry.ata] || "") + " " + entry.section + " " +
+        entry.sectionTitle).toLowerCase();
+      if (!textMatchesQuery(hay, query, tokens)) return;
+    }
+    matched++;
+    var chapter = byAta[entry.ata];
+    if (!chapter){
+      chapter = byAta[entry.ata] = {ata:entry.ata, entries:[], firstPage:entry.page};
+      chapters.push(chapter);
+    }
+    chapter.entries.push(entry);
+    if (entry.page < chapter.firstPage) chapter.firstPage = entry.page;
+  });
+  chapters.sort(function(a, b){ return a.ata < b.ata ? -1 : a.ata > b.ata ? 1 : 0; });
+
+  var html = "";
+  if (query){
+    html += '<p role="status" class="dim sm" style="margin-top:.5rem">' +
+      (matched === 0
+        ? "No " + noun + "s match “" + esc(queryRaw.trim()) + "”."
+        : num(matched) + " match" + (matched === 1 ? "" : "es") +
+          " — chapters shown expanded.") + "</p>";
+  } else if (entries.length){
+    html += '<div class="contents-tools"><h3>Contents</h3>' +
+      '<button type="button" class="ctrl-btn" data-act="scoped-contents-expand-all" ' +
+        'data-scope="' + scope + '">Expand all</button>' +
+      '<button type="button" class="ctrl-btn" data-act="scoped-contents-collapse-all" ' +
+        'data-scope="' + scope + '">Collapse</button></div>';
+  }
+  if (!entries.length){
+    return html + '<p class="empty-note" role="status">No ' + noun +
+      "s were extracted from this PDF — home search and Read still work " +
+      "on the page text.</p>";
+  }
+  html += '<ul class="tree" role="tree" aria-label="' +
+    (isItems ? "MEL items contents, by ATA chapter"
+             : "Operational procedures contents, by ATA chapter") + '">';
+  chapters.forEach(function(chapter){
+    var label = ATA_LABEL[chapter.ata] || "";
+    var isOpen = !!(query || expandedMap[chapter.ata] ||
+      (forceRef && forceRef.slice(0, 2) === chapter.ata));
+    var countLabel = num(chapter.entries.length) + " " + noun +
+      (chapter.entries.length === 1 ? "" : "s");
+    var titleHtml = '<span style="font-weight:700"><span class="tree-num mono">' +
+      esc(chapter.ata) + "</span>" + (label ? " " + esc(label) : "") + "</span>" +
+      '<span class="tree-count mono">' + countLabel + "</span>";
+    var chev, title;
+    if (query){
+      chev = '<span class="tree-chev open" aria-hidden="true"><span>▸</span></span>';
+      title = '<span class="tree-title">' + titleHtml + "</span>";
+    } else {
+      var toggleAttrs = 'data-act="scoped-contents-toggle" data-scope="' + scope +
+        '" data-ata="' + esc(chapter.ata) + '" aria-expanded="' + isOpen + '"';
+      chev = '<button type="button" class="tree-chev' + (isOpen ? " open" : "") +
+        '" ' + toggleAttrs + ' aria-label="' + (isOpen ? "Collapse " : "Expand ") +
+        "ATA " + esc(chapter.ata) + " " + esc(label) + ", " + countLabel +
+        '"><span aria-hidden="true">▸</span></button>';
+      title = '<button type="button" class="tree-title" ' + toggleAttrs +
+        ' aria-label="' + (isOpen ? "Collapse " : "Expand ") + "ATA " +
+        esc(chapter.ata) + " " + esc(label) + ", " + countLabel + '">' +
+        titleHtml + "</button>";
+    }
+    html += '<li role="treeitem" aria-level="1" aria-expanded="' + isOpen +
+      '" class="depth0"><div class="tree-row">' + chev + title +
+      '<button type="button" class="tree-page mono" data-act="jump" data-page="' +
+      chapter.firstPage + '" aria-label="Open PDF page ' + chapter.firstPage +
+      " for ATA " + esc(chapter.ata) + " " + esc(label) + '">p. ' +
+      num(chapter.firstPage) + "</button></div></li>";
+    if (!isOpen) return;
+    var lastSection = null;
+    chapter.entries.forEach(function(entry){
+      if (isItems && entry.section && entry.section !== lastSection){
+        html += '<li role="treeitem" aria-level="2" class="contents-section">' +
+          '<span class="mono">' + esc(entry.section) + "</span>" +
+          (entry.sectionTitle ? " " + esc(entry.sectionTitle) : "") + "</li>";
+      }
+      lastSection = entry.section;
+      var isForced = forceRef && entry.ref === forceRef;
+      html += "<li" + (isForced ? ' id="selectedProc" class="proc-nearest"' : "") +
+        ' role="treeitem" aria-level="2">' +
+        (isItems
+          ? '<button type="button" class="row-btn contents-entry" data-act="open-item" ' +
+            'data-number="' + esc(entry.ref) + '" aria-label="Open MEL item ' +
+            esc(entry.ref) + " " + esc(entry.title) + '">'
+          : '<button type="button" class="row-btn contents-entry" data-act="open-procedure" ' +
+            'data-kind="o" data-ref="' + esc(entry.ref) + '" data-page="' + entry.page +
+            '" aria-label="Open operational procedure ' + esc(entry.ref) + " " +
+            esc(entry.title) + '">') +
+        '<span class="mono row-num">' + esc(entry.ref) + "</span>" +
+        '<span class="row-title">' + esc(entry.title) + "</span>" +
+        '<span class="mono row-page">p. ' + num(entry.page) +
+        (isItems ? "" : " ›") + "</span></button></li>";
+    });
+  });
+  return html + "</ul>";
+}
+function scopedContentsHtml(scope, forceRef){
+  var isItems = scope === "items";
+  var entries = scopedContentsEntries(scope);
+  var filterId = isItems ? "itemsContentsFilter" : "opsContentsFilter";
+  var rowsId = isItems ? "itemsContentsRows" : "opsContentsRows";
+  var value = isItems ? state.itemsContentsFilter : state.opsContentsFilter;
+  return '<p class="dim sm" style="margin-top:.6rem">' + num(entries.length) +
+    (isItems ? " items" : " procedures") +
+    " by ATA chapter — tap a chapter, then " +
+    (isItems ? "an item to open it." : "a procedure to read it here.") + "</p>" +
+    '<label for="' + filterId + '" class="sr-only">Filter ' +
+    (isItems ? "MEL items" : "operational procedures") + " contents</label>" +
+    '<input id="' + filterId + '" class="input" style="margin-top:.6rem" placeholder="Filter ' +
+    num(entries.length) + (isItems ? " items" : " procedures") + '…" value="' +
+    esc(value) + '" autocomplete="off">' +
+    '<div id="' + rowsId + '">' + scopedContentsRowsHtml(scope, forceRef) + "</div>";
 }
 
 /* ---------- search results (shown on Home) ---------- */
@@ -3005,11 +3550,14 @@ function openProcedure(kind, ref, page){
      the raw PDF page. Back returns to wherever you tapped. (m) is an
      AMM reference and is never a link. */
   if (kind === "m") return;
+  if (!ref) state.opsListMode = "contents";
+  else state.opsContentsFilter = ""; /* nearest-entry fallback stays visible */
   state.pendingProcScroll = true;
   navigate({tab:"procedures", detailStack:[], procKind:"o",
             procRef:ref || "", procPage:page || 0});
 }
 function showItems(filter){
+  state.itemsBrowseMode = "cards";
   navigate({tab:"items", detailStack:[],
             itemsFilter:Object.assign({}, EMPTY_FILTER, filter), itemsLimit:60});
 }
@@ -3708,13 +4256,16 @@ document.addEventListener("click", function(e){
     case "back": goBack(); break;
     case "home": navigate({tab:"home", detailStack:[], searchQuery:""}); break;
     case "all-ops":
+      state.opsListMode = "contents";
       navigate({tab:"procedures", detailStack:[], procKind:"o", procRef:"", procPage:0});
       break;
     case "notice-dismiss": state.notice = ""; renderAll(); break;
     case "tab": {
       var tab = el.getAttribute("data-tab");
-      if (tab === "procedures")
+      if (tab === "procedures"){
+        state.opsListMode = "contents";
         navigate({tab:tab, detailStack:[], procKind:"o", procRef:"", procPage:0});
+      }
       else if (tab === "home")
         navigate({tab:tab, detailStack:[], searchQuery:""});
       else if (tab === "items"){
@@ -3761,7 +4312,51 @@ document.addEventListener("click", function(e){
     case "items-more": view.itemsLimit += 60; syncEntryInPlace(); rerenderPreservingScroll(); break;
     case "items-browse":
       state.itemsBrowseOpen = !state.itemsBrowseOpen;
+      if (state.itemsBrowseOpen) state.itemsBrowseMode = "contents";
       rerenderPreservingScroll(); break;
+    case "browse-mode": {
+      var modeScope = el.getAttribute("data-scope");
+      var mode = el.getAttribute("data-mode");
+      if (modeScope === "items"){
+        state.itemsBrowseMode = mode;
+        /* The contents list is the full list, so it drops any filter
+           the cards were showing. */
+        if (mode === "contents"){
+          view.itemsFilter = Object.assign({}, EMPTY_FILTER);
+          view.itemsLimit = 60;
+          syncEntryInPlace();
+        }
+      } else {
+        state.opsListMode = mode;
+      }
+      renderAll();
+      window.scrollTo(0, 0);
+      break;
+    }
+    case "scoped-contents-toggle": {
+      var toggleMap = el.getAttribute("data-scope") === "items"
+        ? state.itemsContentsExpanded : state.opsContentsExpanded;
+      var toggleAta = el.getAttribute("data-ata");
+      if (toggleMap[toggleAta]) delete toggleMap[toggleAta];
+      else toggleMap[toggleAta] = 1;
+      rerenderPreservingScroll();
+      break;
+    }
+    case "scoped-contents-expand-all": {
+      var expandScope = el.getAttribute("data-scope");
+      var expandMap = expandScope === "items"
+        ? state.itemsContentsExpanded : state.opsContentsExpanded;
+      scopedContentsEntries(expandScope).forEach(function(entry){
+        expandMap[entry.ata] = 1;
+      });
+      rerenderPreservingScroll();
+      break;
+    }
+    case "scoped-contents-collapse-all":
+      if (el.getAttribute("data-scope") === "items") state.itemsContentsExpanded = {};
+      else state.opsContentsExpanded = {};
+      rerenderPreservingScroll();
+      break;
     case "variant": state.detailVariant = +el.getAttribute("data-index"); rerenderPreservingScroll(); break;
     case "proc-variant": state.procVariant = +el.getAttribute("data-index"); rerenderPreservingScroll(); break;
     case "eff-toggle": {
@@ -4003,6 +4598,14 @@ document.addEventListener("input", function(e){
     state.contentsFilter = e.target.value;
     var rows = $("contentsRows");
     if (rows) rows.innerHTML = contentsRowsHtml();
+  } else if (e.target.id === "itemsContentsFilter"){
+    state.itemsContentsFilter = e.target.value;
+    var itemRows = $("itemsContentsRows");
+    if (itemRows) itemRows.innerHTML = scopedContentsRowsHtml("items", "");
+  } else if (e.target.id === "opsContentsFilter"){
+    state.opsContentsFilter = e.target.value;
+    var opsRows = $("opsContentsRows");
+    if (opsRows) opsRows.innerHTML = scopedContentsRowsHtml("ops", "");
   }
 });
 ["dragenter", "dragover"].forEach(function(ev){
