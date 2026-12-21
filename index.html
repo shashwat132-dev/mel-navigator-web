@@ -144,9 +144,18 @@ details.ata-filter>summary::-webkit-details-marker{display:none}
 .variant-sub{display:block;font-size:.75rem;font-weight:400;color:var(--dim)}
 .variant-btn.active .variant-sub{color:inherit;opacity:.85}
 .cond-card{border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);
-  padding:.75rem;margin-top:.75rem}
-.cond-ref{font-size:1.25rem;font-weight:700}
-.cond-title{margin-left:.5rem;font-weight:700}
+  padding:.75rem;margin-top:.75rem;scroll-margin-top:4.25rem}
+.cond-card.focused{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.cond-summary{cursor:pointer;list-style:none;display:flex;align-items:baseline;gap:.5rem;line-height:1.3}
+.cond-summary::-webkit-details-marker{display:none}
+.cond-summary::after{content:"▾";flex:none;color:var(--accent);font-weight:700;transition:transform .15s}
+details.cond-card[open]>.cond-summary::after{transform:rotate(180deg)}
+.cond-ref{flex:none;font-size:1.25rem;font-weight:700}
+.cond-title{flex:1;min-width:0;font-weight:700}
+.focus-tag{flex:none;background:var(--amber-bg);color:var(--accent);border-radius:.4rem;
+  padding:.1rem .45rem;font-size:.75rem;font-weight:700;white-space:nowrap}
+.focus-note{margin-top:.6rem;border:1px solid var(--amber);background:var(--amber-bg);
+  border-radius:.5rem;padding:.4rem .6rem;font-size:.875rem;line-height:1.35}
 table.mel{width:100%;table-layout:fixed;border-collapse:collapse;text-align:center;margin-top:.6rem}
 table.mel th{border:1px solid var(--border);background:var(--panel);padding:.4rem .25rem;
   font-size:.75rem;font-weight:600;line-height:1.25}
@@ -329,7 +338,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
   border:1px solid var(--border);border-radius:.4rem;padding:0 .3rem;font-size:.9em;overflow-wrap:anywhere}
 .actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem}
 .empty-note{margin-top:.5rem;color:var(--dim)}
-@media (prefers-reduced-motion:reduce){.bar i,.tree-chev span,
+@media (prefers-reduced-motion:reduce){.bar i,.tree-chev span,.cond-summary::after,
   details.result-sec>summary::after,details.show-rest>summary::after{transition:none}}
 </style>
 </head>
@@ -453,7 +462,7 @@ var state = {
   items:[], ecam:[], outline:[], pageTexts:[], pageAta:[],
   itemsByNumber:{}, stats:null,
   notice:"", uploadError:"", loading:false, cancelLoad:false, abortDownload:null,
-  contentsFilter:"", detailNumber:"", detailVariant:0,
+  contentsFilter:"", detailNumber:"", detailVariant:0, detailFocusKey:"", pendingCondScroll:"",
   zoom:1, bookmarkFormOpen:false, bookmarkLabel:"", bookmarkNote:"",
   replaceOpen:false, confirmDelete:false, savedError:"",
   uploadFiles:{},     /* prefix -> File chosen in an upload panel */
@@ -1350,8 +1359,11 @@ function techLogHtml(reference, category){
 function ecamCardHtml(e, matchedQuery){
   var refs = (e.itemRefs || []).map(function(ref){
     var matched = matchedQuery && ref.toLowerCase().indexOf(matchedQuery.toLowerCase().replace(/–/g, "-")) !== -1;
+    var condLetter = /\d([A-Z])$/.exec(ref);
     return '<button type="button" class="ecam-ref' + (matched ? " matched" : "") +
-      '" data-act="open-item" data-number="' + esc(ref) + '" aria-label="Open MEL item ' + esc(ref) +
+      '" data-act="open-item" data-number="' + esc(ref) + '" aria-label="Open ' +
+      (condLetter ? "condition " + condLetter[1] + " of MEL item " + esc(ref.slice(0, -1))
+                  : "MEL item " + esc(ref)) +
       (matched ? " (matches your search)" : "") + '">→ <span class="mono">' + esc(ref) + "</span></button>";
   }).join("");
   return '<li class="ecam-card"><p style="font-weight:600;line-height:1.35">' + esc(e.alert) +
@@ -1370,20 +1382,60 @@ function detailHtml(number){
     return '<section class="view"><p class="error-text" role="alert">Item ' + esc(number) +
       " was not found in the extracted items. It may not be in this MEL, or the reference is to another manual.</p></section>";
   }
-  if (state.detailNumber !== data.number){ state.detailNumber = data.number; state.detailVariant = 0; }
+  /* A reference with a condition letter (21-52-01H, e.g. from an ECAM
+     alert) focuses that one condition: it alone is expanded and
+     highlighted, the rest are collapsed dropdowns. A plain reference
+     (21-52-01) shows every condition expanded. */
+  var focusRef = /\d[A-Z]$/.test(number) ? number : "";
+  var focusSuffix = focusRef ? focusRef.slice(-1) : "";
+  if (state.detailNumber !== data.number){
+    state.detailNumber = data.number; state.detailVariant = 0; state.detailFocusKey = "";
+  }
+  var focusKey = data.number + "|" + focusRef;
+  if (focusRef && state.detailFocusKey !== focusKey){
+    /* Land on a variant that actually contains the referred condition,
+       unless the variant already picked covers it. */
+    var current = data.variants[Math.min(state.detailVariant, data.variants.length - 1)];
+    var currentHas = current && current.conditions.some(function(c){ return c.ref === focusRef; });
+    if (!currentHas){
+      for (var vi = 0; vi < data.variants.length; vi++){
+        if (data.variants[vi].conditions.some(function(c){ return c.ref === focusRef; })){
+          state.detailVariant = vi; break;
+        }
+      }
+    }
+  }
+  state.detailFocusKey = focusKey;
   var variant = data.variants[Math.min(state.detailVariant, data.variants.length - 1)] || data.variants[0];
+  var focusCond = null;
+  variant.conditions.forEach(function(c){ if (c.ref === focusRef) focusCond = c; });
+  var focusExists = data.variants.some(function(v){
+    return v.conditions.some(function(c){ return c.ref === focusRef; });
+  });
+  var collapseOthers = !!(focusRef && focusCond);
+  var verifyPage = focusCond ? focusCond.page : variant.page;
   var crossByRef = {};
   data.crossRefItems.forEach(function(c){ crossByRef[c.ref] = c; });
 
   var html = '<section class="view"><div class="detail-head">' +
     '<span class="mono dim sm">ATA ' + esc(data.ata) + " · " + esc(ATA_LABEL[data.ata] || "") + "</span>" +
     '<span style="flex:1"></span>' +
-    '<button type="button" class="verify-btn mono" data-act="jump" data-page="' + variant.page +
-      '" aria-label="Verify item ' + esc(data.number) + " on PDF page " + variant.page +
-      '">Verify · PDF p. ' + num(variant.page) + "</button>" +
+    '<button type="button" class="verify-btn mono" data-act="jump" data-page="' + verifyPage +
+      '" aria-label="Verify ' + esc(focusRef || data.number) + " on PDF page " + verifyPage +
+      '">Verify · PDF p. ' + num(verifyPage) + "</button>" +
     favButton(data.number, data.favourite) + "</div>" +
-    '<h2><span class="detail-num mono">' + esc(data.number) + "</span>" +
+    '<h2><span class="detail-num mono">' + esc(focusRef || data.number) + "</span>" +
     '<span class="detail-title">' + esc(data.title) + "</span></h2>";
+  if (collapseOthers){
+    html += '<p class="focus-note" role="status">Opened at condition <strong class="mono">' +
+      esc(focusSuffix) + "</strong> — the other conditions are collapsed; tap one to expand it.</p>";
+  } else if (focusRef && focusExists){
+    html += '<p class="focus-note" role="status">Condition <strong class="mono">' + esc(focusSuffix) +
+      "</strong> is not in this effectivity variant — showing all conditions in this variant.</p>";
+  } else if (focusRef){
+    html += '<p class="focus-note" role="status">Condition <strong class="mono">' + esc(focusSuffix) +
+      "</strong> was not extracted for this item — showing all conditions; verify on the PDF page.</p>";
+  }
 
   if (data.variants.length > 1){
     html += '<div style="margin-top:.75rem"><p class="sm" style="font-weight:600">' +
@@ -1406,9 +1458,16 @@ function detailHtml(number){
       effectivityHtml(data.number, variant);
   }
   variant.conditions.forEach(function(c){
-    html += '<article class="cond-card"><h4 style="line-height:1.3">' +
+    var isFocus = collapseOthers && c.ref === focusRef;
+    var isOpen = !collapseOthers || isFocus;
+    html += '<details class="cond-card' + (isFocus ? " focused" : "") + '"' +
+      (isFocus ? ' id="focusedCond"' : "") + (isOpen ? " open" : "") + ">" +
+      '<summary class="cond-summary" aria-label="Condition ' + esc(c.ref) +
+        (c.title ? " " + esc(c.title) : "") + (isFocus ? ", referred condition" : "") + '">' +
       '<span class="cond-ref mono">' + esc(c.ref) + "</span>" +
-      (c.title ? '<span class="cond-title">' + esc(c.title) + "</span>" : "") + "</h4>" +
+      '<span class="cond-title">' + esc(c.title || "") + "</span>" +
+      (c.category ? categoryBadge(c.category) : "") +
+      (isFocus ? '<span class="focus-tag">Referred</span>' : "") + "</summary>" +
       '<table class="mel" aria-label="MEL table for ' + esc(c.ref) + ": repair interval " +
         esc(c.category || "not extracted") + ", " + esc(c.nbrInstalled || "—") + " installed, " +
         esc(c.nbrRequired || "—") + " required, placard " + esc(c.placard || "—") + '">' +
@@ -1438,7 +1497,7 @@ function detailHtml(number){
         : "") +
       '<button type="button" class="source-link mono" data-act="jump" data-page="' + c.page +
         '" aria-label="Verify condition ' + esc(c.ref) + " on PDF page " + c.page + '">Source: PDF p. ' +
-        num(c.page) + (c.endPage > c.page ? "–" + num(c.endPage) : "") + "</button></article>";
+        num(c.page) + (c.endPage > c.page ? "–" + num(c.endPage) : "") + "</button></details>";
   });
 
   if (variant.notes) html += '<div class="notes-box">' + extractedLinesHtml(variant.notes) + "</div>";
@@ -1931,10 +1990,23 @@ function resetNav(){
   }
   persistNav();
 }
+function scrollToFocusedCond(){
+  var el = document.getElementById("focusedCond");
+  if (!el) return;
+  requestAnimationFrame(function(){ el.scrollIntoView({block:"start"}); });
+}
 function openItem(number){
-  var base = number.replace(/(\d)[A-Z]$/, "$1");
-  if (view.detailStack[view.detailStack.length - 1] === base) return;
-  navigate({detailStack:view.detailStack.concat([base])});
+  if (!number) return;
+  /* Keep the condition letter (21-52-01H) in the stack so the detail
+     page can focus that condition; a plain number shows them all.
+     Same item with a different focus is a new entry, so Back returns
+     to the view you came from. */
+  if (view.detailStack[view.detailStack.length - 1] === number){
+    if (/\d[A-Z]$/.test(number)) scrollToFocusedCond();
+    return;
+  }
+  if (/\d[A-Z]$/.test(number)) state.pendingCondScroll = number;
+  navigate({detailStack:view.detailStack.concat([number])});
 }
 function jumpTo(page){
   navigate({tab:"read", detailStack:[], page:clampPage(page)});
@@ -2015,6 +2087,11 @@ function renderView(){
   else if (view.tab === "saved") html = savedHtml();
   else html = homeHtml();
   $("view").innerHTML = html;
+  if (state.pendingCondScroll){
+    var pending = state.pendingCondScroll;
+    state.pendingCondScroll = "";
+    if (detail === pending) scrollToFocusedCond();
+  }
 }
 function rerenderPreservingScroll(){
   var y = window.scrollY || 0;
@@ -2332,6 +2409,7 @@ function commitDoc(result, opts){
   state.confirmDelete = false;
   state.contentsFilter = "";
   state.detailNumber = ""; state.detailVariant = 0;
+  state.detailFocusKey = ""; state.pendingCondScroll = "";
   loadDocPrefs(result.doc.fingerprint);
   if (opts.enteredName !== undefined){ docPrefs.name = opts.enteredName; docPrefs.revision = opts.enteredRevision || ""; }
   state.doc.name = docPrefs.name != null && docPrefs.name !== "" ? docPrefs.name : result.doc.name;
@@ -2598,6 +2676,8 @@ function readmeText(){
     "- Contents as the PDF's own bookmark tree (dropdowns, filter, page chips).",
     "- Items filtered by ATA / category / placard / (o) / (m) / favourites.",
     "- ECAM alert search, including by the MEL item number an alert refers to.",
+    "  A reference with a condition letter (`21-52-01H`) opens that condition",
+    "  expanded and highlighted, with the item's other conditions collapsed.",
     "- Favourites, recents and page bookmarks kept on each visitor's device.",
     "- Original PDF page one tap away (Verify / Read) with zoom and bookmarks.",
     "",
