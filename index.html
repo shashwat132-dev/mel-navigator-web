@@ -81,7 +81,10 @@ h1,h2,h3,h4,p{margin:0}
 .tabbar-inner{max-width:48rem;margin:0 auto;display:grid;
   grid-template-columns:.9fr 1.1fr 1.35fr .75fr .9fr}
 .tabbar button{display:flex;align-items:center;justify-content:center;text-align:center;
-  padding:.75rem .1rem;font-size:.8125rem;font-weight:600;color:var(--dim);white-space:nowrap}
+  padding:.75rem .1rem;font-size:.8125rem;font-weight:600;color:var(--dim);white-space:nowrap;
+  /* no double-tap zoom on the tabs, so a double tap on MEL Items can
+     open its contents list instead */
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .tabbar button.tab-long{white-space:normal;font-size:.75rem;line-height:1.2;padding:.45rem .15rem}
 .tabbar button.active{color:var(--accent)}
 /* home */
@@ -501,7 +504,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
 <nav class="tabbar" id="tabbar" aria-label="MEL navigator sections" hidden>
   <div class="tabbar-inner">
     <button type="button" data-act="tab" data-tab="home">Home</button>
-    <button type="button" data-act="tab" data-tab="items">MEL Items</button>
+    <button type="button" data-act="tab" data-tab="items" title="Double-tap for the MEL contents list">MEL Items</button>
     <button type="button" class="tab-long" data-act="tab" data-tab="procedures" aria-label="Operational Procedures (o)">Operational Procedures</button>
     <button type="button" data-act="tab" data-tab="read">Read</button>
     <button type="button" data-act="tab" data-tab="saved">Saved</button>
@@ -2155,7 +2158,9 @@ function itemsHtml(){
     if (recents.length) html += '<h2 class="sec">Recent</h2>' + simpleRowsHtml(recents);
     if (favs.length) html += '<h2 class="sec">★ Favourites</h2>' + simpleRowsHtml(favs);
     html += '<button type="button" class="btn browse-btn" data-act="items-browse" aria-expanded="false">' +
-      "Browse all items · contents list ▾</button>";
+      "Browse all items · contents list ▾</button>" +
+      '<p class="dim xs" style="margin-top:.45rem;text-align:center">' +
+      "Double-tap the MEL Items tab to open the contents list directly.</p>";
     return html + catListHtml() + "</section>";
   }
   if (!anyFilter){
@@ -4689,6 +4694,9 @@ document.addEventListener("keydown", function(e){
     closeEff(note.closest(".eff-wrap"));
   });
 });
+/* When the MEL Items tab was last tapped, for its double-tap shortcut
+   to the contents list (see the "tab" case below). */
+var lastItemsTabTap = 0;
 document.addEventListener("click", function(e){
   var el = e.target.closest ? e.target.closest("[data-act]") : null;
   if (!el) return;
@@ -4703,6 +4711,7 @@ document.addEventListener("click", function(e){
     case "notice-dismiss": state.notice = ""; renderAll(); break;
     case "tab": {
       var tab = el.getAttribute("data-tab");
+      if (tab !== "items") lastItemsTabTap = 0;
       if (tab === "procedures"){
         state.opsListMode = "contents";
         navigate({tab:tab, detailStack:[], procKind:"o", procRef:"", procPage:0});
@@ -4710,11 +4719,23 @@ document.addEventListener("click", function(e){
       else if (tab === "home")
         navigate({tab:tab, detailStack:[], searchQuery:""});
       else if (tab === "items"){
-        /* Tapping MEL Items itself: clean landing, filters tucked away. */
-        state.itemsBrowseOpen = false;
+        /* Single tap on MEL Items: clean landing, filters tucked away.
+           Double tap (second tap within 450 ms): straight to the MEL
+           contents list — browse open on the contents dropdowns, same
+           as tapping "Browse all items" on the landing. The first tap
+           acts immediately, so a single tap is never delayed waiting
+           to see if a second one comes; the second tap just upgrades
+           the landing to the contents list in place (no extra Back
+           step). A third quick tap stays on the contents list. */
+        var tapNow = Date.now();
+        var doubleTap = tapNow - lastItemsTabTap <= 450;
+        lastItemsTabTap = tapNow;
+        state.itemsBrowseOpen = doubleTap;
+        if (doubleTap) state.itemsBrowseMode = "contents";
         navigate({tab:tab, detailStack:[],
                   itemsFilter:Object.assign({}, EMPTY_FILTER), itemsLimit:60});
         renderAll();
+        window.scrollTo(0, 0);
       }
       else navigate({tab:tab, detailStack:[]});
       break;
