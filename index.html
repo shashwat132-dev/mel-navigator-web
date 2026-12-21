@@ -112,12 +112,17 @@ h2.sec{margin-top:1.25rem;font-size:1rem;font-weight:700}
 .rows{margin-top:.25rem}
 .rows>li{border-top:1px solid var(--border)}
 .rows>li:first-child{border-top:0}
-.row-btn{display:flex;width:100%;align-items:baseline;gap:.75rem;padding:.5rem 0;text-align:left}
-/* Long combined references (35-30-01B & 35-30-04B & 35-30-05B) wrap
-   at the ampersands instead of pushing the title off a phone. */
-.row-num{flex:0 1 auto;min-width:0;font-weight:700;color:var(--accent)}
-.row-title{flex:1;min-width:0}
-.row-page{flex:none;font-size:.875rem;color:var(--dim)}
+.row-btn{display:flex;flex-wrap:wrap;width:100%;align-items:baseline;
+  gap:.2rem .75rem;padding:.5rem 0;text-align:left}
+/* Long combined references (21-07-03-03A & 21-21-02B) must not
+   squeeze the title into a one-letter-wide column: the title keeps
+   a readable minimum width beside the reference, and when the two
+   cannot share a phone-width line the title wraps below the
+   reference at full width (page number beside it). */
+.row-num{flex:0 1 auto;min-width:0;font-weight:700;color:var(--accent);
+  overflow-wrap:break-word}
+.row-title{flex:1 1 8.5rem;min-width:0}
+.row-page{flex:none;font-size:.875rem;color:var(--dim);white-space:nowrap}
 .contents-head{display:flex;align-items:center;gap:.5rem;margin-top:1.25rem}
 .contents-head h2{flex:1;font-size:1rem;font-weight:700}
 .contents-head .ctrl-btn{padding:.35rem .6rem;font-size:.8125rem}
@@ -3374,11 +3379,11 @@ function proceduresHtml(){
       'Operational procedures <span class="mono">(o)</span></h2>';
     if (state.opsListMode === "all"){
       html += '<p class="dim sm" style="margin-top:.1rem">' + num(list.length) +
-        " procedures, sorted by item reference — tap one to read it here.</p>";
+        " operational procedures, sorted by item reference — tap one to read it here.</p>";
     }
     if (list.length){
       html += modeToggleHtml("ops", state.opsListMode,
-        [["contents", "Contents list"], ["all", "All procedures"]]);
+        [["contents", "Contents list"], ["all", "All operational procedures"]]);
     }
   }
   if (!list.length){
