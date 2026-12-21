@@ -22,7 +22,7 @@
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--text);line-height:1.45}
+body{margin:0;background:var(--bg);color:var(--text);line-height:1.45;overflow-x:clip}
 button,input,select,summary{min-height:2.25rem;font:inherit;color:inherit}
 button{cursor:pointer;background:none;border:0;padding:0}
 button:disabled{opacity:.4;cursor:default}
@@ -211,11 +211,21 @@ span.proc{display:inline-flex;align-items:center;max-width:100%;overflow-wrap:an
   padding:.45rem .6rem;font-size:.9375rem}
 .proc-note strong{color:var(--accent)}
 .proc-nearest{background:var(--amber-bg);border-radius:.5rem}
-.body-lines{margin-top:.6rem;font-size:15px}
-.body-lines p{line-height:1.4;margin-bottom:.4rem}
+.body-lines{margin-top:.6rem;font-size:15px;min-width:0;overflow-wrap:break-word}
+.body-lines p{line-height:1.4;margin-bottom:.4rem;overflow-wrap:break-word}
 .body-lines p:last-child{margin-bottom:0}
 .proviso{display:flex;gap:.5rem}
 .proviso-n{flex:none;font-weight:700;color:var(--accent)}
+.proviso>span:last-child{flex:1;min-width:0}
+/* Dotted leader lines ("BLUE ELEC PUMP pb-sw .... AUTO"): the extracted
+   dot run is one unbreakable token that pushed AUTO/OFF off the page.
+   Rendered as label + shrinking dotted rule + value, so the leader
+   absorbs the width difference and the value always stays on screen. */
+.leader-line{display:flex;align-items:baseline;gap:.5rem;max-width:100%;min-width:0}
+.leader-label{min-width:0;overflow-wrap:break-word}
+.leader-dots{flex:1 1 1rem;min-width:1rem;border-bottom:2px dotted var(--dim);
+  transform:translateY(-.2em)}
+.leader-value{flex:none;max-width:50%;text-align:right;font-weight:700;overflow-wrap:anywhere}
 .refs{margin-top:.75rem;border-top:1px solid var(--border);padding-top:.6rem;font-size:.875rem;color:var(--dim)}
 .refs h4{margin-bottom:.25rem;font-weight:600;color:var(--text)}
 .cross-row{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.75rem}
@@ -229,7 +239,10 @@ span.proc{display:inline-flex;align-items:center;max-width:100%;overflow-wrap:an
 .nodispatch{margin-left:.5rem;background:#fee2e2;color:#991b1b;border-radius:.4rem;
   padding:.1rem .4rem;font-size:.75rem;font-weight:700;white-space:nowrap}
 @media (prefers-color-scheme:dark){.nodispatch{background:#450a0a;color:#fecaca}}
-.ecam-dispatch{margin-top:.25rem;font-size:.875rem;color:var(--dim);white-space:pre-line}
+.ecam-dispatch{margin-top:.25rem;font-size:.875rem;color:var(--dim);white-space:pre-line;overflow-wrap:anywhere}
+.item-title,.row-title,.tree-title,.cond-title,.detail-title,.snippet,
+.proc-card h3,.refs,.notes-box,.ecam-card{overflow-wrap:break-word}
+.proc-card,.cond-card,.item-card{min-width:0;max-width:100%}
 .ecam-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
 .ecam-ref{border:1px solid var(--accent);color:var(--accent);border-radius:999px;
   padding:.35rem .75rem;font-size:.875rem;font-weight:600}
@@ -1461,12 +1474,48 @@ function itemCardHtml(item){
         '" aria-label="Verify item ' + esc(item.number) + " on PDF page " + item.page + '">PDF p. ' + num(item.page) + "</button>" +
     "</div></li>";
 }
+/* Dotted leaders: "BLUE ELEC PUMP pb-sw ............ AUTO". Split at the
+   dot run (4+ dots, so a prose ellipsis is left alone) and render the
+   leader as a shrinking dotted rule between label and value. */
+function leaderParts(line){
+  var m = /^(.*?)\s*(?:(?:\.\s*){4,}|(?:…\s*){2,})\s*([^.…\s].*)$/.exec(line);
+  if (m) return {label:m[1].trim(), value:m[2].trim()};
+  m = /^(.*?)\s*(?:(?:\.\s*){4,}|(?:…\s*){2,})$/.exec(line);
+  if (m && m[1].trim()) return {label:m[1].trim(), value:""};
+  return null;
+}
+function inlineTextHtml(line){
+  var parts = leaderParts(line);
+  if (!parts) return esc(line);
+  if (!parts.value) return esc(parts.label);
+  return '<span class="leader-line"><span class="leader-label">' + esc(parts.label) +
+    '</span><span class="leader-dots" aria-hidden="true"></span>' +
+    '<span class="leader-value">' + esc(parts.value) + "</span></span>";
+}
+/* Extraction sometimes puts the leader (or the value after it) on its
+   own line: "BLUE ELEC PUMP pb-sw" / "............ AUTO", or the label
+   and dots on one line with "AUTO" alone on the next. Rejoin those so
+   they render as one clean leader line. */
+function mergeLeaderLines(lines){
+  var out = [];
+  lines.forEach(function(line){
+    var t = (line || "").trim();
+    var prev = out.length ? out[out.length - 1].trim() : "";
+    var dotsFirst = /^(?:\.\s*){4,}/.test(t) || /^(?:…\s*){2,}/.test(t);
+    var valueAlone = /(?:\.\s*){4,}$/.test(prev) && t.length <= 40 &&
+      /^[A-Z0-9][A-Z0-9 /()+\-]*$/.test(t);
+    if (t && prev && (dotsFirst || valueAlone))
+      out[out.length - 1] = prev + " " + t;
+    else out.push(line);
+  });
+  return out;
+}
 function extractedLinesHtml(text){
   if (!text || !text.trim()) return "";
-  return '<div class="body-lines">' + text.split("\n").map(function(line){
+  return '<div class="body-lines">' + mergeLeaderLines(text.split("\n")).map(function(line){
     var m = /^(\d+[.)]|[a-z][.)])\s+(.*)$/.exec(line);
-    if (m) return '<p class="proviso"><span class="proviso-n mono">' + esc(m[1]) + "</span><span>" + esc(m[2]) + "</span></p>";
-    return "<p>" + esc(line) + "</p>";
+    if (m) return '<p class="proviso"><span class="proviso-n mono">' + esc(m[1]) + "</span><span>" + inlineTextHtml(m[2]) + "</span></p>";
+    return "<p>" + inlineTextHtml(line) + "</p>";
   }).join("") + "</div>";
 }
 function simpleRowsHtml(rows){
@@ -1843,13 +1892,14 @@ function procedureStepsHtml(text){
   function startsBlock(line){
     return isPhase(line) || /^\d+[.)]\s/.test(line) || /^[a-z][.)]\s/.test(line) ||
       /^[‐\-–•·]\s/.test(line) || /^(Note|Caution|Warning)\s*:/i.test(line) ||
+      leaderParts(line) !== null ||
       (/:$/.test(line) && line.length <= 70);
   }
-  text.split("\n").forEach(function(raw){
+  mergeLeaderLines(text.split("\n")).forEach(function(raw){
     var line = raw.replace(/^[\uE000-\uF8FF]\s*/, "").trim();
     if (!line) return;
     var prev = blocks[blocks.length - 1];
-    var continuation = prev && !isPhase(prev) && !startsBlock(line) &&
+    var continuation = prev && !isPhase(prev) && !leaderParts(prev) && !startsBlock(line) &&
       (/^[a-z]/.test(line) || /[,;:("“]$/.test(prev) ||
        /\b(and|or|the|of|to|with|for|in|on|a|an)$/i.test(prev) ||
        (prev.split('"').length % 2 === 0));
@@ -1860,16 +1910,16 @@ function procedureStepsHtml(text){
     var m;
     if (isPhase(line)) return '<h4 class="proc-phase">' + esc(line) + "</h4>";
     if ((m = /^(Note|Caution|Warning)\s*:\s*(.*)$/i.exec(line)))
-      return '<p class="proc-note"><strong>' + esc(m[1]) + ":</strong> " + esc(m[2]) + "</p>";
+      return '<p class="proc-note"><strong>' + esc(m[1]) + ":</strong> " + inlineTextHtml(m[2]) + "</p>";
     if ((m = /^(\d+[.)]|[a-z][.)])\s+(.*)$/.exec(line)))
       return '<p class="proviso"><span class="proviso-n mono">' + esc(m[1]) +
-        "</span><span>" + esc(m[2]) + "</span></p>";
+        "</span><span>" + inlineTextHtml(m[2]) + "</span></p>";
     if ((m = /^[‐\-–•·]\s+(.*)$/.exec(line)))
       return '<p class="proviso"><span class="proviso-n" aria-hidden="true">•</span><span>' +
-        esc(m[1]) + "</span></p>";
+        inlineTextHtml(m[1]) + "</span></p>";
     if (/:$/.test(line) && line.length <= 70)
-      return '<p class="proc-sub">' + esc(line) + "</p>";
-    return "<p>" + esc(line) + "</p>";
+      return '<p class="proc-sub">' + inlineTextHtml(line) + "</p>";
+    return "<p>" + inlineTextHtml(line) + "</p>";
   }).join("") + "</div>";
 }
 function proceduresHtml(){
