@@ -219,6 +219,26 @@ span.proc{display:inline-flex;align-items:center;max-width:100%;overflow-wrap:an
 .proc-note{border:1px solid var(--border);background:var(--panel);border-radius:.5rem;
   padding:.45rem .6rem;font-size:.9375rem}
 .proc-note strong{color:var(--accent)}
+/* Extracted ops tables (Zp fuel penalties, OAT limits, Fq/W…): real
+   tables, fixed layout so long headers wrap instead of pushing values
+   off a phone screen. */
+.proc-table-wrap{margin:.5rem 0 .75rem}
+table.proc-table{width:100%;table-layout:fixed;border-collapse:collapse;
+  font-variant-numeric:tabular-nums}
+table.proc-table caption{text-align:left;font-weight:700;font-size:.9375rem;
+  padding-bottom:.35rem}
+table.proc-table th{border:1px solid var(--border);background:var(--panel);
+  padding:.4rem .35rem;font-size:.8125rem;font-weight:700;line-height:1.25;
+  overflow-wrap:break-word}
+table.proc-table td{border:1px solid var(--border);padding:.4rem .35rem;
+  text-align:center;white-space:nowrap}
+table.proc-table td:first-child{font-weight:700;white-space:normal;
+  overflow-wrap:break-word}
+.proc-table-note{margin-top:.35rem;font-size:.8125rem;color:var(--dim)}
+.proc-raw-table{margin:.5rem 0 .75rem;border:1px solid var(--indigo);
+  background:var(--indigo-bg);border-radius:.5rem;padding:.5rem .6rem}
+.proc-raw-table .proc-table-note{margin:0 0 .4rem;color:var(--text);font-weight:600}
+.proc-raw-line{font-size:.8125rem;line-height:1.5;overflow-wrap:anywhere}
 .proc-nearest{background:var(--indigo-bg);border-radius:.5rem}
 .body-lines{margin-top:.6rem;font-size:15px;min-width:0;overflow-wrap:break-word}
 .body-lines p{line-height:1.4;margin-bottom:.4rem;overflow-wrap:break-word}
@@ -1688,7 +1708,18 @@ function leaderParts(line){
   if (m && m[1].trim()) return {label:m[1].trim(), value:""};
   return null;
 }
+/* The PDF text layer sometimes glues a lowercase word onto the
+   preceding uppercase alert word ("CTL FAULTand ENG 2 CTL",
+   "FAULTdisplayed", "FAULTis displayed", "ACauxiliary") although the
+   printed page spaces them. Re-space only a closed list of function
+   words, so plurals like PACKs/ACTs and camel-case names stay intact. */
+function cleanExtractedText(line){
+  return String(line || "").replace(
+    /\b([A-Z]{2,})(and|or|is|are|displayed|auxiliary|when|with|must|not|the|will|after|before|during|without|within|between)\b/g,
+    "$1 $2");
+}
 function inlineTextHtml(line){
+  line = cleanExtractedText(line);
   var parts = leaderParts(line);
   if (!parts) return esc(line);
   if (!parts.value) return esc(parts.label);
@@ -2085,12 +2116,197 @@ function detailHtml(number){
 }
 
 /* ---------- Ops tab: operational procedures, sorted by reference ---------- */
+/* Extracted tables: the PDF text layer flattens ops tables into plain
+   lines ("Zp (ft) ENG 1 CTL FAULT and ENG 2 CTL ENG 1(2) CTL FAULT
+   displayed" / "FAULT displayed" / "5 000 2.2 % 1.1 %"), which read
+   as inaccurate prose. Recognised shapes are rebuilt as real tables:
+   Zp fuel-penalty tables (vertical 30-09/30-21 and horizontal
+   30-11, transposed), OAT/Max time (21-26), FL APU consumption
+   (24-22, transposed), ACT flight-time (28-01-02-31A), Fq/W tank
+   tables (28-07-01) and drift-down ceiling penalty (73-20). A dense numeric matrix that cannot be rebuilt
+   with confidence (brake cooling time, 32-07) stays as mono lines
+   under a verify-on-the-PDF-page warning instead of merging into a
+   paragraph of numbers. */
+function procTableHtml(table){
+  var cols = table.head.length;
+  var first = cols === 2 ? 45 : cols === 3 ? 22 : 34;
+  var rest = cols > 1 ? (100 - first) / (cols - 1) : 100;
+  var colgroup = "<colgroup>" + table.head.map(function(_, i){
+    return '<col style="width:' + (i === 0 ? first : rest) + '%">';
+  }).join("") + "</colgroup>";
+  return '<div class="proc-table-wrap"><table class="proc-table">' +
+    (table.caption ? "<caption>" + esc(table.caption) + "</caption>" : "") +
+    colgroup + "<thead><tr>" + table.head.map(function(h){
+      return '<th scope="col">' + esc(h) + "</th>";
+    }).join("") + "</tr></thead><tbody>" +
+    table.rows.map(function(row){
+      return "<tr>" + row.map(function(cell){
+        return "<td>" + esc(cell) + "</td>";
+      }).join("") + "</tr>";
+    }).join("") + "</tbody></table>" +
+    (table.note ? '<p class="proc-table-note">' + esc(table.note) + "</p>" : "") +
+    "</div>";
+}
+var PROC_VERIFY_NOTE = "Extracted table — verify values on the PDF page.";
+function detectProcTable(lines, i){
+  var line = lines[i], m, j, rows, vals;
+  function pctRow(s){
+    return /^(\d{1,2} \d{3}|\d{3,5})\s+([\d.]+ ?%)\s+([\d.]+ ?%)$/.exec(s) ||
+           /^(\d{1,2} \d{3}|\d{3,5})\s+([\d.]+ ?%)$/.exec(s);
+  }
+  /* Zp vertical: "Zp (ft) <col2> <col3>" [wrapped header line] rows of
+     "5 000 2.2 % 1.1 %". */
+  if ((m = /^Zp \(ft\)\s+(\S.*)$/.exec(line)) && !/^[\d ]+$/.test(m[1])){
+    var rest = m[1], wrap = "", start = i + 1;
+    if (start < lines.length && !pctRow(lines[start]) &&
+        start + 1 < lines.length && pctRow(lines[start + 1])){
+      wrap = lines[start]; start++;
+    }
+    rows = [];
+    for (j = start; j < lines.length && (vals = pctRow(lines[j])); j++)
+      rows.push(vals.slice(1));
+    if (rows.length >= 3){
+      var head = null, note = "";
+      var eng = /^(ENG 1 CTL FAULT and ENG 2 CTL)\s+(ENG 1\(2\) CTL FAULT displayed)$/.exec(rest);
+      var valves = /^(\d+ Valves? blocked OPEN)\s+(\d+ Valves? blocked OPEN)$/.exec(rest);
+      if (eng && (!wrap || wrap === "FAULT displayed"))
+        head = ["Zp (ft)", eng[1] + (wrap ? " " + wrap : ""), eng[2]];
+      else if (valves && !wrap)
+        head = ["Zp (ft)", valves[1], valves[2]];
+      else if (rows[0].length === 2){
+        head = ["Zp (ft)", rest + (wrap ? " " + wrap : "")];
+        note = PROC_VERIFY_NOTE;
+      } else {
+        head = ["Zp (ft)"].concat(rows[0].slice(1).map(function(_, k){
+          return "Value " + (k + 1);
+        }));
+        note = PROC_VERIFY_NOTE + " Column headings: " + rest +
+          (wrap ? " " + wrap : "");
+      }
+      if (head.length !== rows[0].length) note = note || PROC_VERIFY_NOTE;
+      return {table:{head:head, rows:rows, note:note}, consumed:j - i};
+    }
+  }
+  /* Zp horizontal: "Zp (ft) 5 000 10 000 …" / "Fuel penalties 7.2 % …"
+     — transposed so it fits a phone without sideways scrolling. */
+  if ((m = /^Zp \(ft\)((?:\s+\d{1,2} \d{3})+)$/.exec(line)) &&
+      i + 1 < lines.length &&
+      (vals = /^(.+?)((?:\s+[\d.]+ ?%)+)$/.exec(lines[i + 1]))){
+    var zps = m[1].trim().split(/\s+(?=\d{1,2} \d{3}\b)/);
+    var pcts = vals[2].trim().split(/\s+(?=[\d.]+ ?%)/);
+    if (zps.length >= 3 && zps.length === pcts.length){
+      return {table:{head:["Zp (ft)", vals[1].trim()],
+        rows:zps.map(function(z, k){ return [z, pcts[k]]; })}, consumed:2};
+    }
+  }
+  /* OAT limit: "OAT (°C) ≤ 38 ≤ 45 ≤ 55" / "Max time No limit 3h 35 min". */
+  if ((m = /^OAT \(°C\)((?:\s+≤ ?\d+)+)$/.exec(line)) &&
+      i + 1 < lines.length && /^Max time\s+/.test(lines[i + 1])){
+    var oats = m[1].trim().split(/\s+(?=≤)/);
+    var times = lines[i + 1].replace(/^Max time\s+/, "")
+      .match(/No limit|\d+\s?h|\d+\s?min/g) || [];
+    if (oats.length >= 2 && oats.length === times.length){
+      return {table:{head:["OAT (°C)", "Max time"],
+        rows:oats.map(function(o, k){ return [o, times[k]]; })}, consumed:2};
+    }
+  }
+  /* APU consumption: "FL GND 200 250 …" / "KG/H 100 63 …" / "LB/H …". */
+  if ((m = /^FL\s+(GND(?:\s+\d+)+)$/.exec(line)) && i + 2 < lines.length &&
+      /^KG\/H\s+[\d ]+$/.test(lines[i + 1]) && /^LB\/H\s+[\d ]+$/.test(lines[i + 2])){
+    var fls = m[1].trim().split(/\s+/);
+    var kg = lines[i + 1].replace(/^KG\/H\s+/, "").trim().split(/\s+/);
+    var lb = lines[i + 2].replace(/^LB\/H\s+/, "").trim().split(/\s+/);
+    if (fls.length >= 3 && fls.length === kg.length && fls.length === lb.length){
+      return {table:{head:["FL", "KG/H", "LB/H"],
+        rows:fls.map(function(f, k){ return [f, kg[k], lb[k]]; })}, consumed:3};
+    }
+  }
+  /* ACT flight time: caption, "1 2 3", rows "FWD ACT XFR - - 120 min"
+     with the wrapped label word "failed" on the next line. */
+  var caption = "", headAt = i;
+  if (/^Number of refuelled ACTs at dispatch$/.test(line) &&
+      i + 1 < lines.length && /^1 2 3$/.test(lines[i + 1])){
+    caption = line; headAt = i + 1;
+  }
+  if (/^1 2 3$/.test(lines[headAt])){
+    rows = []; j = headAt + 1;
+    while (j < lines.length &&
+           (vals = /^(.+?)\s+(-|\d+ min)\s+(-|\d+ min)\s+(-|\d+ min)$/.exec(lines[j]))){
+      var label = vals[1];
+      j++;
+      if (j < lines.length && /^[a-z]+$/.test(lines[j])) label += " " + lines[j++];
+      rows.push([label, vals[2], vals[3], vals[4]]);
+    }
+    if (rows.length >= 2)
+      return {table:{caption:caption, head:["", "1", "2", "3"], rows:rows},
+              consumed:j - i};
+  }
+  /* Fq/W: "Fq (kg) W (kg)" / "OUTER TANK 20 200" / "ALL TANKS 860 1 670". */
+  if ((m = /^Fq \((kg|lb)\)\s+W \(\1\)$/.exec(line))){
+    rows = [];
+    for (j = i + 1; j < lines.length &&
+         (vals = /^([A-Z][A-Z ]*?)\s+(\d[\d ]*?)\s+(\d[\d ]*)$/.exec(lines[j])); j++)
+      rows.push([vals[1].trim(), vals[2].trim(), vals[3].trim()]);
+    if (rows.length >= 2)
+      return {table:{head:["", "Fq (" + m[1] + ")", "W (" + m[1] + ")"],
+        rows:rows}, consumed:j - i};
+  }
+  /* Drift-down ceiling penalty (73-20): "Actual Weight" / "40 50 60 70"
+     / "(1 000 kg )" / "Ceiling Penalty (ft) 4 000 4 700 5 300 6 000",
+     with the weights possibly on the Actual Weight line itself. */
+  if (/^Actual Weight\b/.test(line)){
+    var weights = (line.match(/\d+/g) || []).filter(function(n){
+      return n !== "1" && n !== "000";
+    });
+    j = i + 1;
+    if (!weights.length && j < lines.length && /^[\d ]+$/.test(lines[j]))
+      weights = lines[j++].trim().split(/\s+/);
+    if (j < lines.length && /^\(1 000 kg ?\)$/.test(lines[j])) j++;
+    if (weights.length >= 3 && j < lines.length &&
+        (vals = /^Ceiling Penalty \(ft\)((?:\s+\d \d{3})+)$/.exec(lines[j]))){
+      var penalties = vals[1].trim().split(/\s+(?=\d \d{3}\b)/);
+      if (penalties.length === weights.length){
+        return {table:{head:["Actual Weight (1 000 kg)", "Ceiling Penalty (ft)"],
+          rows:weights.map(function(w, k){ return [w, penalties[k]]; })},
+          consumed:j + 1 - i};
+      }
+    }
+  }
+  /* Percent rows with no recognised header: keep the values aligned,
+     but say the headings could not be read. */
+  if (pctRow(line)){
+    rows = [];
+    for (j = i; j < lines.length && (vals = pctRow(lines[j])); j++)
+      rows.push(vals.slice(1));
+    if (rows.length >= 3){
+      return {table:{head:rows[0].map(function(){ return ""; }), rows:rows,
+        note:PROC_VERIFY_NOTE}, consumed:j - i};
+    }
+  }
+  /* Dense numeric matrix (brake cooling): preserve each row as its own
+     mono line under a warning; never merge rows into prose. */
+  function denseNumeric(s){
+    var tokens = s.split(/\s+/);
+    var numeric = tokens.filter(function(t){
+      return /^[-−]?\d[\d.,]*$/.test(t);
+    }).length;
+    return numeric >= 6 && numeric / tokens.length >= 0.6 ||
+      (/^\d/.test(s) && numeric >= 5 && s.indexOf("====>") !== -1);
+  }
+  if (denseNumeric(line)){
+    var raw = [];
+    for (j = i; j < lines.length && denseNumeric(lines[j]); j++)
+      raw.push(lines[j]);
+    return {raw:raw, consumed:j - i};
+  }
+  return null;
+}
 function procedureStepsHtml(text){
   /* Phase headings (FLIGHT PREPARATION/LIMITATIONS, AFTER ENGINE
      START…), numbered/bulleted steps and Note:/Caution: lines get their
      own styling; wrapped continuation lines are joined back onto the
-     step they belong to. */
-  var blocks = [];
+     step they belong to. Table lines are pulled out first (see
+     detectProcTable) so they are never merged into prose. */
   function isPhase(line){
     return line.length >= 4 && line.length <= 60 && !/\d/.test(line) &&
       !/[.!?]$/.test(line) && /[A-Z]/.test(line) && line === line.toUpperCase() &&
@@ -2102,32 +2318,54 @@ function procedureStepsHtml(text){
       leaderParts(line) !== null ||
       (/:$/.test(line) && line.length <= 70);
   }
-  mergeLeaderLines(text.split("\n")).forEach(function(raw){
-    var line = raw.replace(/^[\uE000-\uF8FF]\s*/, "").trim();
-    if (!line) return;
-    var prev = blocks[blocks.length - 1];
-    var continuation = prev && !isPhase(prev) && !leaderParts(prev) && !startsBlock(line) &&
-      (/^[a-z]/.test(line) || /[,;:("“]$/.test(prev) ||
-       /\b(and|or|the|of|to|with|for|in|on|a|an)$/i.test(prev) ||
-       (prev.split('"').length % 2 === 0));
-    if (continuation) blocks[blocks.length - 1] = prev + " " + line;
-    else blocks.push(line);
-  });
-  return '<div class="body-lines">' + blocks.map(function(line){
-    var m;
-    if (isPhase(line)) return '<h4 class="proc-phase">' + esc(line) + "</h4>";
-    if ((m = /^(Note|Caution|Warning)\s*:\s*(.*)$/i.exec(line)))
-      return '<p class="proc-note"><strong>' + esc(m[1]) + ":</strong> " + inlineTextHtml(m[2]) + "</p>";
-    if ((m = /^(\d+[.)]|[a-z][.)])\s+(.*)$/.exec(line)))
-      return '<p class="proviso"><span class="proviso-n mono">' + esc(m[1]) +
-        "</span><span>" + inlineTextHtml(m[2]) + "</span></p>";
-    if ((m = /^[‐\-–•·]\s+(.*)$/.exec(line)))
-      return '<p class="proviso"><span class="proviso-n" aria-hidden="true">•</span><span>' +
-        inlineTextHtml(m[1]) + "</span></p>";
-    if (/:$/.test(line) && line.length <= 70)
-      return '<p class="proc-sub">' + inlineTextHtml(line) + "</p>";
-    return "<p>" + inlineTextHtml(line) + "</p>";
-  }).join("") + "</div>";
+  function blocksHtml(segment){
+    var blocks = [];
+    segment.forEach(function(line){
+      var prev = blocks[blocks.length - 1];
+      var continuation = prev && !isPhase(prev) && !leaderParts(prev) && !startsBlock(line) &&
+        (/^[a-z]/.test(line) || /[,;:("“]$/.test(prev) ||
+         /\b(and|or|the|of|to|with|for|in|on|a|an)$/i.test(prev) ||
+         (prev.split('"').length % 2 === 0));
+      if (continuation) blocks[blocks.length - 1] = prev + " " + line;
+      else blocks.push(line);
+    });
+    return blocks.map(function(line){
+      var m;
+      if (isPhase(line)) return '<h4 class="proc-phase">' + esc(line) + "</h4>";
+      if ((m = /^(Note|Caution|Warning)\s*:\s*(.*)$/i.exec(line)))
+        return '<p class="proc-note"><strong>' + esc(m[1]) + ":</strong> " + inlineTextHtml(m[2]) + "</p>";
+      if ((m = /^(\d+[.)]|[a-z][.)])\s+(.*)$/.exec(line)))
+        return '<p class="proviso"><span class="proviso-n mono">' + esc(m[1]) +
+          "</span><span>" + inlineTextHtml(m[2]) + "</span></p>";
+      if ((m = /^[‐\-–•·]\s+(.*)$/.exec(line)))
+        return '<p class="proviso"><span class="proviso-n" aria-hidden="true">•</span><span>' +
+          inlineTextHtml(m[1]) + "</span></p>";
+      if (/:$/.test(line) && line.length <= 70)
+        return '<p class="proc-sub">' + inlineTextHtml(line) + "</p>";
+      return "<p>" + inlineTextHtml(line) + "</p>";
+    }).join("");
+  }
+  var lines = mergeLeaderLines(text.split("\n")).map(function(raw){
+    return cleanExtractedText(raw.replace(/^[\uE000-\uF8FF]\s*/, "").trim());
+  }).filter(Boolean);
+  var html = "", segment = [];
+  function flush(){
+    if (segment.length){ html += blocksHtml(segment); segment = []; }
+  }
+  for (var i = 0; i < lines.length; i++){
+    var found = detectProcTable(lines, i);
+    if (!found){ segment.push(lines[i]); continue; }
+    flush();
+    if (found.table) html += procTableHtml(found.table);
+    else html += '<div class="proc-raw-table"><p class="proc-table-note">' +
+      "Table extracted as text — verify values on the PDF page.</p>" +
+      found.raw.map(function(rawLine){
+        return '<p class="proc-raw-line mono">' + esc(rawLine) + "</p>";
+      }).join("") + "</div>";
+    i += found.consumed - 1;
+  }
+  flush();
+  return '<div class="body-lines">' + html + "</div>";
 }
 function proceduresHtml(){
   var index = procedureIndex();
