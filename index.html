@@ -343,18 +343,6 @@ canvas.page{display:block;background:#fff;border:1px solid var(--border);border-
 .progress-row{display:flex;justify-content:space-between;align-items:center;gap:.75rem;
   margin-top:.5rem;font-size:.875rem}
 .error-text{color:var(--red);font-size:.875rem;margin-top:.75rem}
-details.publish{margin-top:1.5rem;border:1px solid var(--border);background:var(--surface);
-  border-radius:var(--radius);padding:1rem}
-details.publish>summary{cursor:pointer;list-style:none;font-weight:700;font-size:1rem;
-  display:flex;justify-content:space-between;gap:.75rem;align-items:center}
-details.publish>summary::-webkit-details-marker{display:none}
-details.publish>summary::after{content:"▾";color:var(--accent)}
-details.publish[open]>summary::after{content:"▴"}
-.warn-box{margin-top:.75rem;border:1px solid var(--amber);background:var(--amber-bg);
-  border-radius:.75rem;padding:.75rem .9rem;font-size:.92rem}
-.warn-box p{margin-bottom:.4rem}.warn-box p:last-child{margin-bottom:0}
-ol.steps{margin:.5rem 0;padding-left:1.4rem}
-ol.steps li{margin-bottom:.5rem}
 code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
   border:1px solid var(--border);border-radius:.4rem;padding:0 .3rem;font-size:.9em;overflow-wrap:anywhere}
 .actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem}
@@ -437,7 +425,6 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
 "use strict";
 /* Captured before anything is loaded, so the downloadable index.html
    never contains MEL data. */
-var SOURCE_HTML = "<!doctype html>\n" + document.documentElement.outerHTML;
 
 var $ = function(id){ return document.getElementById(id); };
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
@@ -2201,7 +2188,7 @@ function searchResultsHtml(submitted){
   return html;
 }
 
-/* ---------- upload panel + GitHub publishing ---------- */
+/* ---------- upload panel ---------- */
 function uploadPanelHtml(prefix, heading, intro){
   var file = state.uploadFiles[prefix];
   return '<section class="upload" data-upload-prefix="' + prefix + '">' +
@@ -2228,49 +2215,12 @@ function uploadPanelHtml(prefix, heading, intro){
     "The PDF and its index are cached on this device so it reopens instantly; favourites, recents and " +
     "bookmarks stay on this device too.</p></section>";
 }
-function publishPanelHtml(){
-  return '<details class="publish"><summary>Put this on GitHub so colleagues can use it</summary>' +
-    '<div class="warn-box"><p><strong>Yes — everyone with the link can use it, if the repository is public.</strong> ' +
-    "That also means everyone can download <code>mel.pdf</code> itself, and see every old revision in the repo history. " +
-    "Only publish a PDF you have permission to share that way. “Uncontrolled / reference only” describes how the " +
-    "document is controlled, not who owns it.</p>" +
-    "<p>A <strong>private</strong> repository does not make a private website: GitHub Pages sites are public " +
-    "(access-controlled Pages is an Enterprise feature), and Pages from a private repo needs a paid plan. " +
-    "For colleagues-only sharing, send them this page + the PDF privately, or use a host with real access control.</p></div>" +
-    '<ol class="steps">' +
-    "<li>Download the two files below: <code>index.html</code> (this app — it contains no MEL data) and <code>README.md</code>.</li>" +
-    "<li>On GitHub, create a new repository, e.g. <code>mel-navigator</code>.</li>" +
-    "<li>Upload <code>index.html</code>, <code>README.md</code>, and your MEL PDF renamed to exactly " +
-    "<code>mel.pdf</code> (lowercase) — all in the repository root.</li>" +
-    "<li>In the repo: <strong>Settings → Pages → Build and deployment → Deploy from a branch</strong>, " +
-    "choose <code>main</code> and <code>/ (root)</code>, then Save.</li>" +
-    "<li>After a minute or two the site is live at <code>https://&lt;your-username&gt;.github.io/mel-navigator/</code> — " +
-    "share that link. The page finds <code>mel.pdf</code> beside it and loads it automatically; " +
-    "no one needs an app or account.</li></ol>" +
-    '<h3 style="margin:.9rem 0 .4rem;font-size:.95rem;font-weight:700">When a new MEL revision comes</h3>' +
-    '<ol class="steps">' +
-    "<li>In the repo, open <code>mel.pdf</code> → <strong>… → Delete file</strong>, commit; then " +
-    "<strong>Add file → Upload files</strong> with the new PDF, again named exactly <code>mel.pdf</code>, and commit. " +
-    "(Or use <code>git</code>: replace the file, <code>git commit</code>, <code>git push</code>.)</li>" +
-    "<li>GitHub Pages redeploys automatically within a few minutes. The link stays the same — colleagues just " +
-    "refresh. The page notices the new file and rebuilds its index on their device; favourites are kept.</li>" +
-    "<li>Check the ⓘ Info panel at the top of the site: it shows page, item, condition and ECAM counts, " +
-    "so you can confirm the new revision is the one being served.</li></ol>" +
-    '<div class="actions"><button type="button" class="btn-primary" data-act="download-html">Download index.html</button>' +
-    '<button type="button" class="btn" data-act="download-readme">Download README.md</button></div>' +
-    '<p class="dim sm" style="margin-top:.6rem">No MEL content is built into <code>index.html</code>. All parsing ' +
-    "happens in each visitor's browser from the <code>mel.pdf</code> you place beside it — swap that one file " +
-    "and the whole site follows.</p></details>";
-}
 function uploadViewHtml(){
   return uploadPanelHtml("main", "Your MEL, as a reference app",
     "Upload your own MEL PDF once. It becomes a structured reference: item cards with repair " +
     "interval, installed/required, placard and provisos; ECAM alert cross-references; " +
     "operational procedures; ATA and category filters; favourites — with the original PDF " +
-    "page one tap away for verification.") +
-    '<p class="dim sm" style="margin-top:1rem">Tip: on a website, a file named exactly <code>mel.pdf</code> ' +
-    "placed beside this page loads automatically for every visitor — no upload needed.</p>" +
-    publishPanelHtml();
+    "page one tap away for verification.");
 }
 
 /* ---------- saved ---------- */
@@ -2332,7 +2282,7 @@ function savedHtml(){
     html += uploadPanelHtml("replace", "Replace MEL PDF", "") +
       (doc.source === "mel.pdf"
         ? '<p class="dim sm">Note: this site loads <code>mel.pdf</code> beside the page on refresh, ' +
-          "so a file uploaded here is only for this session. To update everyone, replace <code>mel.pdf</code> in the repo.</p>"
+          "so a file uploaded here is only for this session. To update everyone, replace the <code>mel.pdf</code> beside this page.</p>"
         : "");
   }
   if (!state.confirmDelete){
@@ -2344,7 +2294,7 @@ function savedHtml(){
       '</p><div class="row"><button type="button" class="btn-red" data-act="delete-confirm">Yes, delete</button>' +
       '<button type="button" class="btn" data-act="delete-cancel">Keep it</button></div></div>';
   }
-  html += "</div>" + publishPanelHtml() + "</section>";
+  html += "</div></section>";
   return html;
 }
 
@@ -3174,91 +3124,6 @@ function init(){
   });
 }
 
-/* ---------- downloads for GitHub ---------- */
-function downloadFile(name, text, type){
-  var blob = new Blob([text], {type:type});
-  var a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
-}
-function readmeText(){
-  return [
-    "# MEL Navigator",
-    "",
-    "A single-page, browser-only reference app for a Minimum Equipment List PDF —",
-    "the same experience as the MEL Navigator Space, as a static website.",
-    "",
-    "- Search-first home: item number, ECAM alert or word in one search",
-    "  (`21-` = ATA 21 only, exact chapter match). Multi-word searches match",
-    "  every word in any order, so `pack regul` finds `AIR PACK 1(2) REGUL FAULT`.",
-    "- Item cards with repair-interval table (Repair interval · Nbr installed ·",
-    "  Nbr required · Placard), dispatch conditions and provisos, (o)/(m) badges,",
-    "  tap-to-show effectivity note, and a copyable tech-log line",
-    "  (`MEL 28-07-01-05A Cat C`).",
-    "- Contents as the PDF's own bookmark tree (dropdowns, filter, page chips).",
-    "- (o) operational procedure links open the Ops tab sorted by reference,",
-    "  landed on that procedure with applicability in a dropdown and its",
-    "  extracted steps below; the PDF page is one tap away as Verify.",
-    "  A reference with several effectivity variants gets a variant selector,",
-    "  each variant's applicability and steps kept separate.",
-    "  (m) is shown as a plain tag carrying its AMM task/reference",
-    "  (from Reference(s), or the proviso) and does not navigate.",
-    "- Selecting a MEL item anywhere (search, contents, ECAM, Ops, Read, Saved)",
-    "  opens it in the MEL Items tab beside Home; tapping that tab itself shows",
-    "  recent/favourite items, with the full ATA / category / placard / (o) / (m) /",
-    "  favourites filtered browse behind one toggle.",
-    "- ECAM alert search, including by the MEL item number an alert refers to.",
-    "  A reference with a condition letter (`21-52-01H`) opens that condition",
-    "  expanded and highlighted, with the item's other conditions collapsed.",
-    "- Favourites, recents and page bookmarks kept on each visitor's device.",
-    "- Original PDF page one tap away (Verify / Read) with zoom and bookmarks.",
-    "",
-    "## Files",
-    "",
-    "- `index.html` — the whole app. It contains **no MEL data**; parsing",
-    "  happens in each visitor's browser (PDF.js from CDN) and the parsed",
-    "  index is cached on their device (IndexedDB), so repeat visits open",
-    "  instantly.",
-    "- `mel.pdf` — the MEL PDF, placed beside `index.html`. The page loads",
-    "  it automatically. The filename must be exactly `mel.pdf` (lowercase).",
-    "",
-    "## Publish on GitHub Pages",
-    "",
-    "1. Create a repository and upload `index.html`, `README.md`, `mel.pdf`",
-    "   to the repository root.",
-    "2. Settings → Pages → Build and deployment → Deploy from a branch →",
-    "   `main` / `/ (root)` → Save.",
-    "3. The site appears at `https://<username>.github.io/<repo>/`.",
-    "",
-    "> **Sharing note:** with a public repository, anyone with the link can",
-    "> use the site *and* download `mel.pdf` (including old revisions in",
-    "> the repo history). A private repository does not make the Pages site",
-    "> private. Only publish a PDF you have permission to share.",
-    "",
-    "## Updating to a new MEL revision",
-    "",
-    "Replace `mel.pdf` with the new revision's PDF, keeping the exact same",
-    "filename, and commit/push. GitHub Pages redeploys automatically; the",
-    "link does not change. On their next visit, each visitor's browser",
-    "notices the new file, downloads it and rebuilds the index — favourites",
-    "and recents are kept. Confirm the new revision via the page/item/",
-    "condition/ECAM counts in the ⓘ Info panel.",
-    "",
-    "## Local use",
-    "",
-    "Open `index.html` in a browser and pick the MEL PDF (or drag it in).",
-    "Nothing is uploaded anywhere; the PDF and index are cached on that",
-    "device only.",
-    "",
-    "Reference only — always verify revision and effectivity in the",
-    "controlled document before use.",
-    ""
-  ].join("\n");
-}
-
 /* ---------- events ---------- */
 function closeEff(wrap){
   var note = wrap.querySelector(".eff-note");
@@ -3501,8 +3366,6 @@ document.addEventListener("click", function(e){
       });
       break;
     }
-    case "download-html": downloadFile("index.html", SOURCE_HTML, "text/html"); break;
-    case "download-readme": downloadFile("README.md", readmeText(), "text/markdown"); break;
   }
 });
 document.addEventListener("submit", function(e){
