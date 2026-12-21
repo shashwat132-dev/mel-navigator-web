@@ -1590,16 +1590,17 @@ function searchHtml(){
   var results = searchPages(submitted);
 
   /* Collapsible sections so a broad search doesn't mean endless scrolling:
-     MEL items open by default (or the first section that has results),
-     the rest stay closed when they hold more than a few, and long lists
-     show the first few with the remainder behind "Show more". */
+     ECAM alerts first, MEL items second; ECAM opens by default (or the
+     first section that has results), the rest stay closed when they hold
+     more than a few, and long lists show the first few with the remainder
+     behind "Show more". */
   var counts = {items:itemResults.total, ecam:ecamResults.length,
                 contents:results.outlineHits.length, pages:results.pageHits.length};
   if (!counts.items && !counts.ecam && !counts.contents && !counts.pages){
     return html + '<p class="empty-note" style="margin-top:1rem">No matches. ' +
       "Try a shorter term or the item number.</p></section>";
   }
-  var firstKey = counts.items ? "items" : counts.ecam ? "ecam" :
+  var firstKey = counts.ecam ? "ecam" : counts.items ? "items" :
                  counts.contents ? "contents" : "pages";
   function isOpen(key){
     return key === firstKey || (counts[key] > 0 && counts[key] <= 3);
@@ -1630,13 +1631,13 @@ function searchHtml(){
     : '<p class="empty-note">' + (results.ataChapter
         ? "No ATA " + results.ataChapter + " items in this MEL."
         : "No extracted items match. ECAM, contents or page results may still help.") + "</p>";
-  html += '<div style="margin-top:.6rem">' + section("items", "MEL items",
-    results.ataChapter ? "exact ATA " + results.ataChapter + " only (" + results.ataChapter + "-xx)" : "",
-    itemsBody);
-
-  html += section("ecam", "ECAM alerts", "", counts.ecam
+  html += '<div style="margin-top:.6rem">' + section("ecam", "ECAM alerts", "", counts.ecam
     ? limited(ecamResults.map(function(e){ return ecamCardHtml(e, submitted); }), 8, "ECAM alerts", "cards")
     : '<p class="empty-note">No ECAM alerts match.</p>');
+
+  html += section("items", "MEL items",
+    results.ataChapter ? "exact ATA " + results.ataChapter + " only (" + results.ataChapter + "-xx)" : "",
+    itemsBody);
 
   html += section("contents", "In contents", "", counts.contents
     ? limited(results.outlineHits.map(function(h){
