@@ -44,11 +44,17 @@ h1,h2,h3,h4,p{margin:0}
 .btn-danger{border-color:#e57373;color:var(--red)}
 .link{color:var(--accent);font-weight:600;text-decoration:underline}
 /* back bar + header */
-.backbar{position:sticky;top:0;z-index:30;margin:0 -1rem;display:flex;align-items:center;gap:.75rem;
+.backbar{position:sticky;top:0;z-index:30;margin:0 -1rem;display:flex;align-items:center;gap:.5rem;
   border-bottom:1px solid var(--border);background:var(--bg);
   background:color-mix(in srgb,var(--bg) 95%,transparent);backdrop-filter:blur(6px);padding:.5rem 1rem}
 .back-btn{flex:none;border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
   padding:.5rem .9rem;font-weight:700}
+.home-btn{flex:none;border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
+  padding:.5rem .9rem;font-weight:700}
+.all-ops-btn{flex:none;max-width:5.75rem;border:1px solid var(--border);background:var(--surface);
+  border-radius:.5rem;padding:.3rem .55rem;font-size:.8125rem;font-weight:600;line-height:1.15;
+  text-align:center;color:var(--accent)}
+.home-btn[hidden],.all-ops-btn[hidden]{display:none}
 .back-to{flex:1;min-width:0;font-size:.875rem;color:var(--dim)}
 .back-cur{display:none;flex:none;font-size:.875rem;font-weight:600;color:var(--dim)}
 @media (min-width:640px){.back-cur{display:block}}
@@ -380,8 +386,11 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
   <div id="docView" hidden>
     <div class="backbar">
       <button type="button" class="back-btn" id="backBtn" data-act="back">‹ Back</button>
+      <button type="button" class="home-btn" id="homeBtn" data-act="home" hidden>Home</button>
       <span class="back-to truncate" id="backTo">Home</span>
       <span class="back-cur mono" id="backCur"></span>
+      <button type="button" class="all-ops-btn" id="allOpsBtn" data-act="all-ops"
+        aria-label="Show all ops procedures" hidden>All ops procedures</button>
     </div>
     <header class="doc-head">
       <h1 class="truncate"><span id="docName"></span><span class="rev mono" id="docRev"></span></h1>
@@ -1926,10 +1935,21 @@ function proceduresHtml(){
   var index = procedureIndex();
   var list = index.o;
   var selected = view.procRef ? findProcedure("o", view.procRef, view.procPage) : null;
-  var html = '<section class="view"><h2 style="font-size:1rem;font-weight:700">' +
-    'Operational procedures <span class="mono">(o)</span></h2>' +
-    '<p class="dim sm" style="margin-top:.1rem">' + num(list.length) +
-    " procedures, sorted by item reference — tap one to read it here.</p>";
+  /* Jumped to a particular procedure (e.g. tapped from a MEL item):
+     show just that one, not the whole sorted list around it. The
+     full list stays one tap away via "All ops procedures" at the
+     top right, with Home beside Back. Only a reference with no
+     extracted procedure falls back to the list (nearest entry). */
+  var html;
+  if (selected){
+    html = '<section class="view">';
+    list = [selected];
+  } else {
+    html = '<section class="view"><h2 style="font-size:1rem;font-weight:700">' +
+      'Operational procedures <span class="mono">(o)</span></h2>' +
+      '<p class="dim sm" style="margin-top:.1rem">' + num(list.length) +
+      " procedures, sorted by item reference — tap one to read it here.</p>";
+  }
   if (!list.length){
     html += '<p class="empty-note" role="status">No operational procedures ' +
       "were extracted from this PDF's contents. " +
@@ -2566,6 +2586,12 @@ function renderAll(){
   $("backBtn").setAttribute("aria-label", backLabel ? "Back to " + backLabel : "Back");
   $("backTo").textContent = backLabel ? "to " + backLabel : "Home";
   $("backCur").textContent = viewLabel(Object.assign({}, view, {scrollY:0}));
+  /* On a single selected ops procedure, Home sits beside Back and a
+     smaller "All ops procedures" sits at the right of the top bar. */
+  var opsSelected = view.tab === "procedures" && !view.detailStack.length && !!view.procRef;
+  $("homeBtn").hidden = !opsSelected;
+  $("allOpsBtn").hidden = !opsSelected;
+  $("backCur").style.display = opsSelected ? "none" : "";
   $("noticeBox").innerHTML = state.notice
     ? '<p class="notice" role="status"><span style="flex:1">' + esc(state.notice) + "</span>" +
       '<button type="button" class="x" data-act="notice-dismiss" aria-label="Dismiss">×</button></p>'
@@ -3203,6 +3229,10 @@ document.addEventListener("click", function(e){
   var act = el.getAttribute("data-act");
   switch (act){
     case "back": goBack(); break;
+    case "home": navigate({tab:"home", detailStack:[], searchQuery:""}); break;
+    case "all-ops":
+      navigate({tab:"procedures", detailStack:[], procKind:"o", procRef:"", procPage:0});
+      break;
     case "notice-dismiss": state.notice = ""; renderAll(); break;
     case "tab": {
       var tab = el.getAttribute("data-tab");
