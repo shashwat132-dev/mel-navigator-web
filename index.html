@@ -2098,10 +2098,58 @@ function extractOutline(pdf){
   }).catch(function(){ return []; });
 }
 function guessRevision(pageTexts){
-  var head = pageTexts.slice(0, 25).join("\n");
-  var m = head.match(/Issue\s*\d+\s*(?:Rev(?:ision)?\s*\d+)?(?:\s*TR\s*\d+)?/i) ||
-          head.match(/Revision\s*[:\-]?\s*([A-Z0-9][A-Z0-9 .\/-]{1,40})/i);
-  return m ? m[0].replace(/\s+/g, " ").trim() : "";
+  /* The PDF text layer can split a number into separate glyph runs, so
+     "Rev 02" may extract as "Rev 0 2" — allow single spaces between digits
+     (max 3 digits each) and strip them, preserving/padding the leading zero.
+     The cover page is authoritative, so the earliest page carrying an
+     Issue + Rev wins over later revision-history pages. */
+  var num = "(\\d(?: ?\\d){0,2})";
+  var fullRe = new RegExp("Issue\\s*" + num + "\\s*Rev(?:ision)?\\s*" + num +
+                          "(?:\\s*TR\\s*" + num + ")?", "gi");
+  var trRe = new RegExp("\\bTR\\s*" + num + "\\b", "i");
+  function clean(s, pad){
+    var digits = String(s || "").replace(/\s+/g, "");
+    return pad && digits.length === 1 ? "0" + digits : digits;
+  }
+  var pages = pageTexts.slice(0, 25);
+  for (var p = 0; p < pages.length; p++){
+    var text = pages[p] || "", m, best = null;
+    fullRe.lastIndex = 0;
+    while ((m = fullRe.exec(text)) !== null){
+      var cand = {issue:clean(m[1]), rev:clean(m[2], true),
+                  tr:m[3] ? clean(m[3], true) : ""};
+      if (!best || (cand.tr && !best.tr) ||
+          (!!cand.tr === !!best.tr && cand.rev.length > best.rev.length)) best = cand;
+    }
+    if (!best) continue;
+    if (!best.tr){
+      /* TR may sit on its own line on the cover page, or only appear in a
+         running header ("MEL Issue 19 Rev 02 TR 12") on a following page.
+         A standalone TR further in could be revision history, so beyond
+         the cover page only a full Issue+Rev+TR match for the same
+         issue/rev counts. */
+      var lines = text.split("\n");
+      for (var i = 0; i < lines.length && !best.tr; i++){
+        if (!/\b(?:MEL|Issue|Rev)\b/i.test(lines[i]) && !/^\s*TR\b/i.test(lines[i])) continue;
+        var tm = trRe.exec(lines[i]);
+        if (tm) best.tr = clean(tm[1], true);
+      }
+      for (var q = p + 1; q < Math.min(p + 11, pages.length) && !best.tr; q++){
+        fullRe.lastIndex = 0;
+        while ((m = fullRe.exec(pages[q] || "")) !== null){
+          if (m[3] && clean(m[1]) === best.issue && clean(m[2], true) === best.rev){
+            best.tr = clean(m[3], true);
+            break;
+          }
+        }
+      }
+    }
+    return "Issue " + best.issue + " Rev " + best.rev + (best.tr ? " TR " + best.tr : "");
+  }
+  var head = pages.join("\n");
+  var m2 = head.match(new RegExp("Issue\\s*" + num, "i")) ||
+           head.match(/\bRevision\s*[:\-]?\s*([A-Z0-9]*\d[A-Z0-9 .\/-]{0,40})/i);
+  return m2 ? m2[0].replace(/\s+/g, " ").trim() : "";
 }
 function commitDoc(result, opts){
   opts = opts || {};
@@ -2122,7 +2170,11 @@ function commitDoc(result, opts){
   loadDocPrefs(result.doc.fingerprint);
   if (opts.enteredName !== undefined){ docPrefs.name = opts.enteredName; docPrefs.revision = opts.enteredRevision || ""; }
   state.doc.name = docPrefs.name != null && docPrefs.name !== "" ? docPrefs.name : result.doc.name;
-  state.doc.revision = docPrefs.revision != null ? docPrefs.revision : result.doc.revision;
+  /* Unless the user typed a revision themselves, re-derive it from the page
+     text so a cached copy parsed by an older build (e.g. "Rev 0" for
+     "Rev 02") is repaired instead of sticking around. */
+  state.doc.revision = docPrefs.revision != null ? docPrefs.revision
+    : (result.pageTexts && guessRevision(result.pageTexts)) || result.doc.revision;
   saveDocPrefs();
   buildDerived();
   state.loading = false;
@@ -2172,8 +2224,8 @@ function loadFromBytes(buf, meta, opts){
                 !/microsoft|untitled|acrobat/i.test(title)){
               name = title.replace(/\.pdf$/i, "");
             }
-            if (!revision) revision = guessRevision(pageTexts);
           }
+          if (!revision) revision = guessRevision(pageTexts);
           var result = {
             doc:{name:name, revision:revision, pageCount:pdf.numPages, sizeBytes:buf.byteLength,
                  source:meta.source, fingerprint:fingerprint(buf),
