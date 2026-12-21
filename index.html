@@ -9,791 +9,2386 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
 :root{
-  --bg:#eef1f6; --surface:#ffffff; --surface2:#f4f7fb; --ink:#14202e; --muted:#5b6b7c;
-  --line:#d7e0ea; --accent:#0b5fa5; --accent-ink:#ffffff; --accent-soft:#e3eff9;
-  --warn-bg:#fff4d6; --warn-ink:#6b4e00; --warn-line:#e8cf8a;
-  --ok:#137547; --danger:#b3261e; --mono:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace;
-  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color-scheme:light dark;
+  --bg:#e9eef3; --surface:#ffffff; --panel:#f4f7fa; --text:#0b1622; --dim:#54687c;
+  --border:#c9d5e0; --accent:#b96a00; --on-accent:#ffffff;
+  --amber:#b96a00; --amber-bg:#fdf0d7; --green:#147a45; --red:#c62828; --radius:14px;
+  font-family:"Avenir Next",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 @media (prefers-color-scheme:dark){
-  :root{--bg:#0d141d;--surface:#16212e;--surface2:#1b2939;--ink:#e8eff7;--muted:#9db0c3;
-  --line:#2a3c50;--accent:#4da3dd;--accent-ink:#08131d;--accent-soft:#1d3449;
-  --warn-bg:#3a2f10;--warn-ink:#f2d98c;--warn-line:#6b5716;--ok:#5fc98f;--danger:#ff9a94;}
+  :root{--bg:#0b1622;--surface:#122233;--panel:#0e1c2c;--text:#e8eef4;--dim:#93a7ba;
+  --border:#24384e;--accent:#f5a623;--on-accent:#1a1200;--amber:#f5a623;--amber-bg:#2b2110;
+  --green:#2fbf71;--red:#ff8a80;}
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.45;
-  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
-button,input,select,summary{min-height:2.5rem;font:inherit;color:inherit}
-button{cursor:pointer}
-.wrap{max-width:920px;margin:0 auto;padding:14px 14px 48px}
-.topbar{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:4px 0 2px}
-.topbar h1{font-size:1.35rem;margin:0;letter-spacing:-.01em}
-.topbar .ref-only{color:var(--muted);font-size:.85rem}
-.status{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin:10px 0 14px;
-  background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:.9rem}
-.status .dot{width:9px;height:9px;border-radius:50%;background:var(--muted);flex:none;margin-top:7px}
-.status.ready .dot{background:var(--ok)}
-.status .grow{flex:1;min-width:180px}
-.status .meta{color:var(--muted);font-size:.82rem}
-.btn{background:var(--accent);color:var(--accent-ink);border:1px solid var(--accent);
-  border-radius:10px;padding:8px 16px;font-weight:600}
-.btn.secondary{background:var(--surface);color:var(--accent);border-color:var(--line)}
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
-.card h2{font-size:1.02rem;margin:0 0 10px}
-.searchrow{display:flex;gap:8px}
-.searchrow input[type=search]{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--line);
-  border-radius:10px;background:var(--surface2);font-size:1rem}
-.filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
-.filters label{font-size:.85rem;color:var(--muted);display:flex;gap:6px;align-items:center}
-.filters select{border:1px solid var(--line);border-radius:9px;background:var(--surface2);padding:6px 8px}
-.hint{color:var(--muted);font-size:.83rem;margin:8px 0 0}
-.drop{border:2px dashed var(--line);border-radius:14px;padding:22px 16px;text-align:center;
-  background:var(--surface);margin:0 0 14px}
-.drop.drag{border-color:var(--accent);background:var(--accent-soft)}
-.drop p{margin:6px 0;color:var(--muted)}
-.drop .big{color:var(--ink);font-weight:650;font-size:1.02rem}
-.progress{display:none;margin:0 0 14px;background:var(--surface);border:1px solid var(--line);
-  border-radius:12px;padding:12px}
-.progress.on{display:block}
-.bar{height:8px;border-radius:99px;background:var(--surface2);border:1px solid var(--line);overflow:hidden}
-.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
-.progress .row{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-top:8px;font-size:.88rem}
-.ata-grid{display:flex;flex-wrap:wrap;gap:8px}
-.ata-chip{border:1px solid var(--line);background:var(--surface2);border-radius:10px;
-  padding:7px 11px;font-family:var(--mono);font-size:.92rem;min-height:2.5rem}
-.ata-chip b{color:var(--accent)}
-.ata-chip span{color:var(--muted);font-family:var(--sans);font-size:.78rem;margin-left:5px}
-.ata-chip[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
-.ata-chip[aria-pressed=true] b,.ata-chip[aria-pressed=true] span{color:var(--accent-ink)}
-details.tree{border-top:1px solid var(--line)}
-details.tree:first-of-type{border-top:0}
-details.tree>summary{cursor:pointer;padding:10px 4px;font-weight:600;list-style:none;display:flex;gap:8px;align-items:baseline}
-details.tree>summary::-webkit-details-marker{display:none}
-details.tree>summary::before{content:"▸";color:var(--accent);flex:none}
-details.tree[open]>summary::before{content:"▾"}
-details.tree .kids{margin-left:14px;border-left:1px solid var(--line);padding-left:10px}
-details.tree .count{color:var(--muted);font-weight:400;font-size:.8rem}
-.mono{font-family:var(--mono)}
-.leaf{display:flex;width:100%;text-align:left;gap:10px;align-items:baseline;background:none;border:0;
-  border-top:1px solid var(--line);padding:10px 4px}
-.leaf .ref{font-family:var(--mono);font-weight:700;color:var(--accent);flex:none}
-.leaf .ttl{flex:1}
-.cat{flex:none;font-family:var(--mono);font-weight:700;border:1px solid var(--line);
-  background:var(--surface2);border-radius:7px;padding:1px 8px;font-size:.85rem}
-.backbar{position:sticky;top:0;z-index:5;background:var(--bg);padding:8px 0;display:none}
-.backbar.on{display:block}
-.result-head{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap}
-.result-head h2{margin:0;font-size:1.1rem}
-.result-head .n{color:var(--muted);font-size:.88rem}
-.item-ref{font-family:var(--mono);font-size:1.5rem;font-weight:750;letter-spacing:-.01em;margin:0}
-.item-title{font-size:1.12rem;font-weight:650;margin:4px 0 2px}
-.crumb{color:var(--muted);font-size:.86rem;margin:0 0 12px}
-table.mel{width:100%;border-collapse:collapse;margin:12px 0 4px;font-size:.95rem}
-table.mel th,table.mel td{border:1px solid var(--line);padding:8px 6px;text-align:center}
-table.mel th{background:var(--surface2);font-weight:600;font-size:.82rem;color:var(--muted)}
-table.mel td{font-weight:750;font-size:1.08rem}
-table.mel td.catcell{font-family:var(--mono);font-size:1.25rem;color:var(--accent)}
-.eff-btn{width:100%;text-align:left;background:var(--surface2);border:1px solid var(--line);
-  border-radius:10px;padding:10px 12px;margin-top:10px;font-weight:600;display:flex;justify-content:space-between}
-.eff-note{display:none;border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn-ink);
-  border-radius:10px;padding:12px;margin-top:8px;overflow-wrap:anywhere}
+body{margin:0;background:var(--bg);color:var(--text);line-height:1.45}
+button,input,select,summary{min-height:2.25rem;font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+ul{list-style:none;margin:0;padding:0}
+h1,h2,h3,h4,p{margin:0}
+.mono{font-family:ui-monospace,"SF Mono",SFMono-Regular,Menlo,Consolas,monospace}
+.dim{color:var(--dim)} .sm{font-size:.875rem} .xs{font-size:.75rem}
+.truncate{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.wrap{position:relative;max-width:48rem;margin:0 auto;padding:0 1rem 6rem}
+.input{width:100%;min-width:0;border:1px solid var(--border);background:var(--surface);
+  border-radius:var(--radius);padding:.65rem .75rem;font-size:1rem}
+.btn{border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);
+  padding:.6rem .75rem;font-weight:600}
+.btn-primary{background:var(--accent);border:1px solid var(--accent);color:var(--on-accent);
+  border-radius:var(--radius);padding:.6rem 1rem;font-weight:700;flex:none}
+.btn-block{width:100%;padding:.85rem 1rem;font-size:1rem}
+.btn-danger{border-color:#e57373;color:var(--red)}
+.link{color:var(--accent);font-weight:600;text-decoration:underline}
+/* back bar + header */
+.backbar{position:sticky;top:0;z-index:30;margin:0 -1rem;display:flex;align-items:center;gap:.75rem;
+  border-bottom:1px solid var(--border);background:var(--bg);
+  background:color-mix(in srgb,var(--bg) 95%,transparent);backdrop-filter:blur(6px);padding:.5rem 1rem}
+.back-btn{flex:none;border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
+  padding:.5rem .9rem;font-weight:700}
+.back-to{flex:1;min-width:0;font-size:.875rem;color:var(--dim)}
+.back-cur{display:none;flex:none;font-size:.875rem;font-weight:600;color:var(--dim)}
+@media (min-width:640px){.back-cur{display:block}}
+.doc-head{display:flex;align-items:baseline;gap:.5rem;padding-top:.6rem}
+.doc-head h1{flex:1;min-width:0;font-size:1rem;font-weight:700;line-height:1.25}
+.doc-head .rev{margin-left:.5rem;font-size:.875rem;font-weight:400;color:var(--dim)}
+.info-wrap{position:relative;flex:none}
+.info-wrap>summary{cursor:pointer;list-style:none;border:1px solid var(--border);background:var(--surface);
+  border-radius:.5rem;padding:.25rem .6rem;font-size:.875rem;font-weight:600;display:flex;align-items:center}
+.info-wrap>summary::-webkit-details-marker{display:none}
+.info-pop{position:absolute;right:0;z-index:40;margin-top:.4rem;width:18rem;max-width:85vw;
+  border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);
+  padding:.6rem .75rem;font-size:.875rem;box-shadow:0 10px 28px rgba(0,0,0,.22)}
+.info-pop .catline{display:flex;align-items:center;gap:.5rem;white-space:nowrap;font-size:13px;margin-top:.25rem}
+.banner{margin-top:.5rem;border:1px solid var(--amber);background:var(--amber-bg);border-radius:.5rem;
+  padding:.4rem .6rem;font-size:13px;line-height:1.35}
+.notice{margin-top:.75rem;font-size:.875rem;color:var(--dim);display:flex;gap:.5rem;align-items:baseline}
+.notice .x{color:var(--dim);font-weight:700;padding:0 .3rem}
+/* bottom tabs */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;border-top:1px solid var(--border);
+  background:var(--surface);
+  padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+.tabbar-inner{max-width:48rem;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+.tabbar button{padding:.75rem 0;font-size:.875rem;font-weight:600;color:var(--dim)}
+.tabbar button.active{color:var(--accent)}
+/* home */
+.view{padding-top:.75rem}
+.search-form{display:flex;gap:.5rem}
+.search-form .input{flex:1;padding:.75rem}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.6rem}
+h2.sec{margin-top:1.25rem;font-size:1rem;font-weight:700}
+.rows{margin-top:.25rem}
+.rows>li{border-top:1px solid var(--border)}
+.rows>li:first-child{border-top:0}
+.row-btn{display:flex;width:100%;align-items:baseline;gap:.75rem;padding:.5rem 0;text-align:left}
+.row-num{flex:none;font-weight:700;color:var(--accent)}
+.row-title{flex:1;min-width:0}
+.row-page{flex:none;font-size:.875rem;color:var(--dim)}
+.cat-row{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
+.cat-btn{min-width:2.75rem;border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
+  padding:.5rem .75rem;font-size:1rem;font-weight:700}
+.ata-grid{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.5rem}
+@media (min-width:640px){.ata-grid{grid-template-columns:repeat(3,1fr)}}
+.ata-btn{border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);
+  padding:.6rem .75rem;text-align:left}
+.ata-code{font-size:1.125rem;font-weight:700;color:var(--accent)}
+.ata-count{float:right;margin-top:.25rem;font-size:.75rem;color:var(--dim)}
+.ata-label{display:block;font-size:.875rem;line-height:1.3}
+/* items */
+.chip{border:1px solid var(--border);background:var(--surface);border-radius:999px;
+  padding:.25rem .6rem;font-size:.875rem;font-weight:600}
+.chip.active{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
+.chip.mono{min-width:2.25rem}
+.filters{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}
+details.ata-filter{margin-top:.5rem}
+details.ata-filter>summary{cursor:pointer;list-style:none;font-size:.875rem;font-weight:600;color:var(--dim);
+  display:flex;align-items:center}
+details.ata-filter>summary::-webkit-details-marker{display:none}
+.clear-filters{margin-top:.5rem;font-size:.875rem;font-weight:600;color:var(--accent);text-decoration:underline}
+.cards{margin-top:.6rem;display:flex;flex-direction:column;gap:.5rem}
+.item-card{border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);padding:.6rem .75rem}
+.item-top{display:flex;align-items:flex-start;gap:.5rem}
+.item-main{flex:1;min-width:0;text-align:left}
+.item-num{font-weight:700;color:var(--accent)}
+.item-meta{margin-left:.5rem;font-size:.75rem;color:var(--dim)}
+.item-title{display:block;margin-top:.1rem;font-weight:600;line-height:1.3}
+.fav-btn{flex:none;border-radius:.5rem;padding:.1rem .5rem;font-size:1.25rem;line-height:1.2;color:var(--accent)}
+.badges{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-top:.5rem}
+.badge{display:inline-flex;min-width:1.75rem;align-items:center;justify-content:center;border-radius:.4rem;
+  padding:.1rem .4rem;font-size:.875rem;font-weight:700}
+.cat-A{background:#fee2e2;color:#991b1b}.cat-B{background:#ffedd5;color:#9a3412}
+.cat-C{background:#fef3c7;color:#92400e}.cat-D{background:#d1fae5;color:#065f46}
+.cat-none{background:var(--panel);color:var(--dim)}
+@media (prefers-color-scheme:dark){
+  .cat-A{background:#450a0a;color:#fecaca}.cat-B{background:#431407;color:#fed7aa}
+  .cat-C{background:#451a03;color:#fde68a}.cat-D{background:#022c22;color:#a7f3d0}}
+.tag{background:var(--panel);border-radius:.4rem;padding:.1rem .4rem;font-size:.75rem;font-weight:600}
+.item-foot{display:flex;align-items:center;gap:.5rem;margin-top:.4rem}
+.cond-link{flex:1;text-align:left;padding:.25rem 0;font-size:.875rem;font-weight:700;color:var(--accent)}
+.pdf-btn{flex:none;border:1px solid var(--border);border-radius:.5rem;padding:.25rem .6rem;
+  font-size:.875rem;font-weight:600}
+.show-more{margin-top:.75rem;width:100%}
+/* item detail */
+.detail-head{display:flex;align-items:center;gap:.5rem}
+.verify-btn{flex:none;border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
+  padding:.25rem .6rem;font-size:.875rem;font-weight:600}
+.detail-num{display:block;margin-top:.5rem;font-size:1.5rem;font-weight:700;line-height:1.2;color:var(--accent)}
+.detail-title{display:block;margin-top:.1rem;font-size:1.125rem;font-weight:700;line-height:1.25}
+.variant-grid{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:.4rem}
+.variant-btn{border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
+  padding:.4rem .6rem;text-align:left;font-size:.875rem;font-weight:600;line-height:1.3}
+.variant-btn.active{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
+.variant-sub{display:block;font-size:.75rem;font-weight:400;color:var(--dim)}
+.variant-btn.active .variant-sub{color:inherit;opacity:.85}
+.cond-card{border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);
+  padding:.75rem;margin-top:.75rem}
+.cond-ref{font-size:1.25rem;font-weight:700}
+.cond-title{margin-left:.5rem;font-weight:700}
+table.mel{width:100%;table-layout:fixed;border-collapse:collapse;text-align:center;margin-top:.6rem}
+table.mel th{border:1px solid var(--border);background:var(--panel);padding:.4rem .25rem;
+  font-size:.75rem;font-weight:600;line-height:1.25}
+@media (min-width:640px){table.mel th{font-size:.875rem}}
+table.mel td{border:1px solid var(--border);padding:.5rem .25rem;font-weight:700}
+table.mel td.catcell{background:var(--amber-bg);font-size:1.25rem}
+table.mel td.num{font-size:1.125rem}
+.eff-wrap{margin-top:.6rem}
+.eff-btn{display:flex;width:100%;align-items:center;gap:.5rem;border:1px solid var(--border);
+  background:var(--panel);border-radius:.5rem;padding:.4rem .6rem;text-align:left;font-size:.875rem;line-height:1.3}
+.eff-btn.open{border-color:var(--amber);background:var(--amber-bg)}
+.eff-label{flex:none;font-weight:700}
+.eff-summary{flex:1;min-width:0;font-size:13px;color:var(--dim)}
+.eff-chev{flex:none;font-weight:700;color:var(--accent)}
+.eff-note{display:none;margin-top:.5rem;border:1px solid var(--amber);background:var(--amber-bg);
+  border-radius:.75rem;padding:.6rem .75rem;box-shadow:0 6px 18px rgba(0,0,0,.15)}
 .eff-note.on{display:block}
-.eff-note .lbl{font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
-.cond h3,.refs h3{font-size:.92rem;margin:18px 0 6px}
-.cond p{margin:0 0 8px;white-space:pre-wrap}
-.refs{color:var(--muted);font-size:.9rem}
-.refs p{margin:0 0 4px}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
-.copied{color:var(--ok);font-size:.88rem;align-self:center}
-.warn{border:1px solid var(--warn-line);background:var(--warn-bg);color:var(--warn-ink);
-  border-radius:12px;padding:12px 14px;margin:0 0 14px;font-size:.92rem}
-.warn p{margin:0 0 6px}.warn p:last-child{margin:0}
-ol.steps{margin:8px 0;padding-left:22px}
-ol.steps li{margin:0 0 8px}
-code{font-family:var(--mono);background:var(--surface2);border:1px solid var(--line);
-  border-radius:6px;padding:0 5px;font-size:.9em;overflow-wrap:anywhere}
-details.panel>summary{cursor:pointer;font-weight:700;font-size:1.02rem;padding:2px 0;list-style:none;
-  display:flex;justify-content:space-between;gap:10px;align-items:center}
-details.panel>summary::-webkit-details-marker{display:none}
-details.panel>summary::after{content:"▾";color:var(--accent)}
-details.panel[open]>summary::after{content:"▴"}
-.page-tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
-.page-tools input{width:84px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--surface2)}
-canvas.page{width:100%;height:auto;background:#fff;border:1px solid var(--line);border-radius:8px}
-.empty{color:var(--muted);text-align:center;padding:26px 10px}
-footer{color:var(--muted);font-size:.82rem;margin-top:20px}
-@media (max-width:560px){
-  .searchrow{flex-direction:column}.searchrow .btn{width:100%}
-  table.mel th{font-size:.72rem;padding:7px 3px}
-  .item-ref{font-size:1.28rem}
-}
+.eff-note-head{display:flex;align-items:flex-start;gap:.5rem}
+.eff-note-head p{flex:1;font-size:.875rem;font-weight:700;line-height:1.3}
+.eff-close{flex:none;margin:-.25rem -.25rem 0 0;border-radius:.4rem;padding:0 .5rem;
+  font-size:1rem;font-weight:700;line-height:1.4;color:var(--dim)}
+.reg-list{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
+.reg{border:1px solid var(--border);background:var(--surface);border-radius:.4rem;
+  padding:.25rem .5rem;font-size:13px;font-weight:700}
+.eff-foot{margin-top:.6rem;border-top:1px solid var(--border);padding-top:.5rem;
+  font-size:.75rem;line-height:1.4;color:var(--dim)}
+.eff-foot span{display:block;overflow-wrap:anywhere}
+.techlog{margin-top:.6rem;display:flex;align-items:center;gap:.5rem;background:var(--panel);
+  border-radius:.5rem;padding:.4rem .6rem}
+.techlog-text{flex:1;min-width:0;font-size:.875rem;line-height:1.35;overflow-wrap:anywhere}
+.copy-btn{flex:none;border:1px solid var(--border);background:var(--surface);border-radius:.4rem;
+  padding:.25rem .6rem;font-size:.875rem;font-weight:700;color:var(--accent)}
+.proc-row{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}
+.proc{background:var(--panel);border-radius:.4rem;padding:.1rem .5rem;font-size:.875rem;font-weight:700}
+.body-lines{margin-top:.6rem;font-size:15px}
+.body-lines p{line-height:1.4;margin-bottom:.4rem}
+.body-lines p:last-child{margin-bottom:0}
+.proviso{display:flex;gap:.5rem}
+.proviso-n{flex:none;font-weight:700;color:var(--accent)}
+.refs{margin-top:.75rem;border-top:1px solid var(--border);padding-top:.6rem;font-size:.875rem;color:var(--dim)}
+.refs h4{margin-bottom:.25rem;font-weight:600;color:var(--text)}
+.cross-row{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.75rem}
+.cross-chip{border:1px solid var(--accent);color:var(--accent);border-radius:999px;
+  padding:.25rem .6rem;font-size:.875rem;font-weight:600}
+.source-link{margin-top:.6rem;font-size:.875rem;font-weight:600;color:var(--dim);text-decoration:underline}
+.notes-box{margin-top:.75rem;border:1px solid var(--amber);background:var(--amber-bg);
+  border-radius:var(--radius);padding:.6rem .75rem;font-size:.875rem}
+.ecam-card{border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);
+  padding:.6rem .75rem}
+.nodispatch{margin-left:.5rem;background:#fee2e2;color:#991b1b;border-radius:.4rem;
+  padding:.1rem .4rem;font-size:.75rem;font-weight:700;white-space:nowrap}
+@media (prefers-color-scheme:dark){.nodispatch{background:#450a0a;color:#fecaca}}
+.ecam-dispatch{margin-top:.25rem;font-size:.875rem;color:var(--dim);white-space:pre-line}
+.ecam-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
+.ecam-ref{border:1px solid var(--accent);color:var(--accent);border-radius:999px;
+  padding:.35rem .75rem;font-size:.875rem;font-weight:600}
+.ecam-ref.matched{background:var(--accent);color:var(--on-accent)}
+.ecam-page{border:1px solid var(--border);border-radius:999px;padding:.35rem .75rem;
+  font-size:.875rem;font-weight:600}
+.page-hit{display:block;width:100%;border:1px solid var(--border);background:var(--surface);
+  border-radius:var(--radius);padding:.6rem .75rem;text-align:left}
+.page-hit-head{font-size:.875rem;font-weight:700;color:var(--accent)}
+.snippet{display:block;margin-top:.1rem;font-size:.875rem;line-height:1.35;color:var(--dim)}
+/* contents tree */
+.tree{margin-top:.5rem}
+.tree>li{border-top:1px solid var(--border);content-visibility:auto;contain-intrinsic-size:auto 44px}
+.tree>li:first-child{border-top:0}
+.tree>li.depth0{background:var(--panel)}
+.tree-row{display:flex;align-items:center;gap:.25rem;padding:.25rem .25rem .25rem 0}
+.tree-chev{flex:none;width:2rem;height:2.25rem;display:flex;align-items:center;justify-content:center;
+  border-radius:.5rem;font-size:1rem;color:var(--dim)}
+.tree-chev span{display:inline-block;transition:transform .15s}
+.tree-chev.open span{transform:rotate(90deg)}
+.tree-dot{flex:none;width:2rem;text-align:center;color:var(--border)}
+.tree-title{flex:1;min-width:0;text-align:left;padding:.4rem 0;line-height:1.35}
+.tree-num{font-weight:700;color:var(--accent)}
+.tree-count{margin-left:.5rem;font-size:.75rem;color:var(--dim)}
+.tree-page{flex:none;border-radius:.5rem;padding:.4rem .5rem;font-size:.875rem;color:var(--dim)}
+/* reader */
+.reader-head{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.75rem;row-gap:.25rem}
+.reader-head h2{font-size:1rem;font-weight:700}
+.onpage{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.75rem;align-items:center}
+.onpage .lbl{padding:.35rem 0;font-size:.875rem;font-weight:600}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.75rem}
+.go-form{display:flex;align-items:center;gap:.25rem}
+.go-input{width:6rem;border:1px solid var(--border);background:var(--surface);border-radius:.5rem;padding:.5rem}
+.ctrl-btn{border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
+  padding:.5rem .75rem;font-weight:600}
+.ctrl-btn.wide{padding:.5rem 1rem;font-weight:700}
+.bookmark-form{margin-top:.75rem;border:1px solid var(--border);background:var(--surface);
+  border-radius:var(--radius);padding:.75rem;display:flex;flex-direction:column;gap:.5rem}
+.bookmark-form label{display:block;font-size:.875rem;font-weight:600;margin-bottom:.25rem}
+.bookmark-form input{width:100%;border:1px solid var(--border);background:var(--panel);
+  border-radius:.5rem;padding:.5rem .75rem}
+.canvas-wrap{margin-top:.75rem;overflow:auto}
+canvas.page{display:block;background:#fff;border:1px solid var(--border);border-radius:.5rem}
+.reader-status{margin-top:.4rem;font-size:.75rem;color:var(--dim)}
+.prevnext{display:flex;gap:.5rem;margin-top:.75rem}
+.prevnext button{flex:1;border:1px solid var(--border);background:var(--surface);
+  border-radius:var(--radius);padding:.75rem;font-weight:700}
+.reader-error{margin-top:.75rem;border:1px solid var(--border);background:var(--surface);
+  border-radius:var(--radius);padding:1rem;text-align:center}
+/* saved */
+.saved h2{margin-top:1.5rem;font-size:1.125rem;font-weight:700}
+.saved h2:first-child{margin-top:1.25rem}
+.bookmark-row{display:flex;align-items:stretch;gap:.5rem}
+.bookmark-main{flex:1;min-width:0;border:1px solid var(--border);background:var(--surface);
+  border-radius:var(--radius);padding:.6rem .75rem;text-align:left}
+.bookmark-del{flex:none;border:1px solid var(--border);background:var(--surface);
+  border-radius:var(--radius);padding:0 .75rem;font-weight:700}
+.field{margin-top:1rem}
+.field label{display:block;margin-bottom:.25rem;font-size:.875rem;font-weight:600}
+.field .hint{margin-top:.25rem;font-size:.875rem;color:var(--dim)}
+.delete-confirm{border:1px solid #e57373;background:var(--surface);border-radius:var(--radius);padding:.75rem}
+.delete-confirm .row{display:flex;gap:.5rem;margin-top:.75rem}
+.delete-confirm .row button{flex:1;border-radius:.5rem;padding:.6rem;font-weight:700}
+.btn-red{background:#c62828;color:#fff;border:1px solid #c62828}
+/* upload + loading */
+.upload{padding-top:2rem}
+.upload h1{font-size:1.5rem;font-weight:700;line-height:1.25}
+.upload .lede{margin-top:.5rem;color:var(--dim)}
+.upload .banner{margin-top:1rem;border-radius:var(--radius);padding:.6rem .75rem;font-size:.875rem}
+.file-input{width:100%;border:1px solid var(--border);background:var(--surface);
+  border-radius:var(--radius);padding:.75rem}
+.upload.drag .file-input{border-color:var(--accent);background:var(--amber-bg)}
+.progress-wrap{margin-top:1rem;border:1px solid var(--border);background:var(--surface);
+  border-radius:var(--radius);padding:.75rem}
+.bar{height:.5rem;border:1px solid var(--border);background:var(--panel);border-radius:999px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .15s}
+.progress-row{display:flex;justify-content:space-between;align-items:center;gap:.75rem;
+  margin-top:.5rem;font-size:.875rem}
+.error-text{color:var(--red);font-size:.875rem;margin-top:.75rem}
+details.publish{margin-top:1.5rem;border:1px solid var(--border);background:var(--surface);
+  border-radius:var(--radius);padding:1rem}
+details.publish>summary{cursor:pointer;list-style:none;font-weight:700;font-size:1rem;
+  display:flex;justify-content:space-between;gap:.75rem;align-items:center}
+details.publish>summary::-webkit-details-marker{display:none}
+details.publish>summary::after{content:"▾";color:var(--accent)}
+details.publish[open]>summary::after{content:"▴"}
+.warn-box{margin-top:.75rem;border:1px solid var(--amber);background:var(--amber-bg);
+  border-radius:.75rem;padding:.75rem .9rem;font-size:.92rem}
+.warn-box p{margin-bottom:.4rem}.warn-box p:last-child{margin-bottom:0}
+ol.steps{margin:.5rem 0;padding-left:1.4rem}
+ol.steps li{margin-bottom:.5rem}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
+  border:1px solid var(--border);border-radius:.4rem;padding:0 .3rem;font-size:.9em;overflow-wrap:anywhere}
+.actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem}
+.empty-note{margin-top:.5rem;color:var(--dim)}
+@media (prefers-reduced-motion:reduce){.bar i,.tree-chev span{transition:none}}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="topbar">
-    <h1>MEL Navigator</h1>
-    <span class="ref-only">Reference only — verify revision &amp; effectivity in the controlled document before use.</span>
-  </div>
-
-  <div class="status" id="status" role="status">
-    <span class="dot"></span>
-    <span class="grow"><span id="statusText">Looking for <span class="mono">mel.pdf</span> beside this page…</span>
-    <div class="meta" id="statusMeta"></div></span>
-    <button class="btn secondary" id="pickBtn" type="button">Open MEL PDF</button>
-    <input type="file" id="fileInput" accept="application/pdf,.pdf" hidden>
-  </div>
-
-  <div class="progress" id="progress">
-    <div class="bar"><i id="progressBar"></i></div>
-    <div class="row"><span id="progressText">Reading PDF…</span>
-    <button class="btn secondary" id="cancelBtn" type="button">Cancel</button></div>
-  </div>
-
-  <div class="backbar" id="backbar">
-    <button class="btn secondary" id="backBtn" type="button">← Back</button>
-  </div>
-
-  <!-- HOME -->
-  <main id="homeView">
-    <div class="drop" id="drop">
-      <p class="big">Drop your MEL PDF here</p>
-      <p>or use “Open MEL PDF” above. The file is read in this browser only — nothing is uploaded.
-      On a website, a file named exactly <code>mel.pdf</code> placed beside this page loads automatically for every visitor.</p>
+<div class="wrap" id="wrap">
+  <div id="loadingView" class="upload">
+    <p class="dim" style="padding:4rem 0;text-align:center" role="status" id="loadingText">Opening MEL Navigator…</p>
+    <div class="progress-wrap" id="progressWrap" hidden>
+      <div class="bar"><i id="progressBar"></i></div>
+      <div class="progress-row"><span id="progressText">Reading PDF…</span>
+      <button type="button" class="btn" id="cancelLoadBtn">Cancel</button></div>
     </div>
+  </div>
 
-    <section class="card" aria-label="Search">
-      <h2>Search the MEL</h2>
-      <form class="searchrow" id="searchForm">
-        <input type="search" id="searchInput" placeholder="Reference, system, ECAM alert, keyword… e.g. 28-07" autocomplete="off" disabled>
-        <button class="btn" id="searchBtn" type="submit" disabled>Search</button>
-      </form>
-      <div class="filters">
-        <label>Category
-          <select id="catFilter" disabled>
-            <option value="">All</option><option>A</option><option>B</option><option>C</option><option>D</option>
-          </select></label>
-        <label>Placard
-          <select id="placardFilter" disabled>
-            <option value="">All</option><option>Yes</option><option>No</option>
-          </select></label>
-        <span class="hint" id="ataHint">ATA chapters match exactly — chapter 05 shows only 05 items, never items that merely contain “5”.</span>
-      </div>
-    </section>
+  <div id="uploadView" hidden></div>
 
-    <section class="card" id="ataCard" hidden>
-      <h2>ATA chapters</h2>
-      <div class="ata-grid" id="ataGrid"></div>
-    </section>
-
-    <section class="card" id="contentsCard" hidden>
-      <h2>Contents</h2>
-      <div id="contentsTree"></div>
-    </section>
-
-    <section class="card">
-      <details class="panel" id="publishPanel">
-        <summary>Put this on GitHub so colleagues can use it</summary>
-        <div class="warn" style="margin-top:12px">
-          <p><strong>Yes — everyone with the link can use it, if the repository is public.</strong>
-          That also means everyone can download <code>mel.pdf</code> itself, and see every old revision in the repo history.
-          Only publish a PDF you have permission to share that way. “Uncontrolled / reference only” describes how the
-          document is controlled, not who owns it.</p>
-          <p>A <strong>private</strong> repository does not make a private website: GitHub Pages sites are public
-          (access-controlled Pages is an Enterprise feature), and Pages from a private repo needs a paid plan.
-          For colleagues-only sharing, send them this page + the PDF privately, or use a host with real access control.</p>
-        </div>
-        <ol class="steps">
-          <li>Download the two files below: <code>index.html</code> (this app — it contains no MEL data) and <code>README.md</code>.</li>
-          <li>On GitHub, create a new repository, e.g. <code>mel-navigator</code>.</li>
-          <li>Upload <code>index.html</code>, <code>README.md</code>, and your MEL PDF renamed to exactly
-              <code>mel.pdf</code> (lowercase) — all in the repository root.</li>
-          <li>In the repo: <strong>Settings → Pages → Build and deployment → Deploy from a branch</strong>,
-              choose <code>main</code> and <code>/ (root)</code>, then Save.</li>
-          <li>After a minute or two the site is live at
-              <code>https://&lt;your-username&gt;.github.io/mel-navigator/</code> — share that link.
-              The page finds <code>mel.pdf</code> beside it and loads it automatically; no one needs an app or account.</li>
-        </ol>
-        <h3 style="margin:14px 0 6px;font-size:.95rem">When a new MEL revision comes</h3>
-        <ol class="steps">
-          <li>In the repo, open <code>mel.pdf</code> → <strong>… → Delete file</strong>, commit; then
-              <strong>Add file → Upload files</strong> with the new PDF, again named exactly <code>mel.pdf</code>, and commit.
-              (Or use <code>git</code>: replace the file, <code>git commit</code>, <code>git push</code>.)</li>
-          <li>GitHub Pages redeploys automatically within a few minutes. The link stays the same —
-              colleagues just refresh (hard-refresh once if they still see the old revision).</li>
-          <li>Check the status line at the top of the site: it shows the loaded file’s page and item counts,
-              so you can confirm the new revision is the one being served.</li>
-        </ol>
-        <div class="actions">
-          <button class="btn" id="dlHtml" type="button">Download index.html</button>
-          <button class="btn secondary" id="dlReadme" type="button">Download README.md</button>
-        </div>
-        <p class="hint">No MEL content is built into <code>index.html</code>. All parsing happens in each visitor’s
-        browser from the <code>mel.pdf</code> you place beside it — swap that one file and the whole site follows.</p>
+  <div id="docView" hidden>
+    <div class="backbar">
+      <button type="button" class="back-btn" id="backBtn" data-act="back">‹ Back</button>
+      <span class="back-to truncate" id="backTo">Home</span>
+      <span class="back-cur mono" id="backCur"></span>
+    </div>
+    <header class="doc-head">
+      <h1 class="truncate"><span id="docName"></span><span class="rev mono" id="docRev"></span></h1>
+      <details class="info-wrap" id="infoWrap">
+        <summary aria-label="About this MEL copy">ⓘ Info</summary>
+        <div class="info-pop" id="infoPop"></div>
       </details>
-    </section>
-  </main>
-
-  <!-- RESULTS -->
-  <main id="resultsView" hidden>
-    <section class="card">
-      <div class="result-head"><h2 id="resultsTitle">Results</h2><span class="n" id="resultsCount"></span></div>
-      <div id="resultsList"></div>
-      <div class="actions"><button class="btn secondary" id="moreBtn" type="button" hidden>Show more</button></div>
-    </section>
-  </main>
-
-  <!-- ITEM -->
-  <main id="itemView" hidden>
-    <section class="card" id="itemCard"></section>
-  </main>
-
-  <!-- PDF PAGE -->
-  <main id="pageView" hidden>
-    <section class="card">
-      <div class="page-tools">
-        <button class="btn secondary" id="prevPage" type="button">← Prev</button>
-        <label>Page <input type="number" id="pageInput" min="1" inputmode="numeric"></label>
-        <span class="hint" id="pageTotal" style="margin:0"></span>
-        <button class="btn secondary" id="nextPage" type="button">Next →</button>
+    </header>
+    <p role="alert" class="banner"><strong>Verify revision</strong> in airnavX before dispatch decisions.</p>
+    <div id="noticeBox"></div>
+    <div id="view"></div>
+    <section id="readerView" class="view" hidden>
+      <div class="reader-head">
+        <h2 class="mono" id="readerPageLabel"></h2>
+        <p class="dim sm truncate" id="readerSection" style="flex:1;min-width:0"></p>
       </div>
-      <canvas class="page" id="pageCanvas"></canvas>
-      <p class="hint">Source page from the loaded PDF, rendered as-is.</p>
+      <div id="readerOnPage"></div>
+      <div class="controls">
+        <form class="go-form" data-form="go-page">
+          <label for="goPage" class="sr-only">Go to page</label>
+          <input id="goPage" class="go-input mono" inputmode="numeric" placeholder="Page #">
+          <button type="submit" class="ctrl-btn">Go</button>
+        </form>
+      </div>
+      <div class="controls">
+        <button type="button" class="ctrl-btn wide" data-act="zoom-out" aria-label="Zoom out">−</button>
+        <span class="mono sm" id="zoomLabel">100%</span>
+        <button type="button" class="ctrl-btn wide" data-act="zoom-in" aria-label="Zoom in">+</button>
+        <button type="button" class="ctrl-btn" data-act="zoom-fit">Fit width</button>
+        <button type="button" class="ctrl-btn" id="bookmarkToggle" data-act="bookmark-toggle">☆ Bookmark page</button>
+      </div>
+      <div id="bookmarkFormBox"></div>
+      <div id="readerStage"></div>
+      <p class="reader-status mono" role="status" id="readerStatus"></p>
+      <div class="prevnext">
+        <button type="button" id="prevPageBtn" data-act="page-prev" aria-label="Previous page">‹ Prev</button>
+        <button type="button" id="nextPageBtn" data-act="page-next" aria-label="Next page">Next ›</button>
+      </div>
     </section>
-  </main>
-
-  <footer>Parsed locally with PDF.js. If an item looks wrong, open its source page — the PDF is the authority, not this view.</footer>
+  </div>
 </div>
 
+<nav class="tabbar" id="tabbar" aria-label="MEL navigator sections" hidden>
+  <div class="tabbar-inner">
+    <button type="button" data-act="tab" data-tab="home">Home</button>
+    <button type="button" data-act="tab" data-tab="search">Search</button>
+    <button type="button" data-act="tab" data-tab="items">Items</button>
+    <button type="button" data-act="tab" data-tab="read">Read</button>
+    <button type="button" data-act="tab" data-tab="saved">Saved</button>
+  </div>
+</nav>
 <script>
 (function(){
 "use strict";
-/* Capture the pristine page source before any MEL is loaded, so the
-   downloadable index.html never contains parsed MEL data. */
+/* Captured before anything is loaded, so the downloadable index.html
+   never contains MEL data. */
 var SOURCE_HTML = "<!doctype html>\n" + document.documentElement.outerHTML;
 
 var $ = function(id){ return document.getElementById(id); };
-var state = {
-  pdf:null, fileName:"", numPages:0, items:[], sections:{}, outline:[],
-  pageText:[], ata:null, history:[], view:"home", results:[], shown:0,
-  currentPage:1, cancelled:false, loading:false
-};
-var REF_RE = /^(\d{2}-\d{2}-\d{2}-\d{2}[A-Z]?|\d{2}-\d{2}-\d{2}|\d{2}-\d{2})\s+(.{3,})$/;
-var FOOTER_RE = /(FLEET\s*$|^MEL\s*$|MINIMUM EQUIPMENT LIST|Continued (from|on) the (previous|next) page|^←|^→)/i;
-
-function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, function(c){
   return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
-function setStatus(text, meta, ready){
-  $("statusText").innerHTML = text;
-  $("statusMeta").textContent = meta || "";
-  $("status").classList.toggle("ready", !!ready);
+function num(n){ return Number(n || 0).toLocaleString("en-IN"); }
+function clampPage(p){ return Math.min(Math.max(1, p || 1), state.doc ? state.doc.pageCount : (p || 1)); }
+
+var ATA_CHAPTERS = [
+  ["05","Time Limits / Maintenance Checks"],["06","Dimensions & Areas"],
+  ["07","Lifting & Shoring"],["08","Levelling & Weighing"],
+  ["09","Towing & Taxiing"],["10","Parking & Mooring"],
+  ["11","Placards & Markings"],["12","Servicing"],
+  ["18","Vibration & Noise"],["20","Standard Practices"],
+  ["21","Air Conditioning"],["22","Auto Flight"],
+  ["23","Communications"],["24","Electrical Power"],
+  ["25","Equipment / Furnishings"],["26","Fire Protection"],
+  ["27","Flight Controls"],["28","Fuel"],
+  ["29","Hydraulic Power"],["30","Ice & Rain Protection"],
+  ["31","Indicating / Recording"],["32","Landing Gear"],
+  ["33","Lights"],["34","Navigation"],
+  ["35","Oxygen"],["36","Pneumatic"],
+  ["38","Water / Waste"],["44","Cabin Systems"],
+  ["45","Central Maintenance"],["46","Information Systems"],
+  ["47","Inert Gas"],["49","APU"],
+  ["51","Structures"],["52","Doors"],
+  ["53","Fuselage"],["54","Nacelles / Pylons"],
+  ["55","Stabilizers"],["56","Windows"],
+  ["57","Wings"],["70","Engine (general)"],
+  ["71","Power Plant"],["72","Engine"],
+  ["73","Engine Fuel & Control"],["74","Ignition"],
+  ["75","Air"],["76","Engine Controls"],
+  ["77","Engine Indicating"],["78","Exhaust"],
+  ["79","Oil"],["80","Starting"]
+];
+var ATA_LABEL = {};
+ATA_CHAPTERS.forEach(function(pair){ ATA_LABEL[pair[0]] = pair[1]; });
+
+var EMPTY_FILTER = {ata:"", category:"", query:"", favouritesOnly:false, placardOnly:false, procedure:""};
+
+var state = {
+  doc:null,            /* {name, revision, pageCount, sizeBytes, source, fingerprint, etag, lastModified} */
+  pdf:null, pdfBytes:null, pdfError:"",
+  items:[], ecam:[], outline:[], pageTexts:[], pageAta:[],
+  itemsByNumber:{}, stats:null,
+  notice:"", uploadError:"", loading:false, cancelLoad:false, abortDownload:null,
+  contentsFilter:"", detailNumber:"", detailVariant:0,
+  zoom:1, bookmarkFormOpen:false, bookmarkLabel:"", bookmarkNote:"",
+  replaceOpen:false, confirmDelete:false, savedError:"",
+  uploadFiles:{},     /* prefix -> File chosen in an upload panel */
+  readerCache:{}, readerCacheOrder:[], renderToken:0, readerStatus:"", visitTimer:null
+};
+var view = {tab:"home", detailStack:[], itemsFilter:Object.assign({}, EMPTY_FILTER),
+            itemsLimit:60, searchQuery:"", page:1};
+
+/* ---------- device-local preferences (favourites, recents, bookmarks) ---------- */
+var globalPrefs = {favs:[], itemRecents:[]};
+var docPrefs = {bookmarks:[], pageRecents:[], lastPage:1, name:null, revision:null, contentsExpanded:null};
+function lsGet(key, fallback){
+  try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
+  catch(e){ return fallback; }
+}
+function lsSet(key, value){ try { localStorage.setItem(key, JSON.stringify(value)); } catch(e){} }
+function loadGlobalPrefs(){
+  var p = lsGet("mel-web-global-v1", null);
+  if (p && Array.isArray(p.favs) && Array.isArray(p.itemRecents)) globalPrefs = p;
+}
+function saveGlobalPrefs(){ lsSet("mel-web-global-v1", globalPrefs); }
+function loadDocPrefs(fp){
+  docPrefs = {bookmarks:[], pageRecents:[], lastPage:1, name:null, revision:null, contentsExpanded:null};
+  var p = lsGet("mel-web-doc-v1:" + fp, null);
+  if (p) { for (var k in docPrefs) if (p[k] !== undefined) docPrefs[k] = p[k]; }
+}
+function saveDocPrefs(){ if (state.doc) lsSet("mel-web-doc-v1:" + state.doc.fingerprint, docPrefs); }
+function isFav(number){ return globalPrefs.favs.indexOf(number) !== -1; }
+function toggleFav(number){
+  var i = globalPrefs.favs.indexOf(number);
+  if (i === -1) globalPrefs.favs.unshift(number); else globalPrefs.favs.splice(i, 1);
+  saveGlobalPrefs();
+}
+function recordItemView(number, title, page){
+  globalPrefs.itemRecents = globalPrefs.itemRecents.filter(function(r){ return r.number !== number; });
+  globalPrefs.itemRecents.unshift({number:number, title:title, page:page});
+  globalPrefs.itemRecents = globalPrefs.itemRecents.slice(0, 12);
+  saveGlobalPrefs();
+}
+function favouritesList(){
+  return globalPrefs.favs.map(function(number){
+    var it = (state.itemsByNumber[number] || [])[0];
+    return {number:number, title:it ? it.title : "", page:it ? it.page : 1};
+  });
 }
 
-/* ---------- PDF loading ---------- */
+/* ---------- IndexedDB cache of the parsed index (+ PDF bytes) ---------- */
+function idbOpen(){
+  return new Promise(function(resolve, reject){
+    if (!window.indexedDB) { reject(new Error("no indexeddb")); return; }
+    var req = indexedDB.open("mel-navigator-web", 1);
+    req.onupgradeneeded = function(){ req.result.createObjectStore("docs"); };
+    req.onsuccess = function(){ resolve(req.result); };
+    req.onerror = function(){ reject(req.error); };
+  });
+}
+function idbGet(){
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve){
+      var req = db.transaction("docs", "readonly").objectStore("docs").get("current");
+      req.onsuccess = function(){ resolve(req.result || null); };
+      req.onerror = function(){ resolve(null); };
+    });
+  }).catch(function(){ return null; });
+}
+function idbPut(record){
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction("docs", "readwrite");
+      tx.objectStore("docs").put(record, "current");
+      tx.oncomplete = function(){ resolve(); };
+      tx.onerror = function(){ reject(tx.error); };
+    });
+  });
+}
+function idbClear(){
+  return idbOpen().then(function(db){
+    return new Promise(function(resolve){
+      var tx = db.transaction("docs", "readwrite");
+      tx.objectStore("docs").delete("current");
+      tx.oncomplete = function(){ resolve(); };
+      tx.onerror = function(){ resolve(); };
+    });
+  }).catch(function(){});
+}
+function fingerprint(buf){
+  var bytes = new Uint8Array(buf), hash = 0x811c9dc5;
+  function mix(start, end){
+    for (var i = start; i < end; i++){ hash ^= bytes[i]; hash = Math.imul(hash, 0x01000193); }
+  }
+  var n = bytes.length, chunk = 65536;
+  mix(0, Math.min(chunk, n));
+  if (n > chunk) mix(Math.max(0, (n >> 1) - (chunk >> 1)), Math.min(n, (n >> 1) + (chunk >> 1)));
+  if (n > chunk) mix(Math.max(0, n - chunk), n);
+  return n + "-" + (hash >>> 0).toString(16);
+}
+
+/* ---------- structured extraction (same rules as the Space version) ----------
+   The MEL text layer is very regular:
+     21-52-01   Air Conditioning Pack            <- item header
+     Ident.: MI-21-52-00007502.0010001 / 04 AUG 26
+     Applicable to: ALL                          (or a registration list)
+     21-52-01D With speedbrakes available        <- dispatch condition
+     Repair interval   Nbr installed   Nbr required   Placard
+     C   2   1   Yes
+     (o) (m)   One may be inoperative provided that: ...
+     Reference(s) ...
+   ECAM entry pages list "ECAM Alert: ... Refer to Item 21-52-01 ..." or
+   NO DISPATCH. Everything below is copied from the extracted text; fields
+   not in the text stay empty and the UI labels the result as extracted. */
+var ITEM_RE = /^(\d{2}-\d{2}(?:-\d{2}){1,2})\s+(.+)$/;
+var COND_RE = /^(\d{2}-\d{2}(?:-\d{2}){1,2})([A-Z])\s*(.*)$/;
+var VALS_RE = /^([A-D]|–|-|—)\s+(\S+)\s+(\S+)\s+(Yes|No|–|-)$/;
+var SECTION_SEARCH = /(?:^|\s)(\d{2}-\d{2}(?:-\d{2})?)\s+-\s+(.+)$/;
+var ATA_HEAD_SEARCH = /(?:^|\s)(\d{2})\s+-\s+[A-Z]/;
+var CROSS_REF_RE = /Refer to Item\s+(\d{2}[-–]\d{2}(?:[-–]\d{2}){1,2}[A-Z]?)/g;
+
+function isHeaderFooter(line){
+  return line === "A320 / A321" || line === "MINIMUM EQUIPMENT LIST" ||
+    line.indexOf("MINIMUM EQUIPMENT LIST") !== -1 ||
+    line.indexOf("MEL ITEMS") !== -1 || line.indexOf("MEL ENTRIES") !== -1 ||
+    line.indexOf("TABLE OF CONTENTS") !== -1 ||
+    line.indexOf("IGO A320") === 0 || /^MEL\s/.test(line) ||
+    (line.indexOf("FLEET") !== -1 && /\bP \d+\/\d+/.test(line)) ||
+    ATA_HEAD_SEARCH.test(line) && /^\d{2}\s+-\s+/.test(line) ||
+    SECTION_SEARCH.test(line) && !ITEM_RE.test(line) ||
+    line.indexOf("Continued from the previous page") === 0 ||
+    line.indexOf("Continued on the following page") === 0;
+}
+function crossRefsIn(text, selfNumber){
+  var out = [], m;
+  CROSS_REF_RE.lastIndex = 0;
+  while ((m = CROSS_REF_RE.exec(text)) !== null){
+    var ref = m[1].replace(/–/g, "-");
+    var base = ref.replace(/[A-Z]$/, "");
+    if (ref && base !== selfNumber && out.indexOf(ref) === -1) out.push(ref);
+  }
+  return out;
+}
+function parseMelPages(pages){
+  var items = [], ecam = [];
+  var section = "", sectionTitle = "", ecamAta = "";
+  var item = null, cond = null, entry = null;
+  var pendingConds = [];
+  var mode = "notes", skipToLine = -1;
+
+  function finishCond(){
+    if (!cond) return;
+    cond.body = cond.bodyLines.join("\n").trim();
+    cond.refs = cond.refLines.join("\n").trim();
+    var all = cond.body + "\n" + cond.refs;
+    cond.hasO = /\(o\)/.test(all);
+    cond.hasM = /\(m\)/.test(all);
+    cond.crossRefs = crossRefsIn(all, cond.ownerNumber);
+    var owner = cond.ownerNumber;
+    delete cond.bodyLines; delete cond.refLines; delete cond.ownerNumber;
+    if (item && owner === item.number){
+      item.conditions.push(cond);
+      item.endPage = Math.max(item.endPage, cond.endPage);
+    } else {
+      cond.ownerNumber = owner;
+      pendingConds.push(cond);
+    }
+    cond = null;
+  }
+  function finishEntry(){
+    if (!entry) return;
+    var dispatchLines = entry.lines.filter(function(l){
+      return l && l.indexOf("Ident.:") !== 0 && l.indexOf("Applicable to:") !== 0 &&
+        l.indexOf("AIRCRAFT STATUS") !== 0 && !/^\.+$/.test(l.replace(/\s/g, "")) &&
+        !isHeaderFooter(l);
+    });
+    entry.dispatch = dispatchLines.join("\n").trim();
+    entry.itemRefs = crossRefsIn(entry.dispatch, "");
+    entry.noDispatch = /NO DISPATCH/.test(entry.dispatch);
+    delete entry.lines;
+    if (entry.alert) ecam.push(entry);
+    entry = null;
+  }
+
+  pages.forEach(function(pg){
+    skipToLine = -1;
+    var lines = pg.lines;
+    var head = lines.slice(0, 10);
+    var headText = head.join(" | ");
+    var isToc = headText.indexOf("TABLE OF CONTENTS") !== -1;
+    var isItems = !isToc && headText.indexOf("MEL ITEMS") !== -1;
+    var isEntries = !isToc && headText.indexOf("MEL ENTRIES") !== -1;
+
+    if (isItems){
+      head.forEach(function(l){
+        var m = SECTION_SEARCH.exec(l);
+        if (m && !ITEM_RE.test(l)){ section = m[1]; sectionTitle = m[2].trim(); }
+      });
+    }
+    if (isEntries){
+      head.forEach(function(l){
+        var m = ATA_HEAD_SEARCH.exec(l);
+        if (m) ecamAta = m[1];
+      });
+    }
+    if (!isItems && !isEntries){
+      finishCond(); finishEntry(); item = null;
+      return;
+    }
+
+    for (var i = 0; i < lines.length; i++){
+      var line = lines[i] || "";
+      if (!line) continue;
+
+      if (isEntries){
+        var alertMatch = /^ECAM Alert:\s*(.+)$/.exec(line);
+        if (alertMatch){
+          finishEntry();
+          entry = {alert:alertMatch[1].trim(), ata:ecamAta, page:pg.page,
+                   applicability:"", dispatch:"", itemRefs:[], noDispatch:false, lines:[]};
+          mode = "ecam";
+          continue;
+        }
+        if (entry){
+          if (line.indexOf("Applicable to:") === 0){
+            entry.applicability = line.slice("Applicable to:".length).trim();
+          } else if (entry.applicability && entry.applicability.slice(-1) === "," && /^VT-/.test(line)){
+            entry.applicability += " " + line;
+          } else {
+            entry.lines.push(line);
+          }
+        }
+        continue;
+      }
+
+      /* ---- MEL ITEMS pages ---- */
+      if (i <= skipToLine) continue;
+      var itemMatch = ITEM_RE.exec(line);
+      var identLine = "", identIndex = -1, titleExtra = [];
+      if (itemMatch && itemMatch[2].trim().charAt(0) !== "-"){
+        for (var k = i + 1; k < Math.min(i + 9, lines.length); k++){
+          var candidate = lines[k] || "";
+          if (!candidate) continue;
+          if (candidate.indexOf("Ident.: MI-") === 0){ identLine = candidate; identIndex = k; break; }
+          if (titleExtra.length >= 6) break;
+          if (ITEM_RE.test(candidate) || COND_RE.test(candidate) || SECTION_SEARCH.test(candidate)) break;
+          titleExtra.push(candidate);
+        }
+      }
+      if (itemMatch && identLine){
+        finishCond();
+        item = {
+          number:itemMatch[1],
+          title:[itemMatch[2].trim()].concat(titleExtra).join(" ").trim(),
+          ata:itemMatch[1].slice(0, 2), section:section, sectionTitle:sectionTitle,
+          page:pg.page, endPage:pg.page,
+          ident:identLine.replace(/^Ident\.:\s*/, ""),
+          applicability:"", notes:"", conditions:[]
+        };
+        for (var pi = pendingConds.length - 1; pi >= 0; pi--){
+          var pending = pendingConds[pi];
+          if (pending && pending.ownerNumber === item.number){
+            delete pending.ownerNumber;
+            item.conditions.unshift(pending);
+            item.endPage = Math.max(item.endPage, pending.endPage);
+            pendingConds.splice(pi, 1);
+          }
+        }
+        items.push(item);
+        skipToLine = identIndex;
+        mode = "ident";
+        continue;
+      }
+
+      var condMatch = COND_RE.exec(line);
+      if (condMatch && lines.slice(i + 1, i + 4).some(function(l){ return l.indexOf("Repair interval") !== -1; })){
+        finishCond();
+        cond = {
+          ownerNumber:condMatch[1], ref:condMatch[1] + condMatch[2], suffix:condMatch[2],
+          title:(condMatch[3] || "").trim(), category:"", nbrInstalled:"", nbrRequired:"",
+          placard:"", hasO:false, hasM:false, body:"", refs:"", crossRefs:[],
+          page:pg.page, endPage:pg.page, bodyLines:[], refLines:[]
+        };
+        mode = "condhead";
+        continue;
+      }
+
+      if (line.indexOf("Applicable to:") === 0 && item && !cond){
+        item.applicability = line.slice("Applicable to:".length).trim();
+        mode = "applic";
+        continue;
+      }
+      if (mode === "applic" && item && !cond){
+        if (/^(VT-|ALL\b)/.test(line) || item.applicability.slice(-1) === ","){
+          item.applicability += " " + line;
+          continue;
+        }
+        mode = "notes";
+      }
+      if (line.indexOf("Repair interval") !== -1 && line.indexOf("Nbr installed") !== -1){
+        mode = "vals";
+        continue;
+      }
+      if (mode === "vals" && cond){
+        var vm = VALS_RE.exec(line);
+        if (vm){
+          cond.category = vm[1].replace(/[-—]/, "–");
+          cond.nbrInstalled = vm[2]; cond.nbrRequired = vm[3]; cond.placard = vm[4];
+          cond.endPage = pg.page;
+          mode = "body";
+          continue;
+        }
+        mode = "body";
+      }
+      if (line === "Reference(s)"){ mode = "refs"; continue; }
+      if (isHeaderFooter(line)) continue;
+      if (line.indexOf("Ident.:") === 0) continue;
+
+      if (cond && (mode === "body" || mode === "condhead")){
+        cond.bodyLines.push(line); cond.endPage = pg.page; mode = "body";
+      } else if (cond && mode === "refs"){
+        cond.refLines.push(line); cond.endPage = pg.page;
+      } else if (item && !cond && (mode === "notes" || mode === "ident")){
+        item.notes = item.notes ? item.notes + "\n" + line : line;
+        item.endPage = Math.max(item.endPage, pg.page);
+      }
+    }
+  });
+  finishCond(); finishEntry();
+  pendingConds.forEach(function(pending){
+    var owner = pending.ownerNumber;
+    delete pending.ownerNumber;
+    items.push({
+      number:owner, title:pending.title || owner, ata:owner.slice(0, 2),
+      section:"", sectionTitle:"", page:pending.page, endPage:pending.endPage,
+      ident:"", applicability:"",
+      notes:"Item header was not extracted for this condition — verify on the source page.",
+      conditions:[pending]
+    });
+  });
+  items.forEach(function(it){
+    if (!it.endPage || it.endPage < it.page) it.endPage = it.page;
+    it.applicability = it.applicability.slice(0, 6000);
+    it.notes = it.notes.trim();
+  });
+  return {items:items, ecam:ecam};
+}
+
+function ataFromText(text){
+  var m = text.match(/\bATA\s*-?\s*(\d{2})\b/i) ||
+          text.match(/^\s*(\d{2})-\d{2}(?:-\d{2})?\b/) ||
+          text.match(/\b(\d{2})-\d{2}-\d{2}\b/);
+  return m ? m[1] : "";
+}
+function applicabilitySummary(text){
+  var t = (text || "").trim();
+  if (!t) return "";
+  if (t === "ALL") return "ALL";
+  var regs = t.match(/VT-[A-Z]{3}/g);
+  if (regs && regs.length > 3) return regs.length + " aircraft listed";
+  return t.length > 90 ? t.slice(0, 90) + "…" : t;
+}
+
+/* ---------- derived data: stats, item cards, detail, search ---------- */
+function buildDerived(){
+  state.itemsByNumber = {};
+  state.items.forEach(function(it){
+    (state.itemsByNumber[it.number] = state.itemsByNumber[it.number] || []).push(it);
+  });
+  var conditionCount = 0, catMap = {}, ataMap = {};
+  state.items.forEach(function(it){
+    (ataMap[it.ata] = ataMap[it.ata] || {})[it.number] = 1;
+    it.conditions.forEach(function(c){
+      conditionCount++;
+      if (!c.category) return;
+      var entry = catMap[c.category] || (catMap[c.category] = {category:c.category, conditionCount:0, numbers:{}});
+      entry.conditionCount++;
+      entry.numbers[it.number] = 1;
+    });
+  });
+  state.stats = {
+    itemInstances:state.items.length,
+    distinctItems:Object.keys(state.itemsByNumber).length,
+    conditionCount:conditionCount,
+    ecamCount:state.ecam.length,
+    categories:Object.keys(catMap).map(function(cat){
+      return {category:cat, conditionCount:catMap[cat].conditionCount,
+              itemCount:Object.keys(catMap[cat].numbers).length};
+    }),
+    ataItems:Object.keys(ataMap).sort().map(function(ata){
+      return {ata:ata, count:Object.keys(ataMap[ata]).length};
+    })
+  };
+}
+function itemCard(it){
+  var conds = it.conditions;
+  var categories = [];
+  conds.forEach(function(c){ if (c.category && categories.indexOf(c.category) === -1) categories.push(c.category); });
+  return {
+    number:it.number, title:it.title, ata:it.ata, section:it.section,
+    sectionTitle:it.sectionTitle, page:it.page, endPage:it.endPage,
+    applicability:applicabilitySummary(it.applicability), categories:categories,
+    conditionCount:conds.length,
+    conditionRefs:conds.map(function(c){ return c.ref; }),
+    placard:conds.some(function(c){ return c.placard === "Yes"; }),
+    hasO:conds.some(function(c){ return c.hasO; }),
+    hasM:conds.some(function(c){ return c.hasM; }),
+    favourite:isFav(it.number),
+    variants:(state.itemsByNumber[it.number] || []).length
+  };
+}
+function listItems(filter, limit){
+  var q = (filter.query || "").toLowerCase();
+  var chapterMatch = q.match(/^(\d{2})-?$/);
+  var cards = [], seen = {};
+  for (var idx = 0; idx < state.items.length; idx++){
+    var it = state.items[idx], conds = it.conditions;
+    if (filter.ata && it.ata !== filter.ata) continue;
+    if (filter.favouritesOnly && !isFav(it.number)) continue;
+    if (filter.category && !conds.some(function(c){ return c.category === filter.category; })) continue;
+    if (filter.placardOnly && !conds.some(function(c){ return c.placard === "Yes"; })) continue;
+    if (filter.procedure === "o" && !conds.some(function(c){ return c.hasO; })) continue;
+    if (filter.procedure === "m" && !conds.some(function(c){ return c.hasM; })) continue;
+    if (q){
+      if (chapterMatch){
+        if (it.ata !== chapterMatch[1]) continue;
+      } else {
+        var hay = (it.number + " " + it.title + " " + it.section + " " + it.sectionTitle).toLowerCase();
+        var condHay = conds.map(function(c){ return c.ref + " " + c.title + " " + c.body; }).join(" ").toLowerCase();
+        if (hay.indexOf(q) === -1 && condHay.indexOf(q) === -1) continue;
+      }
+    }
+    if (seen[it.number]) continue;
+    seen[it.number] = 1;
+    cards.push(itemCard(it));
+  }
+  if (q && !chapterMatch){
+    var rank = function(c){
+      return c.number.toLowerCase() === q ? 0
+        : c.number.toLowerCase().indexOf(q) === 0 ? 1
+        : c.title.toLowerCase().indexOf(q) !== -1 ? 2 : 3;
+    };
+    cards.sort(function(a, b){ return rank(a) - rank(b); });
+  }
+  return {items:cards.slice(0, limit), total:cards.length};
+}
+function itemDetail(number){
+  var base = number.replace(/(\d)[A-Z]$/, "$1");
+  var variants = state.itemsByNumber[base];
+  if (!variants || !variants.length) return null;
+  var first = variants[0];
+  var crossRefSet = [];
+  variants.forEach(function(it){
+    it.conditions.forEach(function(c){
+      c.crossRefs.forEach(function(r){ if (crossRefSet.indexOf(r) === -1) crossRefSet.push(r); });
+    });
+  });
+  var ecam = state.ecam.filter(function(e){
+    return e.itemRefs.some(function(r){ return r === base || r.replace(/[A-Z]$/, "") === base; });
+  }).slice(0, 80);
+  var opsStart = Infinity;
+  state.outline.forEach(function(o){
+    if (o.level === 1 && /Operational Procedures/i.test(o.title)) opsStart = Math.min(opsStart, o.page);
+  });
+  var opsRe = new RegExp("^(" + base.replace(/-/g, "\\-") + "[A-Z](?:\\([A-Z]\\))?)\\s+(.+)$");
+  var opsProcedures = [];
+  state.outline.forEach(function(o){
+    if (o.page < opsStart) return;
+    var m = opsRe.exec(o.title.trim());
+    if (m) opsProcedures.push({ref:m[1], title:m[2], page:o.page});
+  });
+  var crossRefItems = crossRefSet.map(function(ref){
+    var target = (state.itemsByNumber[ref.replace(/[A-Z]$/, "")] || [])[0];
+    return {ref:ref, title:target ? target.title : ""};
+  });
+  return {number:base, title:first.title, ata:first.ata, favourite:isFav(base),
+          variants:variants, ecam:ecam, opsProcedures:opsProcedures, crossRefItems:crossRefItems};
+}
+function snippetAround(text, idx, len){
+  var start = Math.max(0, idx - 70);
+  return (start > 0 ? "…" : "") + text.slice(start, idx + len + 110).replace(/\s+/g, " ") + "…";
+}
+function findBoundary(text, needle){
+  /* First occurrence not preceded by a digit, letter or dash, so an item
+     number search never matches inside another chapter's number. */
+  var lower = text.toLowerCase(), n = needle.toLowerCase(), from = 0;
+  for (;;){
+    var idx = lower.indexOf(n, from);
+    if (idx === -1) return -1;
+    if (idx === 0 || !/[0-9A-Za-z-]/.test(text.charAt(idx - 1))) return idx;
+    from = idx + 1;
+  }
+}
+function searchPages(query){
+  var q = query.replace(/[%_]/g, " ").trim();
+  var chapterMatch = q.match(/^(\d{2})-?$/);
+  var ataChapter = chapterMatch ? chapterMatch[1] : "";
+  var itemMatch = ataChapter ? null : q.match(/^(\d{2})-\d{2}(?:-\d{2})?[A-Za-z]?$/);
+  var outlineHits = [], pageHits = [], i, o, text, m;
+
+  if (ataChapter){
+    for (i = 0; i < state.outline.length && outlineHits.length < 120; i++){
+      o = state.outline[i];
+      if (o.ata === ataChapter) outlineHits.push({title:o.title, page:o.page, ata:o.ata});
+    }
+    var re = new RegExp("(^|[^0-9A-Za-z-])" + ataChapter + "-\\d{2}(?:-\\d{2})?\\b");
+    for (i = 0; i < state.pageTexts.length && pageHits.length < 80; i++){
+      text = state.pageTexts[i];
+      if (state.pageAta[i] !== ataChapter && text.indexOf(ataChapter + "-") === -1) continue;
+      m = re.exec(text);
+      if (!m) continue;
+      var idx = m.index + m[1].length;
+      pageHits.push({page:i + 1, snippet:snippetAround(text, idx, m[0].length - m[1].length), ata:ataChapter});
+    }
+    return {ataChapter:ataChapter, outlineHits:outlineHits, pageHits:pageHits};
+  }
+
+  var lower = q.toLowerCase();
+  for (i = 0; i < state.outline.length && outlineHits.length < (itemMatch ? 300 : 60); i++){
+    o = state.outline[i];
+    if (o.title.toLowerCase().indexOf(lower) !== -1 || o.ata === q){
+      if (itemMatch && findBoundary(o.title, q) === -1) continue;
+      outlineHits.push({title:o.title, page:o.page, ata:o.ata});
+      if (itemMatch && outlineHits.length >= 60) break;
+    }
+  }
+  for (i = 0; i < state.pageTexts.length && pageHits.length < 80; i++){
+    text = state.pageTexts[i];
+    if (itemMatch){
+      var bIdx = findBoundary(text, q);
+      if (bIdx === -1) continue;
+      pageHits.push({page:i + 1, snippet:snippetAround(text, bIdx, q.length), ata:state.pageAta[i]});
+    } else {
+      var sIdx = text.toLowerCase().indexOf(lower);
+      if (sIdx === -1) continue;
+      pageHits.push({page:i + 1, snippet:snippetAround(text, sIdx, q.length), ata:state.pageAta[i]});
+    }
+  }
+  return {ataChapter:"", outlineHits:outlineHits, pageHits:pageHits};
+}
+function searchEcam(query){
+  var q = query.replace(/[%_]/g, " ").trim();
+  var chapterMatch = q.match(/^(\d{2})-?$/);
+  var refQuery = q.replace(/–/g, "-").toLowerCase();
+  var lower = q.toLowerCase();
+  return state.ecam.filter(function(e){
+    if (chapterMatch) return e.ata === chapterMatch[1];
+    return e.alert.toLowerCase().indexOf(lower) !== -1 ||
+      e.itemRefs.some(function(r){ return r.toLowerCase().indexOf(refQuery) !== -1; });
+  }).slice(0, 80);
+}
+function itemsOnPage(page){
+  var seen = {}, out = [];
+  for (var i = 0; i < state.items.length && out.length < 12; i++){
+    var it = state.items[i];
+    if (it.page <= page && page <= it.endPage && !seen[it.number]){
+      seen[it.number] = 1;
+      out.push({number:it.number, title:it.title});
+    }
+  }
+  return out;
+}
+
+/* ---------- contents tree (PDF bookmarks, like a PDF reader panel) ---------- */
+function buildContentsTree(outline){
+  var roots = [], stack = [];
+  outline.forEach(function(entry, idx){
+    var node = {id:idx, title:entry.title, page:entry.page, level:entry.level,
+                children:[], inMelItems:false, descendants:0};
+    while (stack.length && stack[stack.length - 1].level >= entry.level) stack.pop();
+    var parent = stack[stack.length - 1];
+    node.inMelItems = entry.title === "MEL Items" || !!(parent && parent.inMelItems);
+    if (parent) parent.children.push(node); else roots.push(node);
+    stack.push(node);
+  });
+  function count(n){
+    n.descendants = n.children.reduce(function(sum, c){ return sum + 1 + count(c); }, 0);
+    return n.descendants;
+  }
+  roots.forEach(count);
+  if (roots.length === 1 && roots[0].children.length) return roots[0].children;
+  return roots;
+}
+
+/* ---------- shared view pieces ---------- */
+function categoryBadge(cat){
+  var cls = ["A","B","C","D"].indexOf(cat) !== -1 ? "cat-" + cat : "cat-none";
+  return '<span class="badge mono ' + cls + '" title="Category ' + esc(cat || "?") + '">' + esc(cat || "?") + "</span>";
+}
+function favButton(number, favourite){
+  return '<button type="button" class="fav-btn" data-act="fav" data-number="' + esc(number) +
+    '" aria-pressed="' + favourite + '" aria-label="' +
+    (favourite ? "Remove " + esc(number) + " from favourites" : "Add " + esc(number) + " to favourites") +
+    '">' + (favourite ? "★" : "☆") + "</button>";
+}
+function itemCardHtml(item){
+  var suffixes = item.conditionRefs.map(function(r){ return r.slice(item.number.length); })
+    .filter(Boolean).join(", ");
+  var badges = item.categories.map(categoryBadge).join("") +
+    '<span class="xs dim">' + item.conditionCount + " condition" + (item.conditionCount === 1 ? "" : "s") +
+    (suffixes ? " (" + esc(suffixes) + ")" : "") + "</span>" +
+    (item.placard ? '<span class="tag">Placard</span>' : "") +
+    (item.hasO ? '<span class="tag mono">(o)</span>' : "") +
+    (item.hasM ? '<span class="tag mono">(m)</span>' : "") +
+    (item.variants > 1 ? '<span class="tag">' + item.variants + " effectivity variants</span>" : "") +
+    (item.applicability && item.applicability !== "ALL"
+      ? '<span class="xs dim">' + esc(item.applicability) + "</span>" : "");
+  return '<li class="item-card">' +
+    '<div class="item-top">' +
+      '<button type="button" class="item-main" data-act="open-item" data-number="' + esc(item.number) +
+        '" aria-label="Open MEL item ' + esc(item.number) + " " + esc(item.title) + '">' +
+        '<span class="mono item-num">' + esc(item.number) + "</span>" +
+        '<span class="item-meta">ATA ' + esc(item.ata) +
+          (item.sectionTitle ? " · " + esc(item.section) + " " + esc(item.sectionTitle) : "") + "</span>" +
+        '<span class="item-title">' + esc(item.title) + "</span>" +
+      "</button>" + favButton(item.number, item.favourite) +
+    "</div>" +
+    '<div class="badges">' + badges + "</div>" +
+    '<div class="item-foot">' +
+      '<button type="button" class="cond-link" data-act="open-item" data-number="' + esc(item.number) +
+        '" aria-label="Open conditions for MEL item ' + esc(item.number) + '">Conditions &amp; provisos ›</button>' +
+      '<button type="button" class="pdf-btn mono" data-act="jump" data-page="' + item.page +
+        '" aria-label="Verify item ' + esc(item.number) + " on PDF page " + item.page + '">PDF p. ' + num(item.page) + "</button>" +
+    "</div></li>";
+}
+function extractedLinesHtml(text){
+  if (!text || !text.trim()) return "";
+  return '<div class="body-lines">' + text.split("\n").map(function(line){
+    var m = /^(\d+\)|[a-z]\))\s*(.*)$/.exec(line);
+    if (m) return '<p class="proviso"><span class="proviso-n mono">' + esc(m[1]) + "</span><span>" + esc(m[2]) + "</span></p>";
+    return "<p>" + esc(line) + "</p>";
+  }).join("") + "</div>";
+}
+function simpleRowsHtml(rows){
+  return '<ul class="rows">' + rows.map(function(r){
+    return '<li><button type="button" class="row-btn" data-act="open-item" data-number="' + esc(r.number) + '">' +
+      '<span class="mono row-num">' + esc(r.number) + "</span>" +
+      '<span class="row-title truncate">' + esc(r.title) + "</span>" +
+      '<span class="mono row-page">p. ' + num(r.page) + "</span></button></li>";
+  }).join("") + "</ul>";
+}
+
+/* ---------- home (search-first) ---------- */
+function homeHtml(){
+  var stats = state.stats;
+  var ataCount = {};
+  stats.ataItems.forEach(function(a){ ataCount[a.ata] = a.count; });
+  var ataChapters = ATA_CHAPTERS.filter(function(pair){ return (ataCount[pair[0]] || 0) > 0; });
+  var favs = favouritesList().slice(0, 5);
+  var recents = globalPrefs.itemRecents.slice(0, 5);
+  var html = '<section class="view">' +
+    '<form class="search-form" data-form="home-search">' +
+      '<label for="quickSearch" class="sr-only">Search item, ECAM alert or word</label>' +
+      '<input id="quickSearch" class="input" placeholder="28-07-01 · ECAM alert · pack…" autocomplete="off">' +
+      '<button type="submit" class="btn-primary">Search</button></form>' +
+    '<p class="error-text" id="quickError" role="alert" hidden></p>' +
+    '<div class="grid2">' +
+      '<button type="button" class="btn" data-act="contents">Contents</button>' +
+      '<button type="button" class="btn" data-act="jump" data-page="' + (docPrefs.lastPage || 1) +
+        '">Continue · p. ' + num(docPrefs.lastPage || 1) + "</button></div>";
+  if (!stats.distinctItems){
+    html += '<p class="empty-note" role="status">No MEL items were extracted from this PDF. ' +
+      "Check it is the MEL document — Search and Read still work on the page text.</p>";
+  }
+  if (favs.length) html += '<h2 class="sec">★ Favourites</h2>' + simpleRowsHtml(favs);
+  if (recents.length) html += '<h2 class="sec">Recent</h2>' + simpleRowsHtml(recents);
+  html += '<h2 class="sec">Category</h2><div class="cat-row" role="group" aria-label="Repair interval category">' +
+    ["A","B","C","D","–"].map(function(cat){
+      return '<button type="button" class="cat-btn mono" data-act="show-items" data-category="' + cat +
+        '" aria-label="Category ' + cat + ' items">' + cat + "</button>";
+    }).join("") + "</div>";
+  if (ataChapters.length){
+    html += '<h2 class="sec">ATA</h2><div class="ata-grid">' + ataChapters.map(function(pair){
+      var count = ataCount[pair[0]];
+      return '<button type="button" class="ata-btn" data-act="show-items" data-ata="' + pair[0] +
+        '" aria-label="ATA ' + pair[0] + " " + esc(pair[1]) + ", " + count + ' items">' +
+        '<span class="ata-code mono">' + pair[0] + '</span><span class="ata-count mono">' + count + "</span>" +
+        '<span class="ata-label truncate">' + esc(pair[1]) + "</span></button>";
+    }).join("") + "</div>";
+  }
+  return html + "</section>";
+}
+
+/* ---------- items ---------- */
+function chipHtml(active, act, attrs, label, mono){
+  return '<button type="button" aria-pressed="' + !!active + '" class="chip' + (mono ? " mono" : "") +
+    (active ? " active" : "") + '" data-act="' + act + '"' + (attrs || "") + ">" + label + "</button>";
+}
+function itemsHtml(){
+  var filter = view.itemsFilter;
+  var list = listItems(filter, view.itemsLimit);
+  var atasWithItems = state.stats.ataItems.map(function(a){ return a.ata; }).sort();
+  var ataChips = filter.ata && atasWithItems.indexOf(filter.ata) === -1
+    ? atasWithItems.concat([filter.ata]).sort() : atasWithItems;
+  var extractionDone = state.stats.distinctItems > 0;
+  var anyFilter = filter.ata || filter.category || filter.query ||
+    filter.favouritesOnly || filter.placardOnly || filter.procedure;
+
+  var html = '<section class="view"><h2 style="font-size:1rem;font-weight:700">MEL items' +
+    (filter.ata ? " · ATA " + esc(filter.ata) + " " + esc(ATA_LABEL[filter.ata] || "") : "") +
+    (filter.category ? " · Cat " + esc(filter.category) : "") + "</h2>";
+  if (filter.query){
+    html += '<button type="button" class="chip" style="margin-top:.5rem;border-color:var(--accent);color:var(--accent)" ' +
+      'data-act="filter" data-key="query" data-value="" aria-label="Clear search filter ' + esc(filter.query) +
+      '">“' + esc(filter.query) + '” ×</button>';
+  }
+  html += '<div class="filters" role="group" aria-label="Category filter">' +
+    chipHtml(!filter.category, "filter", ' data-key="category" data-value=""', "All Cat") +
+    ["A","B","C","D","–"].map(function(cat){
+      return chipHtml(filter.category === cat, "filter",
+        ' data-key="category" data-value="' + (filter.category === cat ? "" : cat) +
+        '" aria-label="Category ' + cat + '"', cat, true);
+    }).join("") +
+    chipHtml(filter.favouritesOnly, "filter-toggle", ' data-key="favouritesOnly"', "★ Favourites") +
+    chipHtml(filter.placardOnly, "filter-toggle", ' data-key="placardOnly"', "Placard") +
+    chipHtml(filter.procedure === "o", "filter", ' data-key="procedure" data-value="' +
+      (filter.procedure === "o" ? "" : "o") + '"', "(o) ops") +
+    chipHtml(filter.procedure === "m", "filter", ' data-key="procedure" data-value="' +
+      (filter.procedure === "m" ? "" : "m") + '"', "(m) maint") +
+    "</div>";
+  html += '<details class="ata-filter"' + (filter.ata ? " open" : "") + ">" +
+    "<summary>ATA" + (filter.ata ? " " + esc(filter.ata) : "") + " ▾</summary>" +
+    '<div class="filters" role="group" aria-label="ATA chapter filter">' +
+    chipHtml(!filter.ata, "filter", ' data-key="ata" data-value=""', "All ATA") +
+    ataChips.map(function(ata){
+      var empty = extractionDone && atasWithItems.indexOf(ata) === -1;
+      return chipHtml(filter.ata === ata, "filter",
+        ' data-key="ata" data-value="' + (filter.ata === ata ? "" : ata) +
+        '" aria-label="ATA ' + ata + " " + esc(ATA_LABEL[ata] || "") +
+        (empty ? ", no items in this MEL" : "") + '"',
+        empty ? ata + " · no items" : ata, true);
+    }).join("") + "</div></details>";
+  if (anyFilter) html += '<button type="button" class="clear-filters" data-act="filter-clear">Clear filters</button>';
+
+  html += '<p class="mono dim sm" style="margin-top:.75rem">' + num(list.total) +
+    " item" + (list.total === 1 ? "" : "s") +
+    (filter.category ? " · Cat " + esc(filter.category) : "") + "</p>";
+  if (list.total === 0){
+    html += '<p class="empty-note">' +
+      (!extractionDone
+        ? "No items extracted from this PDF — Search and Read still work on the page text."
+        : filter.ata
+          ? "No ATA " + esc(filter.ata) + " items in this MEL" +
+            (filter.category ? " · Cat " + esc(filter.category) : "") + "."
+          : "No items match these filters.") + "</p>";
+  }
+  html += '<ul class="cards">' + list.items.map(itemCardHtml).join("") + "</ul>";
+  if (list.total > list.items.length){
+    html += '<button type="button" class="btn show-more" data-act="items-more">Show more (' +
+      num(list.total - list.items.length) + " remaining)</button>";
+  }
+  return html + "</section>";
+}
+
+/* ---------- item detail ---------- */
+function effectivityHtml(reference, variant){
+  var text = (variant.applicability || "").trim();
+  var summary = applicabilitySummary(text);
+  var regs = text.match(/VT-[A-Z]{3}/g) || [];
+  var body;
+  if (text === "ALL") body = '<p class="mono" style="margin-top:.4rem;font-size:.875rem;font-weight:700">ALL aircraft</p>';
+  else if (regs.length){
+    body = '<ul class="reg-list" aria-label="Applicable aircraft registrations">' +
+      regs.map(function(reg){ return '<li class="reg mono">' + esc(reg) + "</li>"; }).join("") + "</ul>";
+  } else if (text){
+    body = '<p class="mono" style="margin-top:.4rem;font-size:13px;overflow-wrap:anywhere">' + esc(text) + "</p>";
+  } else {
+    body = '<p class="dim sm" style="margin-top:.4rem">Effectivity was not extracted for this item — verify on the PDF page.</p>';
+  }
+  var foot = (variant.section || variant.ident)
+    ? '<p class="eff-foot">' +
+      (variant.section ? "<span>" + esc(variant.section) + " " + esc(variant.sectionTitle) + "</span>" : "") +
+      (variant.ident ? '<span class="mono">Ident.: ' + esc(variant.ident) + "</span>" : "") + "</p>"
+    : "";
+  return '<div class="eff-wrap">' +
+    '<button type="button" class="eff-btn" data-act="eff-toggle" aria-expanded="false" aria-pressed="false" ' +
+      'aria-label="Show effectivity for ' + esc(reference) + (summary ? ": " + esc(summary) : "") + '">' +
+      '<span class="eff-label">Effectivity</span>' +
+      '<span class="eff-summary mono truncate">' + esc(summary || "see PDF page") + "</span>" +
+      '<span class="eff-chev" aria-hidden="true">▾</span></button>' +
+    '<div class="eff-note" role="note" aria-label="Effectivity for ' + esc(reference) + '">' +
+      '<div class="eff-note-head"><p>Applicable to' +
+        (regs.length ? ' <span class="dim" style="font-weight:600">· ' + regs.length + " aircraft</span>" : "") +
+        '</p><button type="button" class="eff-close" data-act="eff-close" aria-label="Close effectivity note">×</button></div>' +
+      body + foot + "</div></div>";
+}
+function techLogHtml(reference, category){
+  var line = "MEL " + reference + " Cat " + (category || "–");
+  return '<div class="techlog"><span class="techlog-text"><span class="dim">Tech log: </span>' +
+    '<span class="mono" style="font-weight:700">' + esc(line) + "</span></span>" +
+    '<button type="button" class="copy-btn" data-act="tech-copy" data-line="' + esc(line) +
+    '" aria-label="Copy tech log line ' + esc(line) + '">Copy</button></div>';
+}
+function ecamCardHtml(e, matchedQuery){
+  var refs = (e.itemRefs || []).map(function(ref){
+    var matched = matchedQuery && ref.toLowerCase().indexOf(matchedQuery.toLowerCase().replace(/–/g, "-")) !== -1;
+    return '<button type="button" class="ecam-ref' + (matched ? " matched" : "") +
+      '" data-act="open-item" data-number="' + esc(ref) + '" aria-label="Open MEL item ' + esc(ref) +
+      (matched ? " (matches your search)" : "") + '">→ <span class="mono">' + esc(ref) + "</span></button>";
+  }).join("");
+  return '<li class="ecam-card"><p style="font-weight:600;line-height:1.35">' + esc(e.alert) +
+    (e.noDispatch ? '<span class="nodispatch">NO DISPATCH (see status)</span>' : "") + "</p>" +
+    '<p class="ecam-dispatch">' + esc(e.dispatch) + "</p>" +
+    (refs || matchedQuery !== undefined
+      ? '<div class="ecam-actions">' + refs +
+        '<button type="button" class="ecam-page mono" data-act="jump" data-page="' + e.page + '">PDF p. ' + num(e.page) + "</button></div>"
+      : '<button type="button" class="source-link mono" data-act="jump" data-page="' + e.page +
+        '">ECAM entry: PDF p. ' + num(e.page) + "</button>") +
+    "</li>";
+}
+function detailHtml(number){
+  var data = itemDetail(number);
+  if (!data){
+    return '<section class="view"><p class="error-text" role="alert">Item ' + esc(number) +
+      " was not found in the extracted items. It may not be in this MEL, or the reference is to another manual.</p></section>";
+  }
+  if (state.detailNumber !== data.number){ state.detailNumber = data.number; state.detailVariant = 0; }
+  var variant = data.variants[Math.min(state.detailVariant, data.variants.length - 1)] || data.variants[0];
+  var crossByRef = {};
+  data.crossRefItems.forEach(function(c){ crossByRef[c.ref] = c; });
+
+  var html = '<section class="view"><div class="detail-head">' +
+    '<span class="mono dim sm">ATA ' + esc(data.ata) + " · " + esc(ATA_LABEL[data.ata] || "") + "</span>" +
+    '<span style="flex:1"></span>' +
+    '<button type="button" class="verify-btn mono" data-act="jump" data-page="' + variant.page +
+      '" aria-label="Verify item ' + esc(data.number) + " on PDF page " + variant.page +
+      '">Verify · PDF p. ' + num(variant.page) + "</button>" +
+    favButton(data.number, data.favourite) + "</div>" +
+    '<h2><span class="detail-num mono">' + esc(data.number) + "</span>" +
+    '<span class="detail-title">' + esc(data.title) + "</span></h2>";
+
+  if (data.variants.length > 1){
+    html += '<div style="margin-top:.75rem"><p class="sm" style="font-weight:600">' +
+      data.variants.length + " effectivity variants — pick the one covering your aircraft:</p>" +
+      '<div class="variant-grid" role="group" aria-label="Effectivity variant">' +
+      data.variants.map(function(v, i){
+        return '<button type="button" class="variant-btn' + (i === state.detailVariant ? " active" : "") +
+          '" data-act="variant" data-index="' + i + '" aria-pressed="' + (i === state.detailVariant) +
+          '" aria-label="Variant ' + (i + 1) + ", page " + v.page + ", " +
+          esc(applicabilitySummary(v.applicability) || "see page") + '">Variant ' + (i + 1) +
+          " · p. " + num(v.page) + '<span class="variant-sub truncate">' +
+          esc(applicabilitySummary(v.applicability) || "see page") + "</span></button>";
+      }).join("") + "</div></div>";
+  }
+
+  html += '<h3 style="margin-top:1rem;font-size:1rem;font-weight:700">Dispatch conditions (' +
+    variant.conditions.length + ")</h3>";
+  if (!variant.conditions.length){
+    html += '<p class="empty-note">No dispatch-condition table was extracted for this variant — read it on the source page.</p>' +
+      effectivityHtml(data.number, variant);
+  }
+  variant.conditions.forEach(function(c){
+    html += '<article class="cond-card"><h4 style="line-height:1.3">' +
+      '<span class="cond-ref mono">' + esc(c.ref) + "</span>" +
+      (c.title ? '<span class="cond-title">' + esc(c.title) + "</span>" : "") + "</h4>" +
+      '<table class="mel" aria-label="MEL table for ' + esc(c.ref) + ": repair interval " +
+        esc(c.category || "not extracted") + ", " + esc(c.nbrInstalled || "—") + " installed, " +
+        esc(c.nbrRequired || "—") + " required, placard " + esc(c.placard || "—") + '">' +
+      '<colgroup><col style="width:28%"><col style="width:24%"><col style="width:24%"><col style="width:24%"></colgroup>' +
+      "<thead><tr><th scope=\"col\">Repair interval</th><th scope=\"col\">Nbr installed</th>" +
+      "<th scope=\"col\">Nbr required</th><th scope=\"col\">Placard</th></tr></thead>" +
+      '<tbody><tr class="mono"><td class="catcell">' + esc(c.category || "—") + "</td>" +
+      '<td class="num">' + esc(c.nbrInstalled || "—") + '</td><td class="num">' + esc(c.nbrRequired || "—") + "</td>" +
+      "<td>" + esc(c.placard || "—") + "</td></tr></tbody></table>" +
+      effectivityHtml(c.ref, variant) +
+      techLogHtml(c.ref, c.category) +
+      ((c.hasO || c.hasM)
+        ? '<p class="proc-row">' +
+          (c.hasO ? '<span class="proc mono">(o) operational procedure</span>' : "") +
+          (c.hasM ? '<span class="proc mono">(m) maintenance procedure</span>' : "") + "</p>"
+        : "") +
+      extractedLinesHtml(c.body) +
+      (c.refs ? '<div class="refs"><h4>Reference(s)</h4>' + extractedLinesHtml(c.refs) + "</div>" : "") +
+      (c.crossRefs.length
+        ? '<div class="cross-row">' + c.crossRefs.map(function(ref){
+            var target = crossByRef[ref];
+            return '<button type="button" class="cross-chip" data-act="open-item" data-number="' + esc(ref) +
+              '" aria-label="Open cross-referenced item ' + esc(ref) +
+              (target && target.title ? " " + esc(target.title) : "") + '">→ <span class="mono">' + esc(ref) +
+              "</span>" + (target && target.title ? " " + esc(target.title) : "") + "</button>";
+          }).join("") + "</div>"
+        : "") +
+      '<button type="button" class="source-link mono" data-act="jump" data-page="' + c.page +
+        '" aria-label="Verify condition ' + esc(c.ref) + " on PDF page " + c.page + '">Source: PDF p. ' +
+        num(c.page) + (c.endPage > c.page ? "–" + num(c.endPage) : "") + "</button></article>";
+  });
+
+  if (variant.notes) html += '<div class="notes-box">' + extractedLinesHtml(variant.notes) + "</div>";
+
+  if (data.ecam.length){
+    html += '<h3 class="sec" style="margin-top:1.25rem">ECAM alerts referring here</h3>' +
+      '<ul class="cards">' + data.ecam.map(function(e){ return ecamCardHtml(e); }).join("") + "</ul>";
+  }
+  if (data.opsProcedures.length){
+    html += '<h3 class="sec" style="margin-top:1.25rem">Operational procedures (o)</h3><ul class="rows">' +
+      data.opsProcedures.map(function(o){
+        return '<li><button type="button" class="row-btn" data-act="jump" data-page="' + o.page + '">' +
+          '<span class="mono row-num">' + esc(o.ref) + "</span>" +
+          '<span class="row-title">' + esc(o.title) + "</span>" +
+          '<span class="mono row-page">p. ' + num(o.page) + "</span></button></li>";
+      }).join("") + "</ul>";
+  }
+  return html + "</section>";
+}
+
+/* ---------- contents ---------- */
+function contentsRowsHtml(){
+  var roots = buildContentsTree(state.outline);
+  if (docPrefs.contentsExpanded === null){
+    var melItems = null;
+    roots.forEach(function(n){ if (n.title === "MEL Items") melItems = n; });
+    docPrefs.contentsExpanded = melItems ? [melItems.id] : [];
+    saveDocPrefs();
+  }
+  var expanded = {};
+  docPrefs.contentsExpanded.forEach(function(id){ expanded[id] = 1; });
+  var query = state.contentsFilter.trim().toLowerCase();
+  var rows = [], matchCount = 0;
+  if (query){
+    var keep = {};
+    (function scan(nodes, ancestors){
+      nodes.forEach(function(n){
+        if (n.title.toLowerCase().indexOf(query) !== -1){
+          matchCount++; keep[n.id] = 1;
+          ancestors.forEach(function(a){ keep[a] = 1; });
+        }
+        scan(n.children, ancestors.concat([n.id]));
+      });
+    })(roots, []);
+    (function emit(nodes, depth){
+      nodes.forEach(function(n){
+        if (!keep[n.id]) return;
+        rows.push({node:n, depth:depth, isOpen:true, matched:n.title.toLowerCase().indexOf(query) !== -1});
+        emit(n.children, depth + 1);
+      });
+    })(roots, 0);
+  } else {
+    (function emit(nodes, depth){
+      nodes.forEach(function(n){
+        var isOpen = !!expanded[n.id];
+        rows.push({node:n, depth:depth, isOpen:isOpen, matched:false});
+        if (isOpen) emit(n.children, depth + 1);
+      });
+    })(roots, 0);
+  }
+  var status = query
+    ? '<p role="status" class="dim sm" style="margin-top:.5rem">' +
+      (matchCount === 0
+        ? "No contents entries match “" + esc(state.contentsFilter.trim()) + "”."
+        : num(matchCount) + " match" + (matchCount === 1 ? "" : "es") + " — branches shown expanded.") + "</p>"
+    : "";
+  var list = '<ul class="tree" role="tree" aria-label="MEL contents">' + rows.map(function(row){
+    var node = row.node, hasChildren = node.children.length > 0;
+    var numberPart = node.title.match(/^(\d{2}(?:-\d{2}){0,3})\s+(.*)$/);
+    var chev = hasChildren && !query
+      ? '<button type="button" class="tree-chev' + (row.isOpen ? " open" : "") +
+        '" data-act="contents-toggle" data-id="' + node.id + '" aria-expanded="' + row.isOpen +
+        '" aria-label="' + (row.isOpen ? "Collapse " : "Expand ") + esc(node.title) +
+        '"><span aria-hidden="true">▸</span></button>'
+      : hasChildren
+        ? '<span class="tree-chev open" aria-hidden="true"><span>▸</span></span>'
+        : '<span class="tree-dot" aria-hidden="true">·</span>';
+    var titleHtml = numberPart
+      ? '<span class="tree-num mono">' + esc(numberPart[1]) + "</span> " + esc(numberPart[2])
+      : esc(node.title);
+    var titleStyle = row.depth === 0 ? ' style="font-weight:700"'
+      : row.matched ? ' style="font-weight:600"' : "";
+    var titleAct = hasChildren && !query
+      ? 'data-act="contents-toggle" data-id="' + node.id + '" aria-expanded="' + row.isOpen +
+        '" aria-label="' + (row.isOpen ? "Collapse " : "Expand ") + esc(node.title) + ", " +
+        node.descendants + ' entries inside"'
+      : 'data-act="contents-leaf" data-id="' + node.id + '" aria-label="Open ' + esc(node.title) + '"';
+    return '<li role="treeitem" aria-level="' + (row.depth + 1) + '"' +
+      (hasChildren ? ' aria-expanded="' + row.isOpen + '"' : "") +
+      (row.depth === 0 ? ' class="depth0"' : "") + ">" +
+      '<div class="tree-row" style="padding-left:' + (row.depth * 18 + 2) + 'px">' + chev +
+      '<button type="button" class="tree-title" ' + titleAct + "><span" + titleStyle + ">" + titleHtml + "</span>" +
+      (hasChildren && !row.isOpen ? '<span class="tree-count mono">' + num(node.descendants) + "</span>" : "") +
+      "</button>" +
+      '<button type="button" class="tree-page mono" data-act="jump" data-page="' + node.page +
+      '" aria-label="Open PDF page ' + node.page + " for " + esc(node.title) + '">p. ' + num(node.page) +
+      "</button></div></li>";
+  }).join("") + "</ul>";
+  return status + list;
+}
+function contentsHtml(){
+  var html = '<section class="view"><div style="display:flex;align-items:baseline;gap:.5rem">' +
+    '<h2 style="flex:1;font-size:1rem;font-weight:700">Contents</h2>';
+  if (state.outline.length){
+    html += '<button type="button" class="ctrl-btn" data-act="contents-expand-all">Expand all</button>' +
+      '<button type="button" class="ctrl-btn" data-act="contents-collapse-all">Collapse all</button>';
+  }
+  html += "</div>";
+  if (!state.outline.length){
+    html += '<p class="empty-note">This PDF has no embedded bookmarks/contents to extract. ' +
+      "Use Items or Search — both work from the indexed page text.</p>";
+  } else {
+    html += '<label for="contentsFilter" class="sr-only">Filter contents</label>' +
+      '<input id="contentsFilter" class="input" style="margin-top:.75rem" placeholder="Filter ' +
+      num(state.outline.length) + ' entries…" value="' + esc(state.contentsFilter) + '" autocomplete="off">' +
+      '<div id="contentsRows">' + contentsRowsHtml() + "</div>";
+  }
+  return html + "</section>";
+}
+function findContentsNode(id){
+  var roots = buildContentsTree(state.outline), found = null;
+  (function walk(nodes){
+    nodes.forEach(function(n){
+      if (n.id === id) found = n;
+      if (!found) walk(n.children);
+    });
+  })(roots);
+  return found;
+}
+
+/* ---------- search ---------- */
+function searchHtml(){
+  var submitted = view.searchQuery;
+  var html = '<section class="view"><h2 style="font-size:1rem;font-weight:700">Search</h2>' +
+    '<p class="dim sm" style="margin-top:.1rem">Item, ECAM alert or word — one search. ' +
+    '<span class="mono">21-</span> = ATA 21 only.</p>' +
+    '<form class="search-form" data-form="search" style="margin-top:.6rem">' +
+    '<label for="melSearch" class="sr-only">Search query</label>' +
+    '<input id="melSearch" class="input" style="padding:.6rem .75rem" placeholder="28-07-01 · AIR PACK · brake temperature" ' +
+    'value="' + esc(submitted) + '" autocomplete="off">' +
+    '<button type="submit" class="btn-primary">Search</button></form>' +
+    '<p class="error-text" id="searchError" role="alert" hidden></p>';
+  if (!submitted) return html + "</section>";
+
+  var itemResults = listItems(Object.assign({}, EMPTY_FILTER, {query:submitted}), 30);
+  var ecamResults = searchEcam(submitted);
+  var results = searchPages(submitted);
+
+  html += '<div style="margin-top:1rem"><h3 style="font-weight:700">MEL items (' + num(itemResults.total) + ")" +
+    (results.ataChapter
+      ? '<span class="dim sm" style="margin-left:.5rem;font-weight:400">exact ATA ' + results.ataChapter +
+        " only (" + results.ataChapter + "-xx)</span>"
+      : "") + "</h3>";
+  if (itemResults.total === 0){
+    html += '<p class="empty-note">' + (results.ataChapter
+      ? "No ATA " + results.ataChapter + " items in this MEL."
+      : "No extracted items match. Page results below may still help.") + "</p>";
+  }
+  html += '<ul class="cards">' + itemResults.items.map(itemCardHtml).join("") + "</ul>";
+  if (itemResults.total > itemResults.items.length){
+    html += '<p class="dim sm" style="margin-top:.5rem">Showing first ' + itemResults.items.length +
+      " — refine the search or use Items filters.</p>";
+  }
+  html += "</div>";
+
+  if (ecamResults.length){
+    html += '<div style="margin-top:1.25rem"><h3 style="font-weight:700">ECAM alerts (' +
+      ecamResults.length + ')</h3><ul class="cards">' +
+      ecamResults.map(function(e){ return ecamCardHtml(e, submitted); }).join("") + "</ul></div>";
+  }
+
+  html += '<div style="margin-top:1.25rem">';
+  if (results.outlineHits.length){
+    html += '<h3 style="font-weight:700">In contents</h3><ul class="rows">' +
+      results.outlineHits.map(function(h){
+        return '<li><button type="button" class="row-btn" data-act="jump" data-page="' + h.page + '">' +
+          '<span class="row-title">' + esc(h.title) + "</span>" +
+          '<span class="mono row-page">p. ' + num(h.page) + "</span></button></li>";
+      }).join("") + "</ul>";
+  }
+  html += '<h3 style="margin-top:1rem;font-weight:700">In pages (' + results.pageHits.length + ")</h3>";
+  if (!results.pageHits.length && !results.outlineHits.length &&
+      itemResults.total === 0 && !ecamResults.length){
+    html += '<p class="empty-note">No matches. Try a shorter term or the item number.</p>';
+  }
+  html += '<ul class="cards">' + results.pageHits.map(function(h){
+    return '<li><button type="button" class="page-hit" data-act="jump" data-page="' + h.page + '">' +
+      '<span class="page-hit-head mono">p. ' + num(h.page) + (h.ata ? " · ATA " + esc(h.ata) : "") + "</span>" +
+      '<span class="snippet">' + esc(h.snippet) + "</span></button></li>";
+  }).join("") + "</ul></div>";
+  return html + "</section>";
+}
+
+/* ---------- upload panel + GitHub publishing ---------- */
+function uploadPanelHtml(prefix, heading, intro){
+  var file = state.uploadFiles[prefix];
+  return '<section class="upload" data-upload-prefix="' + prefix + '">' +
+    "<h1>" + esc(heading) + "</h1>" +
+    (intro ? '<p class="lede">' + intro + "</p>" : "") +
+    '<div role="alert" class="banner"><strong>Verify current revision</strong> in airnavX / the official ' +
+    "source before using this copy for maintenance decisions. This navigator never updates the manual for you.</div>" +
+    '<form data-form="upload" data-prefix="' + prefix + '">' +
+    '<div class="field"><label for="' + prefix + '-file">MEL PDF</label>' +
+    '<input id="' + prefix + '-file" class="file-input" type="file" accept="application/pdf,.pdf" ' +
+    'data-upload-file="' + prefix + '">' +
+    (file ? '<p class="mono dim sm" style="margin-top:.25rem">' + esc(file.name) + " · " +
+      (file.size / 1048576).toFixed(1) + " MB</p>" : "") + "</div>" +
+    '<div class="field"><label for="' + prefix + '-name">Name</label>' +
+    '<input id="' + prefix + '-name" class="input" placeholder="e.g. A320 MEL" value="' +
+    esc(state.uploadNames && state.uploadNames[prefix] || "") + '"></div>' +
+    '<div class="field"><label for="' + prefix + '-revision">Issue / revision</label>' +
+    '<input id="' + prefix + '-revision" class="input" placeholder="e.g. Issue 19 Rev 02 TR 12 · Feb 2026">' +
+    '<p class="hint">Shown on every screen so you always know which copy you\'re reading.</p></div>' +
+    (state.uploadError ? '<p class="error-text" role="alert">' + esc(state.uploadError) + "</p>" : "") +
+    '<div class="field"><button type="submit" class="btn-primary btn-block"' + (file ? "" : " disabled") +
+    ">Upload &amp; build reference</button></div></form>" +
+    '<p class="dim sm" style="margin-top:1rem">Parsed in this browser only — nothing is uploaded anywhere. ' +
+    "The PDF and its index are cached on this device so it reopens instantly; favourites, recents and " +
+    "bookmarks stay on this device too.</p></section>";
+}
+function publishPanelHtml(){
+  return '<details class="publish"><summary>Put this on GitHub so colleagues can use it</summary>' +
+    '<div class="warn-box"><p><strong>Yes — everyone with the link can use it, if the repository is public.</strong> ' +
+    "That also means everyone can download <code>mel.pdf</code> itself, and see every old revision in the repo history. " +
+    "Only publish a PDF you have permission to share that way. “Uncontrolled / reference only” describes how the " +
+    "document is controlled, not who owns it.</p>" +
+    "<p>A <strong>private</strong> repository does not make a private website: GitHub Pages sites are public " +
+    "(access-controlled Pages is an Enterprise feature), and Pages from a private repo needs a paid plan. " +
+    "For colleagues-only sharing, send them this page + the PDF privately, or use a host with real access control.</p></div>" +
+    '<ol class="steps">' +
+    "<li>Download the two files below: <code>index.html</code> (this app — it contains no MEL data) and <code>README.md</code>.</li>" +
+    "<li>On GitHub, create a new repository, e.g. <code>mel-navigator</code>.</li>" +
+    "<li>Upload <code>index.html</code>, <code>README.md</code>, and your MEL PDF renamed to exactly " +
+    "<code>mel.pdf</code> (lowercase) — all in the repository root.</li>" +
+    "<li>In the repo: <strong>Settings → Pages → Build and deployment → Deploy from a branch</strong>, " +
+    "choose <code>main</code> and <code>/ (root)</code>, then Save.</li>" +
+    "<li>After a minute or two the site is live at <code>https://&lt;your-username&gt;.github.io/mel-navigator/</code> — " +
+    "share that link. The page finds <code>mel.pdf</code> beside it and loads it automatically; " +
+    "no one needs an app or account.</li></ol>" +
+    '<h3 style="margin:.9rem 0 .4rem;font-size:.95rem;font-weight:700">When a new MEL revision comes</h3>' +
+    '<ol class="steps">' +
+    "<li>In the repo, open <code>mel.pdf</code> → <strong>… → Delete file</strong>, commit; then " +
+    "<strong>Add file → Upload files</strong> with the new PDF, again named exactly <code>mel.pdf</code>, and commit. " +
+    "(Or use <code>git</code>: replace the file, <code>git commit</code>, <code>git push</code>.)</li>" +
+    "<li>GitHub Pages redeploys automatically within a few minutes. The link stays the same — colleagues just " +
+    "refresh. The page notices the new file and rebuilds its index on their device; favourites are kept.</li>" +
+    "<li>Check the ⓘ Info panel at the top of the site: it shows page, item, condition and ECAM counts, " +
+    "so you can confirm the new revision is the one being served.</li></ol>" +
+    '<div class="actions"><button type="button" class="btn-primary" data-act="download-html">Download index.html</button>' +
+    '<button type="button" class="btn" data-act="download-readme">Download README.md</button></div>' +
+    '<p class="dim sm" style="margin-top:.6rem">No MEL content is built into <code>index.html</code>. All parsing ' +
+    "happens in each visitor's browser from the <code>mel.pdf</code> you place beside it — swap that one file " +
+    "and the whole site follows.</p></details>";
+}
+function uploadViewHtml(){
+  return uploadPanelHtml("main", "Your MEL, as a reference app",
+    "Upload your own MEL PDF once. It becomes a structured reference: item cards with repair " +
+    "interval, installed/required, placard and provisos; ECAM alert cross-references; " +
+    "operational procedures; ATA and category filters; favourites — with the original PDF " +
+    "page one tap away for verification.") +
+    '<p class="dim sm" style="margin-top:1rem">Tip: on a website, a file named exactly <code>mel.pdf</code> ' +
+    "placed beside this page loads automatically for every visitor — no upload needed.</p>" +
+    publishPanelHtml();
+}
+
+/* ---------- saved ---------- */
+function savedHtml(){
+  var doc = state.doc, stats = state.stats;
+  var favs = favouritesList();
+  var html = '<section class="view saved"><h2>★ Favourite items</h2>';
+  html += favs.length ? simpleRowsHtml(favs)
+    : '<p class="empty-note">None yet — tap ☆ on any item card.</p>';
+  if (globalPrefs.itemRecents.length){
+    html += "<h2>Recent items</h2>" + simpleRowsHtml(globalPrefs.itemRecents);
+  }
+  html += "<h2>Page bookmarks</h2>";
+  if (!docPrefs.bookmarks.length){
+    html += '<p class="empty-note">None yet — open a page in Read and tap “Bookmark page”.</p>';
+  } else {
+    html += '<ul class="cards">' + docPrefs.bookmarks.map(function(b){
+      return '<li class="bookmark-row"><button type="button" class="bookmark-main" data-act="jump" data-page="' +
+        b.page + '"><span class="truncate" style="display:block;font-weight:600">' + esc(b.label) + "</span>" +
+        '<span class="mono dim sm" style="display:block">p. ' + num(b.page) +
+        (b.note ? " · " + esc(b.note) : "") + "</span></button>" +
+        '<button type="button" class="bookmark-del" data-act="bookmark-delete" data-id="' + b.id +
+        '" aria-label="Delete bookmark ' + esc(b.label) + '">✕</button></li>';
+    }).join("") + "</ul>";
+  }
+  if (docPrefs.pageRecents.length){
+    html += "<h2>Recent pages</h2>" + '<ul class="rows">' + docPrefs.pageRecents.map(function(r){
+      return '<li><button type="button" class="row-btn" data-act="jump" data-page="' + r.page + '">' +
+        '<span class="mono row-num">p. ' + num(r.page) + "</span>" +
+        '<span class="row-title truncate dim">' + esc(r.label) + "</span></button></li>";
+    }).join("") + "</ul>";
+  }
+  html += "<h2>Document &amp; extraction</h2>" +
+    '<p class="mono dim sm" style="margin-top:.25rem">' + num(doc.pageCount) + " pages · " +
+    (doc.sizeBytes / 1048576).toFixed(1) + " MB · indexed " + num(doc.pageCount) + "/" + num(doc.pageCount) +
+    " · " + num(stats.distinctItems) + " items · " + num(stats.conditionCount) + " conditions · " +
+    num(stats.ecamCount) + " ECAM alerts</p>" +
+    '<p class="dim sm" style="margin-top:.25rem">Source: ' +
+    (doc.source === "mel.pdf"
+      ? "<code>mel.pdf</code> beside this page (cached on this device; a newer file is picked up on refresh)."
+      : "PDF uploaded on this device (cached here only).") + "</p>" +
+    '<div class="actions" style="margin-top:.5rem">' +
+    '<button type="button" class="btn" data-act="reextract">Re-extract items from indexed text</button>' +
+    (doc.source === "mel.pdf"
+      ? '<button type="button" class="btn" data-act="check-update">Check for a newer mel.pdf</button>'
+      : "") + "</div>" +
+    '<form data-form="saved-meta"><div class="field"><label for="docNameInput">Name</label>' +
+    '<input id="docNameInput" class="input" value="' + esc(doc.name) + '"></div>' +
+    '<div class="field"><label for="docRevisionInput">Issue / revision</label>' +
+    '<input id="docRevisionInput" class="input" placeholder="e.g. Issue 19 Rev 02 TR 12 · Feb 2026" value="' +
+    esc(doc.revision) + '"></div>' +
+    (state.savedError ? '<p class="error-text" role="alert">' + esc(state.savedError) + "</p>" : "") +
+    '<div class="field"><button type="submit" class="btn-primary btn-block">Save name &amp; revision</button></div></form>';
+
+  html += '<div style="margin-top:1.5rem;border-top:1px solid var(--border);padding-top:1.25rem;display:flex;flex-direction:column;gap:.75rem">';
+  if (!state.replaceOpen){
+    html += '<button type="button" class="btn btn-block" data-act="replace-toggle">Replace with a newer MEL PDF</button>';
+  } else {
+    html += uploadPanelHtml("replace", "Replace MEL PDF", "") +
+      (doc.source === "mel.pdf"
+        ? '<p class="dim sm">Note: this site loads <code>mel.pdf</code> beside the page on refresh, ' +
+          "so a file uploaded here is only for this session. To update everyone, replace <code>mel.pdf</code> in the repo.</p>"
+        : "");
+  }
+  if (!state.confirmDelete){
+    html += '<button type="button" class="btn btn-block btn-danger" data-act="delete-toggle">Delete this MEL copy</button>';
+  } else {
+    html += '<div class="delete-confirm"><p class="sm">Delete the cached PDF, its index and bookmarks from this device? ' +
+      "Favourites and recent items are kept." +
+      (doc.source === "mel.pdf" ? " The <code>mel.pdf</code> beside this page will load again on refresh." : "") +
+      '</p><div class="row"><button type="button" class="btn-red" data-act="delete-confirm">Yes, delete</button>' +
+      '<button type="button" class="btn" data-act="delete-cancel">Keep it</button></div></div>';
+  }
+  html += "</div>" + publishPanelHtml() + "</section>";
+  return html;
+}
+
+/* ---------- navigation history (in-app Back + browser back) ---------- */
+var NAV_KEY = "mel-nav-v1";
+var navEntries = [], navIndex = 0, browserSynced = true;
+function defaultEntry(){
+  return {tab:"home", detailStack:[], itemsFilter:Object.assign({}, EMPTY_FILTER),
+          itemsLimit:60, searchQuery:"", page:1, scrollY:0};
+}
+function loadNav(){
+  var fallback = {entries:[defaultEntry()], index:0};
+  try {
+    var raw = sessionStorage.getItem(NAV_KEY);
+    if (!raw) return fallback;
+    var parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.entries) || !parsed.entries.length) return fallback;
+    var tabs = ["home","items","search","read","saved","contents"];
+    var entries = [];
+    for (var i = 0; i < parsed.entries.length; i++){
+      var e = parsed.entries[i] || {};
+      if (tabs.indexOf(e.tab) === -1) return fallback;
+      entries.push({
+        tab:e.tab,
+        detailStack:Array.isArray(e.detailStack) ? e.detailStack.filter(function(d){ return typeof d === "string"; }) : [],
+        itemsFilter:Object.assign({}, EMPTY_FILTER, e.itemsFilter || {}),
+        itemsLimit:typeof e.itemsLimit === "number" && e.itemsLimit > 0 ? e.itemsLimit : 60,
+        searchQuery:typeof e.searchQuery === "string" ? e.searchQuery : "",
+        page:typeof e.page === "number" && e.page >= 1 ? e.page : 1,
+        scrollY:typeof e.scrollY === "number" && e.scrollY >= 0 ? e.scrollY : 0
+      });
+    }
+    var index = typeof parsed.index === "number"
+      ? Math.min(Math.max(0, Math.floor(parsed.index)), entries.length - 1)
+      : entries.length - 1;
+    return {entries:entries, index:index};
+  } catch(e){ return fallback; }
+}
+function persistNav(){
+  try { sessionStorage.setItem(NAV_KEY, JSON.stringify({entries:navEntries, index:navIndex})); }
+  catch(e){}
+}
+function viewLabel(v){
+  var detail = v.detailStack[v.detailStack.length - 1];
+  if (detail) return "item " + detail;
+  switch (v.tab){
+    case "home": return "Home";
+    case "items":
+      if (v.itemsFilter.ata) return "ATA " + v.itemsFilter.ata + " items";
+      if (v.itemsFilter.category) return "category " + v.itemsFilter.category + " items";
+      if (v.itemsFilter.favouritesOnly) return "favourite items";
+      return "Items";
+    case "search": return v.searchQuery ? "search “" + v.searchQuery + "”" : "Search";
+    case "read": return "PDF p. " + num(v.page);
+    case "saved": return "Saved";
+    case "contents": return "Contents";
+  }
+  return "Home";
+}
+function applyEntry(entry, restoreScroll){
+  view = {tab:entry.tab, detailStack:entry.detailStack.slice(),
+          itemsFilter:Object.assign({}, entry.itemsFilter), itemsLimit:entry.itemsLimit,
+          searchQuery:entry.searchQuery, page:entry.page};
+  renderAll();
+  if (restoreScroll){
+    var y = entry.scrollY || 0;
+    requestAnimationFrame(function(){ window.scrollTo(0, y); });
+    setTimeout(function(){ window.scrollTo(0, y); }, 300);
+  } else {
+    window.scrollTo(0, 0);
+  }
+}
+function navigate(next){
+  var current = navEntries[navIndex];
+  if (current) current.scrollY = window.scrollY || 0;
+  var base = {tab:view.tab, detailStack:view.detailStack.slice(),
+              itemsFilter:Object.assign({}, view.itemsFilter), itemsLimit:view.itemsLimit,
+              searchQuery:view.searchQuery, page:view.page, scrollY:0};
+  var dest = Object.assign({}, base, next, {scrollY:0});
+  var same = dest.tab === base.tab &&
+    dest.detailStack.join("/") === base.detailStack.join("/") &&
+    dest.searchQuery === base.searchQuery &&
+    JSON.stringify(dest.itemsFilter) === JSON.stringify(base.itemsFilter) &&
+    (dest.tab !== "read" || dest.page === base.page);
+  if (same){ window.scrollTo(0, 0); return; }
+  navEntries = navEntries.slice(0, navIndex + 1).concat([dest]);
+  navIndex++;
+  if (browserSynced){
+    try { window.history.pushState({melNavIndex:navIndex}, ""); }
+    catch(e){ browserSynced = false; }
+  }
+  persistNav();
+  applyEntry(dest, false);
+}
+function goToNavIndex(target){
+  var dest = navEntries[target];
+  if (!dest || target === navIndex) return;
+  var current = navEntries[navIndex];
+  if (current) current.scrollY = window.scrollY || 0;
+  navIndex = target;
+  persistNav();
+  applyEntry(dest, true);
+}
+function goBack(){
+  if (navIndex <= 0) return;
+  if (browserSynced){
+    try { window.history.back(); return; } catch(e){ browserSynced = false; }
+  }
+  goToNavIndex(navIndex - 1);
+}
+function syncEntryInPlace(){
+  var entry = navEntries[navIndex];
+  if (!entry) return;
+  entry.itemsFilter = Object.assign({}, view.itemsFilter);
+  entry.itemsLimit = view.itemsLimit;
+  entry.page = view.page;
+  persistNav();
+}
+function resetNav(){
+  navEntries = [defaultEntry()];
+  navIndex = 0;
+  view = {tab:"home", detailStack:[], itemsFilter:Object.assign({}, EMPTY_FILTER),
+          itemsLimit:60, searchQuery:"", page:docPrefs.lastPage || 1};
+  navEntries[0].page = view.page;
+  if (browserSynced){
+    try { window.history.replaceState({melNavIndex:0}, ""); } catch(e){ browserSynced = false; }
+  }
+  persistNav();
+}
+function openItem(number){
+  var base = number.replace(/(\d)[A-Z]$/, "$1");
+  if (view.detailStack[view.detailStack.length - 1] === base) return;
+  navigate({detailStack:view.detailStack.concat([base])});
+}
+function jumpTo(page){
+  navigate({tab:"read", detailStack:[], page:clampPage(page)});
+}
+function showItems(filter){
+  navigate({tab:"items", detailStack:[],
+            itemsFilter:Object.assign({}, EMPTY_FILTER, filter), itemsLimit:60});
+}
+
+/* ---------- render orchestration ---------- */
+function infoHtml(){
+  var doc = state.doc, stats = state.stats;
+  var html = '<p class="mono dim">' + num(doc.pageCount) + " pages" +
+    (stats.distinctItems > 0
+      ? " · " + num(stats.distinctItems) + " items · " + num(stats.conditionCount) +
+        " conditions · " + num(stats.ecamCount) + " ECAM alerts"
+      : "") + "</p>" +
+    '<p class="mono dim" style="margin-top:.25rem">Fully indexed · cached on this device</p>';
+  var cats = ["A","B","C","D","–"].map(function(cat){
+    var c = null;
+    stats.categories.forEach(function(x){ if (x.category === cat) c = x; });
+    if (!c) return "";
+    return '<li class="catline mono">' + categoryBadge(cat) + "<span>" + num(c.itemCount) +
+      " items · " + num(c.conditionCount) + " conditions</span></li>";
+  }).join("");
+  if (cats) html += '<ul style="margin-top:.5rem">' + cats + "</ul>";
+  html += '<p class="dim" style="margin-top:.5rem">Cards are extracted from this PDF\'s text — confirm on the source page.</p>';
+  return html;
+}
+function renderAll(){
+  var hasDoc = !!state.doc;
+  $("loadingView").hidden = !state.loading;
+  $("uploadView").hidden = hasDoc || state.loading;
+  $("docView").hidden = !hasDoc || state.loading;
+  $("tabbar").hidden = !hasDoc || state.loading;
+  if (!hasDoc){
+    if (!state.loading) $("uploadView").innerHTML = uploadViewHtml();
+    return;
+  }
+  if (state.loading) return;
+  $("docName").textContent = state.doc.name;
+  $("docRev").textContent = state.doc.revision || "Revision not recorded";
+  $("infoPop").innerHTML = infoHtml();
+  var prev = navEntries[navIndex - 1];
+  var backLabel = prev ? viewLabel(prev) : null;
+  $("backBtn").disabled = navIndex <= 0;
+  $("backBtn").setAttribute("aria-label", backLabel ? "Back to " + backLabel : "Back");
+  $("backTo").textContent = backLabel ? "to " + backLabel : "Home";
+  $("backCur").textContent = viewLabel(Object.assign({}, view, {scrollY:0}));
+  $("noticeBox").innerHTML = state.notice
+    ? '<p class="notice" role="status"><span style="flex:1">' + esc(state.notice) + "</span>" +
+      '<button type="button" class="x" data-act="notice-dismiss" aria-label="Dismiss">×</button></p>'
+    : "";
+  var navTab = view.tab === "contents" ? "home" : view.tab;
+  Array.prototype.forEach.call($("tabbar").querySelectorAll("button"), function(btn){
+    var active = btn.getAttribute("data-tab") === navTab && !view.detailStack.length;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  renderView();
+}
+function renderView(){
+  var detail = view.detailStack[view.detailStack.length - 1];
+  var showReader = view.tab === "read" && !detail;
+  $("readerView").hidden = !showReader;
+  $("view").hidden = showReader;
+  if (showReader){ updateReader(); return; }
+  var html;
+  if (detail){
+    html = detailHtml(detail);
+    var data = itemDetail(detail);
+    if (data) recordItemView(data.number, data.title, data.variants[0].page);
+  }
+  else if (view.tab === "home") html = homeHtml();
+  else if (view.tab === "items") html = itemsHtml();
+  else if (view.tab === "contents") html = contentsHtml();
+  else if (view.tab === "search") html = searchHtml();
+  else if (view.tab === "saved") html = savedHtml();
+  else html = homeHtml();
+  $("view").innerHTML = html;
+}
+function rerenderPreservingScroll(){
+  var y = window.scrollY || 0;
+  renderAll();
+  window.scrollTo(0, y);
+}
+
+/* ---------- reader (source verification) ---------- */
+function readerSectionTitle(page){
+  var title = "";
+  for (var i = 0; i < state.outline.length; i++){
+    if (state.outline[i].page <= page) title = state.outline[i].title;
+    else break;
+  }
+  return title;
+}
+function updateReader(){
+  var page = clampPage(view.page);
+  view.page = page;
+  $("readerPageLabel").innerHTML = "p. " + num(page) +
+    ' <span class="dim">/ ' + num(state.doc.pageCount) + "</span>";
+  $("readerSection").textContent = readerSectionTitle(page);
+  var onPage = itemsOnPage(page);
+  $("readerOnPage").innerHTML = onPage.length
+    ? '<div class="onpage"><span class="lbl">On this page:</span>' + onPage.map(function(it){
+        return '<button type="button" class="cross-chip" data-act="open-item" data-number="' + esc(it.number) +
+          '"><span class="mono">' + esc(it.number) + "</span> " + esc(it.title) + "</button>";
+      }).join("") + "</div>"
+    : "";
+  $("zoomLabel").textContent = Math.round(state.zoom * 100) + "%";
+  var isBookmarked = docPrefs.bookmarks.some(function(b){ return b.page === page; });
+  var toggle = $("bookmarkToggle");
+  toggle.textContent = isBookmarked ? "★ Bookmarked" : "☆ Bookmark page";
+  toggle.setAttribute("aria-pressed", isBookmarked ? "true" : "false");
+  $("bookmarkFormBox").innerHTML = state.bookmarkFormOpen
+    ? '<div class="bookmark-form"><div><label for="bookmarkLabel">Bookmark label</label>' +
+      '<input id="bookmarkLabel" value="' + esc(state.bookmarkLabel) + '"></div>' +
+      '<div><label for="bookmarkNote">Note (optional)</label>' +
+      '<input id="bookmarkNote" placeholder="e.g. check (M) procedure" value="' + esc(state.bookmarkNote) + '"></div>' +
+      '<button type="button" class="btn-primary btn-block" data-act="bookmark-save">Save bookmark</button></div>'
+    : "";
+  $("prevPageBtn").disabled = page <= 1;
+  $("nextPageBtn").disabled = page >= state.doc.pageCount;
+  renderReaderPage();
+  scheduleVisitRecord(page);
+}
+function scheduleVisitRecord(page){
+  if (state.visitTimer) clearTimeout(state.visitTimer);
+  state.visitTimer = setTimeout(function(){
+    docPrefs.lastPage = page;
+    var label = readerSectionTitle(page);
+    docPrefs.pageRecents = docPrefs.pageRecents.filter(function(r){ return r.page !== page; });
+    docPrefs.pageRecents.unshift({page:page, label:label});
+    docPrefs.pageRecents = docPrefs.pageRecents.slice(0, 12);
+    saveDocPrefs();
+  }, 900);
+}
+function readerCacheKey(page, width){ return page + "@" + state.zoom + "@" + width; }
+function cacheCanvas(key, canvas){
+  state.readerCache[key] = canvas;
+  state.readerCacheOrder = state.readerCacheOrder.filter(function(k){ return k !== key; });
+  state.readerCacheOrder.push(key);
+  while (state.readerCacheOrder.length > 6){
+    var old = state.readerCacheOrder.shift();
+    delete state.readerCache[old];
+  }
+}
+function renderPageToCanvas(page, width){
+  return state.pdf.getPage(page).then(function(pdfPage){
+    var base = pdfPage.getViewport({scale:1});
+    var cssWidth = width * state.zoom;
+    var scale = (cssWidth / base.width) * Math.min(window.devicePixelRatio || 1, 2);
+    var vp = pdfPage.getViewport({scale:scale});
+    var canvas = document.createElement("canvas");
+    canvas.className = "page";
+    canvas.width = Math.floor(vp.width);
+    canvas.height = Math.floor(vp.height);
+    canvas.style.width = Math.floor(cssWidth) + "px";
+    canvas.style.height = Math.floor(cssWidth * base.height / base.width) + "px";
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "MEL PDF page " + page);
+    return pdfPage.render({canvasContext:canvas.getContext("2d"), viewport:vp}).promise
+      .then(function(){ pdfPage.cleanup(); return canvas; });
+  });
+}
+function renderReaderPage(){
+  var stage = $("readerStage");
+  var page = view.page;
+  if (!state.pdf){
+    stage.innerHTML = '<div class="reader-error"><p class="sm" style="color:var(--red)">' +
+      "The PDF reader library could not load, so pages can't be rendered. " +
+      "Items, search and contents still work from the cached index.</p>" +
+      '<button type="button" class="btn" style="margin-top:.75rem" data-act="reload">Reload page</button></div>';
+    $("readerStatus").textContent = "";
+    return;
+  }
+  var width = Math.max(280, ($("readerView").clientWidth || 720));
+  var key = readerCacheKey(page, width);
+  var token = ++state.renderToken;
+  var started = performance.now();
+  function show(canvas, source){
+    if (token !== state.renderToken) return;
+    var wrap = document.createElement("div");
+    wrap.className = "canvas-wrap";
+    canvas.style.marginLeft = Math.max(0, Math.floor((width - parseInt(canvas.style.width, 10)) / 2)) + "px";
+    wrap.appendChild(canvas);
+    stage.innerHTML = "";
+    stage.appendChild(wrap);
+    var ms = Math.max(1, Math.round(performance.now() - started));
+    $("readerStatus").textContent = source === "cache"
+      ? "p. " + num(page) + " · " + ms + " ms · cached page, no download"
+      : "p. " + num(page) + " · rendered in " + ms + " ms · neighbours prefetch at idle";
+    prefetchNeighbours(page, width);
+  }
+  var cached = state.readerCache[key];
+  if (cached){ show(cached, "cache"); return; }
+  $("readerStatus").textContent = "Rendering p. " + num(page) + "…";
+  renderPageToCanvas(page, width).then(function(canvas){
+    cacheCanvas(key, canvas);
+    show(canvas, "render");
+  }).catch(function(err){
+    if (token !== state.renderToken) return;
+    stage.innerHTML = '<div class="reader-error"><p class="sm" style="color:var(--red)">' +
+      "This page couldn't be rendered" + (err && err.message ? " (" + esc(err.message) + ")" : "") + ".</p>" +
+      '<button type="button" class="btn" style="margin-top:.75rem" data-act="reader-retry">Try again</button></div>';
+    $("readerStatus").textContent = "";
+  });
+}
+function prefetchNeighbours(page, width){
+  [page + 1, page - 1].forEach(function(p){
+    if (p < 1 || p > state.doc.pageCount || !state.pdf) return;
+    var key = readerCacheKey(p, width);
+    if (state.readerCache[key]) return;
+    var run = function(){
+      if (state.readerCache[key] || view.tab !== "read") return;
+      renderPageToCanvas(p, width).then(function(canvas){ cacheCanvas(key, canvas); }).catch(function(){});
+    };
+    if (window.requestIdleCallback) requestIdleCallback(run, {timeout:2000});
+    else setTimeout(run, 600);
+  });
+}
+function setReaderPage(page){
+  view.page = clampPage(page);
+  syncEntryInPlace();
+  $("backCur").textContent = viewLabel(Object.assign({}, view, {scrollY:0}));
+  updateReader();
+}
+
+/* ---------- PDF loading, parsing, caching ---------- */
 function pdfjsReady(){
   if (typeof pdfjsLib === "undefined") return false;
   pdfjsLib.GlobalWorkerOptions.workerSrc =
     "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   return true;
 }
-function loadPdfData(data, name){
-  if (!pdfjsReady()){ setStatus("PDF.js could not load — check your connection and refresh."); return; }
-  if (state.loading) return;
-  state.loading = true; state.cancelled = false;
-  $("progress").classList.add("on");
-  setStatus("Reading <span class='mono'>"+esc(name)+"</span>…");
-  pdfjsLib.getDocument({data:data}).promise.then(function(pdf){
-    state.pdf = pdf; state.fileName = name; state.numPages = pdf.numPages;
-    return extractAll(pdf);
-  }).then(function(){
-    state.loading = false;
-    $("progress").classList.remove("on");
-    if (state.cancelled){ setStatus("Loading cancelled."); return; }
-    onReady();
-  }).catch(function(err){
-    state.loading = false;
-    $("progress").classList.remove("on");
-    setStatus("Could not read that PDF ("+esc(err && err.message || err)+"). Try “Open MEL PDF”.");
-  });
+function showLoading(text, withProgress){
+  state.loading = true;
+  $("loadingText").textContent = text;
+  $("progressWrap").hidden = !withProgress;
+  if (withProgress){ $("progressBar").style.width = "0%"; $("progressText").textContent = text; }
+  renderAll();
 }
-function extractAll(pdf){
-  state.items = []; state.sections = {}; state.pageText = new Array(pdf.numPages);
-  var pagesLines = new Array(pdf.numPages);
-  var chain = Promise.resolve();
-  var done = 0;
-  var step = function(p){
-    if (state.cancelled) return Promise.resolve();
-    return pdf.getPage(p).then(function(page){
-      return page.getTextContent().then(function(tc){
-        pagesLines[p-1] = {page:p, lines:linesFromText(tc)};
-        state.pageText[p-1] = pagesLines[p-1].lines.join("\n");
-        done++;
-        if (done % 10 === 0 || done === pdf.numPages){
-          var pct = Math.round(done / pdf.numPages * 100);
-          $("progressBar").style.width = pct + "%";
-          $("progressText").textContent = "Reading page " + done + " of " + pdf.numPages + " (" + pct + "%)";
-        }
-      });
-    }).catch(function(){ pagesLines[p-1] = {page:p, lines:[]}; state.pageText[p-1] = ""; });
-  };
-  for (var p = 1; p <= pdf.numPages; p++){
-    (function(pageNo){ chain = chain.then(function(){ return step(pageNo); }); })(p);
-  }
-  return chain.then(function(){
-    if (state.cancelled) return;
-    $("progressText").textContent = "Building item index…";
-    var parsed = parseLines(pagesLines.filter(Boolean));
-    state.items = parsed.items; state.sections = parsed.sections;
-    return loadOutline(pdf);
-  });
+function setProgress(done, total, label){
+  var pct = total ? Math.round(done / total * 100) : 0;
+  $("progressBar").style.width = pct + "%";
+  $("progressText").textContent = label + " (" + pct + "%)";
 }
 function linesFromText(tc){
-  var rows = {};
+  var parts = [];
   tc.items.forEach(function(it){
     if (!it.str || !it.str.trim()) return;
-    var y = Math.round(it.transform[5] / 2) * 2;
-    (rows[y] = rows[y] || []).push({x:it.transform[4], s:it.str});
+    parts.push({x:it.transform[4], y:it.transform[5], s:it.str});
   });
-  return Object.keys(rows).map(Number).sort(function(a,b){ return b - a; }).map(function(y){
-    return rows[y].sort(function(a,b){ return a.x - b.x; })
-      .map(function(o){ return o.s; }).join(" ").replace(/\s+/g," ").trim();
+  parts.sort(function(a, b){ return b.y - a.y || a.x - b.x; });
+  var groups = [];
+  parts.forEach(function(p){
+    var g = groups[groups.length - 1];
+    if (g && Math.abs(p.y - g.y) <= 2.5) g.parts.push(p);
+    else groups.push({y:p.y, parts:[p]});
+  });
+  return groups.map(function(g){
+    return g.parts.sort(function(a, b){ return a.x - b.x; })
+      .map(function(p){ return p.s; }).join(" ").replace(/\s+/g, " ").trim();
   }).filter(Boolean);
 }
-function loadOutline(pdf){
-  return pdf.getOutline().then(function(outline){
-    if (!outline || !outline.length){ state.outline = []; return; }
-    function resolve(nodes){
-      return Promise.all(nodes.map(function(n){
-        var node = {title:n.title, page:null, children:[]};
-        var destP = Promise.resolve(null);
-        if (typeof n.dest === "string") destP = pdf.getDestination(n.dest).catch(function(){return null;});
-        else if (Array.isArray(n.dest)) destP = Promise.resolve(n.dest);
-        return destP.then(function(dest){
-          if (dest && dest[0]) return pdf.getPageIndex(dest[0]).then(function(i){ node.page = i + 1; }).catch(function(){});
-        }).then(function(){
-          if (n.items && n.items.length) return resolve(n.items).then(function(k){ node.children = k; });
-        }).then(function(){ return node; });
-      }));
-    }
-    return resolve(outline).then(function(tree){ state.outline = tree; });
-  }).catch(function(){ state.outline = []; });
-}
-
-/* ---------- Parsing MEL items from text lines ---------- */
-function parseLines(pagesLines){
-  var flat = [];
-  pagesLines.forEach(function(pl){ pl.lines.forEach(function(t){ flat.push({page:pl.page, text:t}); }); });
-  var sections = {}, items = [], seen = {};
-  var lastApplicable = {};   /* parent ref -> effectivity text */
-  var lastIdent = {};
-
-  function tableAfter(i){
-    for (var j = i + 1; j < Math.min(i + 13, flat.length); j++){
-      /* Another item heading first means this heading has no table of its
-         own (it is a parent heading) — do not borrow the child's table. */
-      var intervening = flat[j].text.match(REF_RE);
-      if (intervening && intervening[1].split("-").length >= 4) return null;
-      if (/Repair interval/i.test(flat[j].text) && /Placard/i.test(flat[j].text + " " + (flat[j+1] ? flat[j+1].text : ""))){
-        var joined = "", endLine = j;
-        for (var k = j + 1; k < Math.min(j + 8, flat.length); k++){
-          joined += " " + flat[k].text;
-          if (/\b(Yes|No)\b/i.test(flat[k].text)){ endLine = k; break; }
+function extractPages(pdf){
+  var total = pdf.numPages;
+  var pagesLines = new Array(total);
+  var next = 1, done = 0;
+  function worker(){
+    if (state.cancelLoad) return Promise.reject(new Error("cancelled"));
+    if (next > total) return Promise.resolve();
+    var p = next++;
+    return pdf.getPage(p).then(function(page){
+      return page.getTextContent().then(function(tc){
+        pagesLines[p - 1] = {page:p, lines:linesFromText(tc)};
+        page.cleanup();
+        done++;
+        if (done % 10 === 0 || done === total){
+          setProgress(done, total, "Reading page " + num(done) + " of " + num(total));
         }
-        var m = joined.match(/\b([A-D])\b\s+(\d+|-)\s+(\d+|-)\s+(Yes|No)\b/i) ||
-                joined.match(/(?:^|\s)(-)\s+(\d+|-)\s+(\d+|-)\s+(Yes|No)\b/i);
-        if (m) return {cat:m[1].toUpperCase(), installed:m[2], required:m[3],
-                       placard:m[4][0].toUpperCase() + m[4].slice(1).toLowerCase(), endLine:endLine};
-        return {cat:"—", installed:"—", required:"—", placard:"—", endLine:j};
-      }
-    }
-    return null;
-  }
-  function isHeading(text){
-    var m = text.match(REF_RE);
-    if (!m) return null;
-    if (/^(Refer|see)\b/i.test(m[2])) return null;
-    return {ref:m[1], title:m[2].trim().replace(/^[-–]\s*/,"")};
-  }
-
-  for (var i = 0; i < flat.length; i++){
-    var line = flat[i].text;
-    var appM = line.match(/^Applicable to:\s*(.+)$/i);
-    if (appM){
-      /* attach to the most recent parent heading */
-      for (var b = i - 1; b >= Math.max(0, i - 4); b--){
-        var bh = isHeading(flat[b].text);
-        if (bh){ lastApplicable[bh.ref] = appM[1].trim(); break; }
-      }
-      continue;
-    }
-    var idM = line.match(/^Ident\.?:\s*(.+)$/i);
-    if (idM){
-      for (var b2 = i - 1; b2 >= Math.max(0, i - 4); b2--){
-        var bh2 = isHeading(flat[b2].text);
-        if (bh2){ lastIdent[bh2.ref] = idM[1].trim(); break; }
-      }
-      continue;
-    }
-    var secM = line.match(/^(\d{2})\s*[-–]\s*([A-Z][A-Z /&()-]{2,})$/);
-    if (secM && !sections[secM[1]]) sections[secM[1]] = secM[2].trim();
-    var h = isHeading(line);
-    if (!h) continue;
-    if (h.ref.split("-").length < 4){ if (!sections[h.ref]) sections[h.ref] = h.title; continue; }
-    var table = tableAfter(i);
-    var hasLetter = /[A-Z]$/.test(h.ref);
-    if (!table && !hasLetter){ if (!sections[h.ref]) sections[h.ref] = h.title; continue; }
-
-    var parent = h.ref.replace(/[A-Z]$/,"");
-    var conditions = [], refs = [], inRefs = false;
-    var start = table ? table.endLine + 1 : i + 1;
-    /* skip the value row itself if it is a separate line */
-    if (table && flat[start] && /^([A-D-]\s+)?\d+\s+\d+\s+(Yes|No)$/i.test(flat[start].text)) start++;
-    for (var c = start; c < Math.min(start + 60, flat.length); c++){
-      var t = flat[c].text;
-      if (c > start && isHeading(t) && (tableAfter(c) || /[A-Z]$/.test(isHeading(t).ref))) break;
-      if (/^Applicable to:/i.test(t) || /^Ident\.?:/i.test(t)) break;
-      if (/Reference\(s\)/i.test(t)){ inRefs = true; continue; }
-      if (FOOTER_RE.test(t)) continue;
-      if (/^\d{2}-\d{2} - /.test(t) || /MEL ITEMS/i.test(t)) continue;
-      if (inRefs || /^\((o|m)\)\s+Refer/i.test(t)) refs.push(t);
-      else conditions.push(t);
-      if (flat[c].page > flat[i].page + 1) break;
-    }
-    var key = h.ref + "|" + flat[i].page + "|" + (table ? table.cat : "") + "|" + h.title;
-    if (seen[key]) continue;
-    seen[key] = 1;
-    items.push({
-      ref:h.ref, title:h.title, ata:h.ref.slice(0,2), page:flat[i].page,
-      cat:table ? table.cat : "—", installed:table ? table.installed : "—",
-      required:table ? table.required : "—", placard:table ? table.placard : "—",
-      conditions:conditions.join("\n"), references:refs,
-      effectivity:lastApplicable[parent] || lastApplicable[h.ref] || "",
-      ident:lastIdent[parent] || lastIdent[h.ref] || "",
-      parentTitle:sections[parent] || ""
-    });
-  }
-  items.forEach(function(it){
-    it.search = (it.ref + " " + it.title + " " + it.conditions + " " + it.effectivity).toLowerCase();
-  });
-  return {items:items, sections:sections};
-}
-
-/* ---------- Views & history ---------- */
-function show(view){
-  state.view = view;
-  ["home","results","item","page"].forEach(function(v){
-    $(v + "View").hidden = (v !== view);
-  });
-  $("backbar").classList.toggle("on", state.history.length > 0);
-  $("backBtn").textContent = state.history.length
-    ? "← Back to " + state.history[state.history.length - 1].label : "← Back";
-}
-function navigate(view, label){
-  state.history.push({view:state.view, label:label || state.view, scroll:window.scrollY});
-  show(view);
-  window.scrollTo(0, 0);
-}
-$("backBtn").addEventListener("click", function(){
-  var prev = state.history.pop();
-  if (!prev) return;
-  show(prev.view);
-  window.scrollTo(0, prev.scroll || 0);
-});
-
-/* ---------- Ready: build home ---------- */
-function onReady(){
-  setStatus("<span class='mono'>" + esc(state.fileName) + "</span> loaded",
-    state.numPages + " pages · " + state.items.length + " MEL items indexed · parsed in your browser", true);
-  $("drop").hidden = true;
-  ["searchInput","searchBtn","catFilter","placardFilter"].forEach(function(id){ $(id).disabled = false; });
-  buildAta(); buildContents(); show("home"); state.history = []; show("home");
-}
-function ataCounts(){
-  var counts = {};
-  state.items.forEach(function(it){ counts[it.ata] = (counts[it.ata] || 0) + 1; });
-  return counts;
-}
-function buildAta(){
-  var counts = ataCounts();
-  var atas = Object.keys(counts).sort();
-  $("ataCard").hidden = !atas.length;
-  $("ataGrid").innerHTML = atas.map(function(ata){
-    var name = state.sections[ata] ? " " + esc(state.sections[ata]) : "";
-    return "<button type='button' class='ata-chip' data-ata='" + ata + "' aria-pressed='false'>" +
-      "<b>" + ata + "</b>" + name + "<span>" + counts[ata] + "</span></button>";
-  }).join("");
-  Array.prototype.forEach.call($("ataGrid").children, function(btn){
-    btn.addEventListener("click", function(){
-      var ata = btn.getAttribute("data-ata");
-      state.ata = (state.ata === ata) ? null : ata;
-      Array.prototype.forEach.call($("ataGrid").children, function(b){
-        b.setAttribute("aria-pressed", b.getAttribute("data-ata") === state.ata ? "true" : "false");
       });
-      if (state.ata) runSearch();
-    });
-  });
-}
-function buildContents(){
-  var has = state.items.length || state.outline.length;
-  $("contentsCard").hidden = !has;
-  if (!has) return;
-  var html = "";
-  if (state.outline.length){
-    html += "<details class='tree'><summary>PDF contents<span class='count'>as printed in the document</span></summary>" +
-            "<div class='kids'>" + outlineHtml(state.outline) + "</div></details>";
+    }).catch(function(err){
+      if (state.cancelLoad) throw err;
+      pagesLines[p - 1] = {page:p, lines:[]};
+      done++;
+    }).then(worker);
   }
-  /* Generated ATA tree: chapter > section > subsection > items (lazy) */
-  var byAta = {};
-  state.items.forEach(function(it){ (byAta[it.ata] = byAta[it.ata] || []).push(it); });
-  Object.keys(byAta).sort().forEach(function(ata){
-    var name = state.sections[ata] ? " — " + esc(state.sections[ata]) : "";
-    html += "<details class='tree' data-ata-tree='" + ata + "'><summary><span class='mono'>" + ata + "</span>" +
-      name + "<span class='count'>" + byAta[ata].length + " items</span></summary>" +
-      "<div class='kids' data-kids></div></details>";
-  });
-  $("contentsTree").innerHTML = html;
-  Array.prototype.forEach.call($("contentsTree").querySelectorAll("[data-ata-tree]"), function(det){
-    det.addEventListener("toggle", function(){
-      if (!det.open || det.dataset.built) return;
-      det.dataset.built = "1";
-      det.querySelector("[data-kids]").innerHTML = sectionTreeHtml(byAta[det.getAttribute("data-ata-tree")]);
-      wireLeaves(det);
-    });
-  });
-  wireOutline($("contentsTree"));
+  var workers = [];
+  for (var i = 0; i < 6; i++) workers.push(worker());
+  return Promise.all(workers).then(function(){ return pagesLines; });
 }
-function sectionTreeHtml(items){
-  var bySec = {};
-  items.forEach(function(it){
-    var sec = it.ref.split("-").slice(0,2).join("-");
-    (bySec[sec] = bySec[sec] || []).push(it);
-  });
-  return Object.keys(bySec).sort().map(function(sec){
-    var name = state.sections[sec] ? " — " + esc(state.sections[sec]) : "";
-    var leaves = bySec[sec].map(leafHtml).join("");
-    return "<details class='tree'><summary><span class='mono'>" + sec + "</span>" + name +
-      "<span class='count'>" + bySec[sec].length + "</span></summary><div class='kids'>" + leaves + "</div></details>";
-  }).join("");
-}
-function leafHtml(it){
-  var idx = state.items.indexOf(it);
-  return "<button type='button' class='leaf' data-item='" + idx + "'><span class='ref'>" + esc(it.ref) +
-    "</span><span class='ttl'>" + esc(it.title) + "</span><span class='cat'>" + esc(it.cat) + "</span></button>";
-}
-function wireLeaves(root){
-  Array.prototype.forEach.call(root.querySelectorAll("[data-item]"), function(btn){
-    if (btn.dataset.wired) return; btn.dataset.wired = "1";
-    btn.addEventListener("click", function(){ openItem(state.items[+btn.getAttribute("data-item")]); });
-  });
-}
-function outlineHtml(nodes){
-  return nodes.map(function(n){
-    var title = esc(n.title);
-    if (n.children && n.children.length){
-      return "<details class='tree'><summary>" + title + "</summary><div class='kids'>" +
-        outlineHtml(n.children) + "</div></details>";
+function extractOutline(pdf){
+  return pdf.getOutline().then(function(outline){
+    if (!outline || !outline.length) return [];
+    var flat = [];
+    (function walk(items, level){
+      items.forEach(function(item){
+        flat.push({title:(item.title || "").trim(), dest:item.dest, level:level, page:0});
+        if (item.items && item.items.length) walk(item.items, level + 1);
+      });
+    })(outline, 0);
+    var chain = Promise.resolve();
+    for (var i = 0; i < flat.length; i += 50){
+      (function(slice){
+        chain = chain.then(function(){
+          return Promise.all(slice.map(function(entry){
+            var destP = typeof entry.dest === "string"
+              ? pdf.getDestination(entry.dest).catch(function(){ return null; })
+              : Promise.resolve(entry.dest);
+            return destP.then(function(dest){
+              if (dest && dest[0]){
+                return pdf.getPageIndex(dest[0]).then(function(idx){ entry.page = idx + 1; })
+                  .catch(function(){});
+              }
+            }).catch(function(){});
+          }));
+        });
+      })(flat.slice(i, i + 50));
     }
-    return "<button type='button' class='leaf' data-page='" + (n.page || "") + "'>" +
-      "<span class='ttl'>" + title + "</span>" +
-      (n.page ? "<span class='count'>p." + n.page + "</span>" : "") + "</button>";
-  }).join("");
-}
-function wireOutline(root){
-  Array.prototype.forEach.call(root.querySelectorAll("[data-page]"), function(btn){
-    if (btn.dataset.wired) return; btn.dataset.wired = "1";
-    btn.addEventListener("click", function(){
-      var p = +btn.getAttribute("data-page");
-      if (p) openPage(p);
+    return chain.then(function(){
+      return flat.filter(function(e){ return e.title && e.page >= 1; })
+        .slice(0, 5000)
+        .map(function(e){ return {title:e.title, page:e.page, level:e.level, ata:ataFromText(e.title)}; });
     });
-  });
+  }).catch(function(){ return []; });
 }
-
-/* ---------- Search ---------- */
-function runSearch(){
-  var q = $("searchInput").value.trim().toLowerCase();
-  var cat = $("catFilter").value, placard = $("placardFilter").value;
-  var tokens = q.split(/\s+/).filter(Boolean);
-  var results = state.items.filter(function(it){
-    if (state.ata && it.ata !== state.ata) return false;          /* exact ATA */
-    if (cat && it.cat !== cat) return false;
-    if (placard && it.placard !== placard) return false;
-    return tokens.every(function(t){ return it.search.indexOf(t) !== -1; });
-  });
-  /* Exact reference matches first */
-  results.sort(function(a,b){
-    var ae = q && a.ref.toLowerCase().indexOf(q) === 0 ? 0 : 1;
-    var be = q && b.ref.toLowerCase().indexOf(q) === 0 ? 0 : 1;
-    return ae - be || a.ref.localeCompare(b.ref);
-  });
-  state.results = results; state.shown = 0;
-  var label = state.ata ? "ATA " + state.ata + (state.sections[state.ata] ? " — " + state.sections[state.ata] : "")
-            : (q ? "“" + $("searchInput").value.trim() + "”" : "All items");
-  $("resultsTitle").textContent = label;
-  $("resultsCount").textContent = results.length + (results.length === 1 ? " item" : " items") +
-    (cat ? " · Cat " + cat : "") + (placard ? " · Placard " + placard : "");
-  $("resultsList").innerHTML = results.length ? "" :
-    "<div class='empty'>No items match. Try a shorter reference (e.g. 28-07) or a single keyword — " +
-    "or check the spelling against the PDF contents.</div>";
-  renderMore();
-  navigate("results", "home");
+function guessRevision(pageTexts){
+  var head = pageTexts.slice(0, 25).join("\n");
+  var m = head.match(/Issue\s*\d+\s*(?:Rev(?:ision)?\s*\d+)?(?:\s*TR\s*\d+)?/i) ||
+          head.match(/Revision\s*[:\-]?\s*([A-Z0-9][A-Z0-9 .\/-]{1,40})/i);
+  return m ? m[0].replace(/\s+/g, " ").trim() : "";
 }
-function renderMore(){
-  var next = state.results.slice(state.shown, state.shown + 150);
-  $("resultsList").insertAdjacentHTML("beforeend", next.map(leafHtml).join(""));
-  state.shown += next.length;
-  wireLeaves($("resultsList"));
-  $("moreBtn").hidden = state.shown >= state.results.length;
-  $("moreBtn").textContent = "Show more (" + (state.results.length - state.shown) + " remaining)";
-}
-$("moreBtn").addEventListener("click", renderMore);
-$("searchForm").addEventListener("submit", function(e){ e.preventDefault(); runSearch(); });
-$("catFilter").addEventListener("change", function(){ if (state.items.length) runSearch(); });
-$("placardFilter").addEventListener("change", function(){ if (state.items.length) runSearch(); });
-
-/* ---------- Item detail ---------- */
-function openItem(it){
-  if (!it) return;
-  var crumb = [state.sections[it.ata] ? it.ata + " " + state.sections[it.ata] : "ATA " + it.ata,
-               it.parentTitle].filter(Boolean).join(" · ");
-  var eff = it.effectivity
-    ? "<button type='button' class='eff-btn' id='effBtn' aria-expanded='false'><span>Effectivity</span><span id='effChev'>▾</span></button>" +
-      "<div class='eff-note' id='effNote'><div class='lbl'>Applicable to</div>" + esc(it.effectivity) +
-      (it.ident ? "<div class='lbl' style='margin-top:8px'>Ident.</div>" + esc(it.ident) : "") + "</div>"
-    : "<p class='hint'>No effectivity line was found near this item in the PDF — check the source page.</p>";
-  $("itemCard").innerHTML =
-    "<p class='item-ref'>" + esc(it.ref) + "</p>" +
-    "<p class='item-title'>" + esc(it.title) + "</p>" +
-    "<p class='crumb'>" + esc(crumb) + " · PDF page " + it.page + "</p>" +
-    "<table class='mel'><thead><tr><th>Repair interval</th><th>Nbr installed</th>" +
-    "<th>Nbr required</th><th>Placard</th></tr></thead><tbody><tr>" +
-    "<td class='catcell'>" + esc(it.cat) + "</td><td>" + esc(it.installed) + "</td>" +
-    "<td>" + esc(it.required) + "</td><td>" + esc(it.placard) + "</td></tr></tbody></table>" +
-    eff +
-    (it.conditions ? "<div class='cond'><h3>Conditions</h3><p>" + esc(it.conditions) + "</p></div>" : "") +
-    (it.references && it.references.length
-      ? "<div class='refs'><h3>Reference(s)</h3>" + it.references.map(function(r){
-          return "<p>" + esc(r) + "</p>"; }).join("") + "</div>" : "") +
-    "<div class='actions'>" +
-    "<button type='button' class='btn' id='copyBtn'>Copy “MEL " + esc(it.ref) + " Cat " + esc(it.cat) + "”</button>" +
-    "<button type='button' class='btn secondary' id='srcBtn'>View source page " + it.page + "</button>" +
-    "<span class='copied' id='copiedMsg'></span></div>";
-  var effBtn = $("effBtn");
-  if (effBtn) effBtn.addEventListener("click", function(){
-    var note = $("effNote"), open = note.classList.toggle("on");
-    effBtn.setAttribute("aria-expanded", open ? "true" : "false");
-    $("effChev").textContent = open ? "▴" : "▾";
-  });
-  $("copyBtn").addEventListener("click", function(){
-    var text = "MEL " + it.ref + " Cat " + it.cat;
-    function done(){ $("copiedMsg").textContent = "Copied for the tech log ✓"; }
-    if (navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(text).then(done).catch(function(){ fallback(); });
-    } else fallback();
-    function fallback(){
-      var ta = document.createElement("textarea");
-      ta.value = text; document.body.appendChild(ta); ta.select();
-      try { document.execCommand("copy"); done(); } catch(e){ $("copiedMsg").textContent = text; }
-      ta.remove();
-    }
-  });
-  $("srcBtn").addEventListener("click", function(){ openPage(it.page); });
-  navigate("item", state.view === "results" ? "results" : "home");
-}
-
-/* ---------- Source page viewer ---------- */
-function openPage(p){
-  if (!state.pdf) return;
-  state.currentPage = Math.min(Math.max(1, p), state.numPages);
-  navigate("page", state.view === "item" ? "item" : "home");
-  renderPage();
-}
-function renderPage(){
-  var p = state.currentPage;
-  $("pageInput").value = p;
-  $("pageTotal").textContent = "of " + state.numPages;
-  state.pdf.getPage(p).then(function(page){
-    var canvas = $("pageCanvas");
-    var width = Math.min(canvas.parentElement.clientWidth - 2, 880);
-    var base = page.getViewport({scale:1});
-    var scale = (width / base.width) * Math.min(window.devicePixelRatio || 1, 2);
-    var vp = page.getViewport({scale:scale});
-    canvas.width = vp.width; canvas.height = vp.height;
-    return page.render({canvasContext:canvas.getContext("2d"), viewport:vp}).promise;
-  }).catch(function(){});
-}
-$("prevPage").addEventListener("click", function(){
-  if (state.currentPage > 1){ state.currentPage--; renderPage(); } });
-$("nextPage").addEventListener("click", function(){
-  if (state.currentPage < state.numPages){ state.currentPage++; renderPage(); } });
-$("pageInput").addEventListener("change", function(){
-  var p = parseInt($("pageInput").value, 10);
-  if (p >= 1 && p <= state.numPages){ state.currentPage = p; renderPage(); }
-});
-
-/* ---------- File input / drag & drop / auto-load ---------- */
-$("pickBtn").addEventListener("click", function(){ $("fileInput").click(); });
-$("fileInput").addEventListener("change", function(){
-  var f = $("fileInput").files[0];
-  if (f) f.arrayBuffer().then(function(buf){ loadPdfData(buf, f.name); });
-  $("fileInput").value = "";
-});
-["dragenter","dragover"].forEach(function(ev){
-  document.addEventListener(ev, function(e){ e.preventDefault(); $("drop").classList.add("drag"); });
-});
-["dragleave","drop"].forEach(function(ev){
-  document.addEventListener(ev, function(e){ e.preventDefault(); $("drop").classList.remove("drag"); });
-});
-document.addEventListener("drop", function(e){
-  var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-  if (f) f.arrayBuffer().then(function(buf){ loadPdfData(buf, f.name); });
-});
-$("cancelBtn").addEventListener("click", function(){ state.cancelled = true; });
-
-function tryAutoLoad(){
-  if (location.protocol === "file:"){
-    setStatus("No PDF loaded yet — pick your MEL PDF to begin.",
-      "Tip: on a website, a mel.pdf beside this page loads automatically.");
-    return;
+function commitDoc(result, opts){
+  opts = opts || {};
+  state.doc = result.doc;
+  state.pdf = result.pdf;
+  state.pdfBytes = result.bytes;
+  state.items = result.items;
+  state.ecam = result.ecam;
+  state.outline = result.outline;
+  state.pageTexts = result.pageTexts;
+  state.pageAta = result.pageAta;
+  state.readerCache = {}; state.readerCacheOrder = [];
+  state.bookmarkFormOpen = false;
+  state.replaceOpen = false;
+  state.confirmDelete = false;
+  state.contentsFilter = "";
+  state.detailNumber = ""; state.detailVariant = 0;
+  loadDocPrefs(result.doc.fingerprint);
+  if (opts.enteredName !== undefined){ docPrefs.name = opts.enteredName; docPrefs.revision = opts.enteredRevision || ""; }
+  state.doc.name = docPrefs.name != null && docPrefs.name !== "" ? docPrefs.name : result.doc.name;
+  state.doc.revision = docPrefs.revision != null ? docPrefs.revision : result.doc.revision;
+  saveDocPrefs();
+  buildDerived();
+  state.loading = false;
+  if (opts.resetNav){ resetNav(); renderAll(); window.scrollTo(0, 0); }
+  else {
+    var entry = navEntries[navIndex] || defaultEntry();
+    if (navIndex === 0) entry.page = docPrefs.lastPage || 1;
+    entry.page = clampPage(entry.page);
+    applyEntry(entry, navIndex > 0);
   }
-  fetch("mel.pdf").then(function(res){
-    if (!res.ok) throw new Error("not present");
-    return res.arrayBuffer();
-  }).then(function(buf){
-    var head = new Uint8Array(buf.slice(0, 5));
-    var magic = String.fromCharCode.apply(null, head);
-    if (magic.indexOf("%PDF") !== 0) throw new Error("not a pdf");
-    loadPdfData(buf, "mel.pdf");
+}
+function cacheRecord(result){
+  return {v:1, fingerprint:result.doc.fingerprint, source:result.doc.source,
+          etag:result.doc.etag || "", lastModified:result.doc.lastModified || "",
+          name:result.doc.name, revision:result.doc.revision,
+          pageCount:result.doc.pageCount, sizeBytes:result.doc.sizeBytes,
+          bytes:result.bytes, items:result.items, ecam:result.ecam,
+          outline:result.outline, pageTexts:result.pageTexts, pageAta:result.pageAta};
+}
+function loadFromBytes(buf, meta, opts){
+  opts = opts || {};
+  var hadDoc = !!state.doc;
+  state.cancelLoad = false;
+  showLoading("Opening PDF…", true);
+  if (!pdfjsReady()){
+    return Promise.reject(new Error("The PDF reader library could not load — check your connection and refresh."));
+  }
+  var pdf;
+  return pdfjsLib.getDocument({data:new Uint8Array(buf.slice(0)), isEvalSupported:false}).promise
+    .then(function(doc){ pdf = doc; return extractPages(pdf); })
+    .then(function(pagesLines){
+      if (state.cancelLoad) throw new Error("cancelled");
+      $("progressText").textContent = "Reading contents…";
+      return extractOutline(pdf).then(function(outline){
+        if (state.cancelLoad) throw new Error("cancelled");
+        $("progressText").textContent = "Building item cards…";
+        var parsed = parseMelPages(pagesLines);
+        var pageTexts = pagesLines.map(function(pl){ return pl.lines.join("\n"); });
+        var pageAta = pageTexts.map(ataFromText);
+        var name = meta.name || "MEL", revision = meta.revision || "";
+        var metaP = pdf.getMetadata ? pdf.getMetadata().catch(function(){ return null; })
+                                    : Promise.resolve(null);
+        return metaP.then(function(md){
+          if (meta.source === "mel.pdf"){
+            var title = md && md.info && md.info.Title ? String(md.info.Title).trim() : "";
+            if (!meta.name && title.length >= 3 && title.length <= 80 &&
+                !/microsoft|untitled|acrobat/i.test(title)){
+              name = title.replace(/\.pdf$/i, "");
+            }
+            if (!revision) revision = guessRevision(pageTexts);
+          }
+          var result = {
+            doc:{name:name, revision:revision, pageCount:pdf.numPages, sizeBytes:buf.byteLength,
+                 source:meta.source, fingerprint:fingerprint(buf),
+                 etag:meta.etag || "", lastModified:meta.lastModified || ""},
+            pdf:pdf, bytes:buf, items:parsed.items, ecam:parsed.ecam,
+            outline:outline, pageTexts:pageTexts, pageAta:pageAta
+          };
+          $("progressText").textContent = "Saving index on this device…";
+          return idbPut(cacheRecord(result)).then(function(){
+            return result;
+          }).catch(function(){
+            state.notice = "The index could not be cached on this device (storage may be full) — it will be rebuilt next visit.";
+            return result;
+          });
+        });
+      });
+    })
+    .then(function(result){
+      commitDoc(result, opts);
+      return result;
+    })
+    .catch(function(err){
+      state.loading = false;
+      if (err && err.message === "cancelled"){
+        if (hadDoc){ state.notice = "Loading cancelled — previous MEL kept."; renderAll(); }
+        else { state.uploadError = ""; renderAll(); }
+      } else if (hadDoc){
+        state.notice = "Could not load that PDF (" + (err && err.message || err) + ") — previous MEL kept.";
+        renderAll();
+      } else {
+        state.uploadError = "Could not read that PDF (" + (err && err.message || err) + ").";
+        renderAll();
+      }
+      throw err;
+    });
+}
+function restoreCache(record, notice){
+  var result = {
+    doc:{name:record.name, revision:record.revision, pageCount:record.pageCount,
+         sizeBytes:record.sizeBytes, source:record.source, fingerprint:record.fingerprint,
+         etag:record.etag || "", lastModified:record.lastModified || ""},
+    pdf:null, bytes:record.bytes, items:record.items, ecam:record.ecam,
+    outline:record.outline, pageTexts:record.pageTexts, pageAta:record.pageAta
+  };
+  if (notice) state.notice = notice;
+  if (!pdfjsReady()){ commitDoc(result, {}); return Promise.resolve(); }
+  return pdfjsLib.getDocument({data:new Uint8Array(record.bytes.slice(0)), isEvalSupported:false}).promise
+    .then(function(pdf){ result.pdf = pdf; })
+    .catch(function(){ result.pdf = null; })
+    .then(function(){ commitDoc(result, {}); });
+}
+function headMelPdf(){
+  return fetch("mel.pdf", {method:"HEAD", cache:"no-store"}).then(function(res){
+    return {ok:res.ok, status:res.status,
+            etag:res.headers.get("etag") || "",
+            lastModified:res.headers.get("last-modified") || "",
+            length:Number(res.headers.get("content-length")) || 0,
+            type:res.headers.get("content-type") || ""};
+  });
+}
+function downloadMelPdf(){
+  state.cancelLoad = false;
+  showLoading("Downloading mel.pdf…", true);
+  var controller = window.AbortController ? new AbortController() : null;
+  state.abortDownload = controller;
+  return fetch("mel.pdf", {cache:"no-store", signal:controller ? controller.signal : undefined})
+    .then(function(res){
+      if (!res.ok) return null;
+      var total = Number(res.headers.get("content-length")) || 0;
+      var meta = {etag:res.headers.get("etag") || "",
+                  lastModified:res.headers.get("last-modified") || ""};
+      if (!res.body || !res.body.getReader){
+        return res.arrayBuffer().then(function(buf){ return {buf:buf, meta:meta}; });
+      }
+      var reader = res.body.getReader(), parts = [], loaded = 0;
+      function pump(){
+        return reader.read().then(function(chunk){
+          if (chunk.done){
+            var buf = new Uint8Array(loaded), offset = 0;
+            parts.forEach(function(part){ buf.set(part, offset); offset += part.length; });
+            return {buf:buf.buffer, meta:meta};
+          }
+          parts.push(chunk.value);
+          loaded += chunk.value.length;
+          if (total) setProgress(loaded, total,
+            "Downloading mel.pdf… " + (loaded / 1048576).toFixed(1) + " / " + (total / 1048576).toFixed(1) + " MB");
+          else $("progressText").textContent = "Downloading mel.pdf… " + (loaded / 1048576).toFixed(1) + " MB";
+          return pump();
+        });
+      }
+      return pump();
+    })
+    .then(function(downloaded){
+      state.abortDownload = null;
+      if (!downloaded) return null;
+      var head = new Uint8Array(downloaded.buf.slice(0, 5));
+      var magic = String.fromCharCode.apply(null, head);
+      if (magic.indexOf("%PDF") !== 0) return null;
+      return downloaded;
+    });
+}
+function headMatchesCache(head, cache){
+  if (head.etag && cache.etag) return head.etag.replace(/^W\//, "") === cache.etag.replace(/^W\//, "");
+  if (head.lastModified && cache.lastModified && head.length){
+    return head.lastModified === cache.lastModified && head.length === cache.sizeBytes;
+  }
+  return false;
+}
+function loadSiteMel(cache){
+  return downloadMelPdf().then(function(downloaded){
+    if (!downloaded){
+      state.loading = false;
+      if (cache) return restoreCache(cache);
+      renderAll();
+      return null;
+    }
+    if (cache && cache.fingerprint === fingerprint(downloaded.buf)){
+      cache.etag = downloaded.meta.etag;
+      cache.lastModified = downloaded.meta.lastModified;
+      return idbPut(cache).catch(function(){}).then(function(){ return restoreCache(cache); });
+    }
+    return loadFromBytes(downloaded.buf,
+      {source:"mel.pdf", etag:downloaded.meta.etag, lastModified:downloaded.meta.lastModified}, {});
+  }).catch(function(err){
+    state.loading = false;
+    if (err && (err.name === "AbortError" || err.message === "cancelled")){
+      if (cache) return restoreCache(cache);
+      renderAll();
+      return null;
+    }
+    if (cache) return restoreCache(cache,
+      "Could not download the updated mel.pdf — showing the cached copy.");
+    state.uploadError = "Could not download mel.pdf (" + (err && err.message || err) + ").";
+    renderAll();
+    return null;
+  });
+}
+function init(){
+  loadGlobalPrefs();
+  var nav = loadNav();
+  navEntries = nav.entries; navIndex = nav.index;
+  var entry = navEntries[navIndex];
+  view = {tab:entry.tab, detailStack:entry.detailStack.slice(),
+          itemsFilter:Object.assign({}, entry.itemsFilter), itemsLimit:entry.itemsLimit,
+          searchQuery:entry.searchQuery, page:entry.page};
+  if (browserSynced){
+    try { window.history.replaceState({melNavIndex:navIndex}, ""); }
+    catch(e){ browserSynced = false; }
+  }
+  window.addEventListener("popstate", function(e){
+    var target = e.state && e.state.melNavIndex;
+    if (typeof target === "number") goToNavIndex(target);
+  });
+  showLoading("Opening MEL Navigator…", false);
+  idbGet().then(function(cache){
+    var isHttp = location.protocol === "http:" || location.protocol === "https:";
+    if (!isHttp){
+      if (cache) return restoreCache(cache);
+      state.loading = false; renderAll(); return null;
+    }
+    return headMelPdf().then(function(head){
+      var pdfType = !head.type || /pdf|octet-stream/i.test(head.type);
+      if (head.ok && pdfType){
+        if (cache && cache.source === "mel.pdf" && headMatchesCache(head, cache)){
+          return restoreCache(cache);
+        }
+        return loadSiteMel(cache);
+      }
+      if (head.status === 405 || head.status === 501) return loadSiteMel(cache);
+      if (cache) return restoreCache(cache);
+      state.loading = false; renderAll(); return null;
+    }).catch(function(){
+      if (cache) return restoreCache(cache);
+      state.loading = false; renderAll(); return null;
+    });
   }).catch(function(){
-    setStatus("No <span class='mono'>mel.pdf</span> beside this page yet — pick your MEL PDF to begin.",
-      "On GitHub Pages, upload the PDF as mel.pdf next to index.html and it will load here for everyone.");
+    state.loading = false; renderAll();
   });
 }
 
-/* ---------- Downloads for GitHub ---------- */
-function download(name, text, type){
+/* ---------- downloads for GitHub ---------- */
+function downloadFile(name, text, type){
   var blob = new Blob([text], {type:type});
   var a = document.createElement("a");
-  a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.appendChild(a); a.click();
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
   setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
 }
-$("dlHtml").addEventListener("click", function(){ download("index.html", SOURCE_HTML, "text/html"); });
-$("dlReadme").addEventListener("click", function(){
-  download("README.md", [
+function readmeText(){
+  return [
     "# MEL Navigator",
     "",
-    "A single-page, browser-only viewer for a Minimum Equipment List PDF.",
-    "Search by reference / keyword, browse ATA chapters (exact match) and the",
-    "PDF contents tree, and open items as cards showing the repair-interval",
-    "table (Repair interval · Nbr installed · Nbr required · Placard),",
-    "conditions, references, and a tap-to-show effectivity note.",
+    "A single-page, browser-only reference app for a Minimum Equipment List PDF —",
+    "the same experience as the MEL Navigator Space, as a static website.",
+    "",
+    "- Search-first home: item number, ECAM alert or word in one search",
+    "  (`21-` = ATA 21 only, exact chapter match).",
+    "- Item cards with repair-interval table (Repair interval · Nbr installed ·",
+    "  Nbr required · Placard), dispatch conditions and provisos, (o)/(m) badges,",
+    "  tap-to-show effectivity note, and a copyable tech-log line",
+    "  (`MEL 28-07-01-05A Cat C`).",
+    "- Contents as the PDF's own bookmark tree (dropdowns, filter, page chips).",
+    "- Items filtered by ATA / category / placard / (o) / (m) / favourites.",
+    "- ECAM alert search, including by the MEL item number an alert refers to.",
+    "- Favourites, recents and page bookmarks kept on each visitor's device.",
+    "- Original PDF page one tap away (Verify / Read) with zoom and bookmarks.",
     "",
     "## Files",
     "",
     "- `index.html` — the whole app. It contains **no MEL data**; parsing",
-    "  happens in each visitor's browser (PDF.js from CDN).",
+    "  happens in each visitor's browser (PDF.js from CDN) and the parsed",
+    "  index is cached on their device (IndexedDB), so repeat visits open",
+    "  instantly.",
     "- `mel.pdf` — the MEL PDF, placed beside `index.html`. The page loads",
     "  it automatically. The filename must be exactly `mel.pdf` (lowercase).",
     "",
@@ -814,24 +2409,368 @@ $("dlReadme").addEventListener("click", function(){
     "",
     "Replace `mel.pdf` with the new revision's PDF, keeping the exact same",
     "filename, and commit/push. GitHub Pages redeploys automatically; the",
-    "link does not change. Visitors may need one hard-refresh. Confirm the",
-    "new revision loaded via the page/item counts in the status line.",
+    "link does not change. On their next visit, each visitor's browser",
+    "notices the new file, downloads it and rebuilds the index — favourites",
+    "and recents are kept. Confirm the new revision via the page/item/",
+    "condition/ECAM counts in the ⓘ Info panel.",
     "",
     "## Local use",
     "",
     "Open `index.html` in a browser and pick the MEL PDF (or drag it in).",
-    "Nothing is uploaded anywhere.",
+    "Nothing is uploaded anywhere; the PDF and index are cached on that",
+    "device only.",
     "",
     "Reference only — always verify revision and effectivity in the",
     "controlled document before use.",
     ""
-  ].join("\n"), "text/markdown");
+  ].join("\n");
+}
+
+/* ---------- events ---------- */
+function closeEff(wrap){
+  var note = wrap.querySelector(".eff-note");
+  var btn = wrap.querySelector(".eff-btn");
+  if (!note || !note.classList.contains("on")) return;
+  note.classList.remove("on");
+  btn.classList.remove("open");
+  btn.setAttribute("aria-expanded", "false");
+  btn.setAttribute("aria-pressed", "false");
+  btn.setAttribute("aria-label", btn.getAttribute("aria-label").replace(/^Hide/, "Show"));
+  btn.querySelector(".eff-chev").textContent = "▾";
+}
+document.addEventListener("pointerdown", function(e){
+  Array.prototype.forEach.call(document.querySelectorAll(".eff-note.on"), function(note){
+    var wrap = note.closest(".eff-wrap");
+    if (wrap && !wrap.contains(e.target)) closeEff(wrap);
+  });
+  var info = $("infoWrap");
+  if (info && info.open && !info.contains(e.target)) info.open = false;
+});
+document.addEventListener("keydown", function(e){
+  if (e.key !== "Escape") return;
+  Array.prototype.forEach.call(document.querySelectorAll(".eff-note.on"), function(note){
+    closeEff(note.closest(".eff-wrap"));
+  });
+});
+document.addEventListener("click", function(e){
+  var el = e.target.closest ? e.target.closest("[data-act]") : null;
+  if (!el) return;
+  var act = el.getAttribute("data-act");
+  switch (act){
+    case "back": goBack(); break;
+    case "notice-dismiss": state.notice = ""; renderAll(); break;
+    case "tab": navigate({tab:el.getAttribute("data-tab"), detailStack:[]}); break;
+    case "contents": navigate({tab:"contents", detailStack:[]}); break;
+    case "open-item": openItem(el.getAttribute("data-number")); break;
+    case "jump": jumpTo(+el.getAttribute("data-page")); break;
+    case "show-items":
+      if (el.getAttribute("data-ata")) showItems({ata:el.getAttribute("data-ata")});
+      else showItems({category:el.getAttribute("data-category")});
+      break;
+    case "fav": toggleFav(el.getAttribute("data-number")); rerenderPreservingScroll(); break;
+    case "filter":
+      view.itemsFilter[el.getAttribute("data-key")] = el.getAttribute("data-value");
+      view.itemsLimit = 60; syncEntryInPlace(); rerenderPreservingScroll();
+      break;
+    case "filter-toggle": {
+      var key = el.getAttribute("data-key");
+      view.itemsFilter[key] = !view.itemsFilter[key];
+      view.itemsLimit = 60; syncEntryInPlace(); rerenderPreservingScroll();
+      break;
+    }
+    case "filter-clear":
+      view.itemsFilter = Object.assign({}, EMPTY_FILTER);
+      view.itemsLimit = 60; syncEntryInPlace(); rerenderPreservingScroll();
+      break;
+    case "items-more": view.itemsLimit += 60; syncEntryInPlace(); rerenderPreservingScroll(); break;
+    case "variant": state.detailVariant = +el.getAttribute("data-index"); rerenderPreservingScroll(); break;
+    case "eff-toggle": {
+      var wrap = el.closest(".eff-wrap");
+      var note = wrap.querySelector(".eff-note");
+      var open = note.classList.toggle("on");
+      el.classList.toggle("open", open);
+      el.setAttribute("aria-expanded", open ? "true" : "false");
+      el.setAttribute("aria-pressed", open ? "true" : "false");
+      el.setAttribute("aria-label",
+        el.getAttribute("aria-label").replace(open ? /^Show/ : /^Hide/, open ? "Hide" : "Show"));
+      el.querySelector(".eff-chev").textContent = open ? "▴" : "▾";
+      break;
+    }
+    case "eff-close": closeEff(el.closest(".eff-wrap")); break;
+    case "tech-copy": {
+      var line = el.getAttribute("data-line");
+      var done = function(){
+        el.textContent = "Copied ✓";
+        setTimeout(function(){ el.textContent = "Copy"; }, 2500);
+      };
+      var failed = function(){
+        el.textContent = "Copy failed";
+        setTimeout(function(){ el.textContent = "Copy"; }, 2500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(line).then(done).catch(function(){
+          try {
+            var ta = document.createElement("textarea");
+            ta.value = line; ta.style.position = "fixed"; ta.style.opacity = "0";
+            document.body.appendChild(ta); ta.select();
+            document.execCommand("copy"); ta.remove(); done();
+          } catch(err){ failed(); }
+        });
+      } else failed();
+      break;
+    }
+    case "contents-toggle": {
+      var id = +el.getAttribute("data-id");
+      var expanded = docPrefs.contentsExpanded || [];
+      var at = expanded.indexOf(id);
+      if (at === -1) expanded.push(id); else expanded.splice(at, 1);
+      docPrefs.contentsExpanded = expanded;
+      saveDocPrefs();
+      rerenderPreservingScroll();
+      break;
+    }
+    case "contents-expand-all": {
+      var all = [];
+      (function walk(nodes){
+        nodes.forEach(function(n){ if (n.children.length){ all.push(n.id); walk(n.children); } });
+      })(buildContentsTree(state.outline));
+      docPrefs.contentsExpanded = all; saveDocPrefs(); rerenderPreservingScroll();
+      break;
+    }
+    case "contents-collapse-all":
+      docPrefs.contentsExpanded = []; saveDocPrefs(); rerenderPreservingScroll();
+      break;
+    case "contents-leaf": {
+      var node = findContentsNode(+el.getAttribute("data-id"));
+      if (!node) break;
+      if (node.children.length){ jumpTo(node.page); break; }
+      var m = node.inMelItems ? node.title.match(/^(\d{2}-\d{2}-\d{2}(?:-\d{2})?)\b/) : null;
+      if (m) openItem(m[1]); else jumpTo(node.page);
+      break;
+    }
+    case "page-prev": if (view.page > 1) setReaderPage(view.page - 1); break;
+    case "page-next": if (view.page < state.doc.pageCount) setReaderPage(view.page + 1); break;
+    case "zoom-out": state.zoom = Math.max(0.6, +(state.zoom - 0.25).toFixed(2)); updateReader(); break;
+    case "zoom-in": state.zoom = Math.min(3, +(state.zoom + 0.25).toFixed(2)); updateReader(); break;
+    case "zoom-fit": state.zoom = 1; updateReader(); break;
+    case "bookmark-toggle":
+      state.bookmarkFormOpen = !state.bookmarkFormOpen;
+      if (state.bookmarkFormOpen){
+        state.bookmarkLabel = readerSectionTitle(view.page) || "Page " + view.page;
+        state.bookmarkNote = "";
+      }
+      updateReader();
+      break;
+    case "bookmark-save": {
+      var label = ($("bookmarkLabel").value || "").trim() ||
+        readerSectionTitle(view.page) || "Page " + view.page;
+      docPrefs.bookmarks.push({id:Date.now(), page:view.page, label:label,
+                               note:($("bookmarkNote").value || "").trim()});
+      docPrefs.bookmarks.sort(function(a, b){ return a.page - b.page; });
+      saveDocPrefs();
+      state.bookmarkFormOpen = false;
+      updateReader();
+      break;
+    }
+    case "bookmark-delete":
+      docPrefs.bookmarks = docPrefs.bookmarks.filter(function(b){
+        return b.id !== +el.getAttribute("data-id");
+      });
+      saveDocPrefs(); rerenderPreservingScroll();
+      break;
+    case "reader-retry":
+      if (pdfjsReady() && state.pdfBytes){
+        pdfjsLib.getDocument({data:new Uint8Array(state.pdfBytes.slice(0)), isEvalSupported:false}).promise
+          .then(function(pdf){ state.pdf = pdf; updateReader(); })
+          .catch(function(){ updateReader(); });
+      } else updateReader();
+      break;
+    case "reload": location.reload(); break;
+    case "reextract": {
+      var pages = state.pageTexts.map(function(text, i){
+        return {page:i + 1, lines:text.split("\n")};
+      });
+      var parsed = parseMelPages(pages);
+      state.items = parsed.items; state.ecam = parsed.ecam;
+      buildDerived();
+      idbPut(cacheRecord({doc:state.doc, bytes:state.pdfBytes, items:state.items,
+                          ecam:state.ecam, outline:state.outline,
+                          pageTexts:state.pageTexts, pageAta:state.pageAta})).catch(function(){});
+      state.notice = "Item cards updated from the PDF text.";
+      rerenderPreservingScroll();
+      break;
+    }
+    case "check-update":
+      idbGet().then(function(cache){
+        return headMelPdf().then(function(head){
+          if (head.ok && cache && headMatchesCache(head, cache)){
+            state.notice = "Already the latest mel.pdf beside this page.";
+            renderAll();
+            return null;
+          }
+          return loadSiteMel(cache).then(function(){
+            if (state.doc && state.doc.source === "mel.pdf" && !state.notice){
+              state.notice = "Checked mel.pdf beside this page.";
+              renderAll();
+            }
+          });
+        });
+      }).catch(function(){
+        state.notice = "Could not check for a newer mel.pdf — connection problem?";
+        renderAll();
+      });
+      break;
+    case "replace-toggle": state.replaceOpen = true; state.uploadError = ""; rerenderPreservingScroll(); break;
+    case "delete-toggle": state.confirmDelete = true; rerenderPreservingScroll(); break;
+    case "delete-cancel": state.confirmDelete = false; rerenderPreservingScroll(); break;
+    case "delete-confirm": {
+      var wasSite = state.doc && state.doc.source === "mel.pdf";
+      var fp = state.doc && state.doc.fingerprint;
+      idbClear().then(function(){
+        try { localStorage.removeItem("mel-web-doc-v1:" + fp); } catch(err){}
+        state.doc = null; state.pdf = null; state.pdfBytes = null;
+        state.items = []; state.ecam = []; state.outline = [];
+        state.pageTexts = []; state.pageAta = []; state.itemsByNumber = {}; state.stats = null;
+        state.notice = ""; state.replaceOpen = false; state.confirmDelete = false;
+        state.uploadError = wasSite
+          ? "Local copy deleted. The mel.pdf beside this page will load again on refresh — or upload a PDF below to use it now."
+          : "Local copy deleted.";
+        resetNav();
+        renderAll();
+        window.scrollTo(0, 0);
+      });
+      break;
+    }
+    case "download-html": downloadFile("index.html", SOURCE_HTML, "text/html"); break;
+    case "download-readme": downloadFile("README.md", readmeText(), "text/markdown"); break;
+  }
+});
+document.addEventListener("submit", function(e){
+  var form = e.target.closest ? e.target.closest("[data-form]") : null;
+  if (!form) return;
+  e.preventDefault();
+  var kind = form.getAttribute("data-form");
+  if (kind === "home-search"){
+    var q = $("quickSearch").value.trim();
+    if (!q){
+      var err = $("quickError");
+      err.textContent = "Type an item number, ECAM alert or word to search.";
+      err.hidden = false;
+      return;
+    }
+    navigate({tab:"search", detailStack:[], searchQuery:q});
+  } else if (kind === "search"){
+    var q2 = $("melSearch").value.trim();
+    if (!q2){
+      var err2 = $("searchError");
+      err2.textContent = "Type an item number, ECAM alert or word to search.";
+      err2.hidden = false;
+      return;
+    }
+    navigate({tab:"search", detailStack:[], searchQuery:q2});
+  } else if (kind === "go-page"){
+    var n = parseInt($("goPage").value, 10);
+    $("goPage").value = "";
+    if (isFinite(n)) jumpTo(Math.min(Math.max(1, n), state.doc.pageCount || n));
+  } else if (kind === "saved-meta"){
+    var name = $("docNameInput").value.trim();
+    if (!name){ state.savedError = "Name can't be empty."; rerenderPreservingScroll(); return; }
+    state.savedError = "";
+    state.doc.name = name;
+    state.doc.revision = $("docRevisionInput").value.trim();
+    docPrefs.name = state.doc.name;
+    docPrefs.revision = state.doc.revision;
+    saveDocPrefs();
+    state.notice = "Name & revision saved on this device.";
+    rerenderPreservingScroll();
+  } else if (kind === "upload"){
+    var prefix = form.getAttribute("data-prefix");
+    var file = state.uploadFiles[prefix];
+    if (!file){ state.uploadError = "Choose your MEL PDF first."; rerenderPreservingScroll(); return; }
+    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf"){
+      state.uploadError = "That file is not a PDF."; rerenderPreservingScroll(); return;
+    }
+    var enteredName = $(prefix + "-name").value.trim() || file.name.replace(/\.pdf$/i, "");
+    var enteredRevision = $(prefix + "-revision").value.trim();
+    state.uploadError = "";
+    file.arrayBuffer().then(function(buf){
+      return loadFromBytes(buf, {source:"upload", name:enteredName, revision:enteredRevision},
+        {resetNav:true, enteredName:enteredName, enteredRevision:enteredRevision});
+    }).catch(function(){});
+  }
+});
+function noteChosenFile(prefix, file){
+  if (!file) return;
+  state.uploadFiles[prefix] = file;
+  state.uploadNames = state.uploadNames || {};
+  var nameInput = $(prefix + "-name");
+  if (nameInput && !nameInput.value) nameInput.value = file.name.replace(/\.pdf$/i, "");
+  if (nameInput) state.uploadNames[prefix] = nameInput.value;
+  var section = document.querySelector('[data-upload-prefix="' + prefix + '"]');
+  if (section){
+    var btn = section.querySelector('button[type="submit"]');
+    if (btn) btn.disabled = false;
+    var info = section.querySelector(".file-info");
+    if (!info){
+      info = document.createElement("p");
+      info.className = "mono dim sm file-info";
+      info.style.marginTop = ".25rem";
+      var input = section.querySelector(".file-input");
+      if (input && input.parentNode) input.parentNode.appendChild(info);
+    }
+    info.textContent = file.name + " · " + (file.size / 1048576).toFixed(1) + " MB";
+  }
+}
+document.addEventListener("change", function(e){
+  var prefix = e.target.getAttribute && e.target.getAttribute("data-upload-file");
+  if (prefix) noteChosenFile(prefix, e.target.files && e.target.files[0]);
+});
+document.addEventListener("input", function(e){
+  if (e.target.id === "contentsFilter"){
+    state.contentsFilter = e.target.value;
+    var rows = $("contentsRows");
+    if (rows) rows.innerHTML = contentsRowsHtml();
+  }
+});
+["dragenter", "dragover"].forEach(function(ev){
+  document.addEventListener(ev, function(e){
+    e.preventDefault();
+    var section = document.querySelector(".upload");
+    if (section) section.classList.add("drag");
+  });
+});
+["dragleave", "drop"].forEach(function(ev){
+  document.addEventListener(ev, function(e){
+    e.preventDefault();
+    var section = document.querySelector(".upload");
+    if (section) section.classList.remove("drag");
+  });
+});
+document.addEventListener("drop", function(e){
+  var file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if (!file) return;
+  var prefix = !state.doc ? "main" : state.replaceOpen ? "replace" : null;
+  if (prefix) noteChosenFile(prefix, file);
+});
+$("cancelLoadBtn").addEventListener("click", function(){
+  state.cancelLoad = true;
+  if (state.abortDownload) state.abortDownload.abort();
+});
+var resizeTimer = null;
+window.addEventListener("resize", function(){
+  if (resizeTimer) clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(function(){
+    if (state.doc && view.tab === "read" && !view.detailStack.length && !$("readerView").hidden){
+      renderReaderPage();
+    }
+  }, 250);
 });
 
-/* Exposed for testing/debugging; carries no MEL data. */
-window.MELApp = { parseLines:parseLines, state:state, openItem:openItem, loadPdfData:loadPdfData };
+/* Exposed for testing/debugging; carries no MEL data of its own. */
+window.MELApp = {parseMelPages:parseMelPages, listItems:listItems, searchEcam:searchEcam,
+                 searchPages:searchPages, state:state};
 
-tryAutoLoad();
+init();
 })();
 </script>
 </body>
