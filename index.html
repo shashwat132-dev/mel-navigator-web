@@ -71,8 +71,8 @@ h1,h2,h3,h4,p{margin:0}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;border-top:1px solid var(--border);
   background:var(--surface);
   padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
-.tabbar-inner{max-width:48rem;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
-.tabbar button{padding:.75rem 0;font-size:.875rem;font-weight:600;color:var(--dim)}
+.tabbar-inner{max-width:48rem;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr)}
+.tabbar button{padding:.75rem 0;font-size:.8125rem;font-weight:600;color:var(--dim)}
 .tabbar button.active{color:var(--accent)}
 /* home */
 .view{padding-top:.75rem}
@@ -192,11 +192,8 @@ table.mel td.num{font-size:1.125rem}
 .proc{background:var(--panel);border-radius:.4rem;padding:.1rem .5rem;font-size:.875rem;font-weight:700}
 button.proc{border:1px solid var(--accent);color:var(--accent);background:var(--surface);
   border-radius:999px;padding:.35rem .75rem;font-weight:600}
-.proc-tabs{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:.6rem}
-.proc-tab{border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
-  padding:.55rem .6rem;font-weight:700;font-size:.875rem;line-height:1.3}
-.proc-tab.active{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
-.proc-tab .proc-count{display:block;font-size:.75rem;font-weight:400;opacity:.85}
+span.proc{display:inline-flex;align-items:center;border:1px solid var(--border);
+  color:var(--dim);background:var(--panel);border-radius:999px;padding:.35rem .75rem;font-weight:600}
 .proc-list{margin-top:.5rem}
 .proc-list>li{border-top:1px solid var(--border);content-visibility:auto;contain-intrinsic-size:auto 44px}
 .proc-list>li:first-child{border-top:0}
@@ -207,6 +204,14 @@ button.proc{border:1px solid var(--accent);color:var(--accent);background:var(--
 .proc-card h3{font-size:1.05rem;font-weight:700;line-height:1.3}
 .proc-card .proc-ref{color:var(--accent)}
 .proc-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.75rem}
+.proc-steps-head{margin-top:.85rem;font-size:.875rem;font-weight:700;color:var(--dim)}
+.proc-phase{margin-top:.85rem;padding-top:.6rem;border-top:1px solid var(--border);
+  font-size:.875rem;font-weight:700;letter-spacing:.02em;color:var(--accent)}
+.proc-phase:first-child{margin-top:.4rem;padding-top:0;border-top:0}
+.proc-sub{font-weight:700}
+.proc-note{border:1px solid var(--border);background:var(--panel);border-radius:.5rem;
+  padding:.45rem .6rem;font-size:.9375rem}
+.proc-note strong{color:var(--accent)}
 .proc-nearest{background:var(--amber-bg);border-radius:.5rem}
 .body-lines{margin-top:.6rem;font-size:15px}
 .body-lines p{line-height:1.4;margin-bottom:.4rem}
@@ -425,6 +430,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
     <button type="button" data-act="tab" data-tab="home">Home</button>
     <button type="button" data-act="tab" data-tab="search">Search</button>
     <button type="button" data-act="tab" data-tab="items">Items</button>
+    <button type="button" data-act="tab" data-tab="procedures" aria-label="Operational procedures (o)">Ops</button>
     <button type="button" data-act="tab" data-tab="read">Read</button>
     <button type="button" data-act="tab" data-tab="saved">Saved</button>
   </div>
@@ -989,13 +995,15 @@ function listItems(filter, limit){
   }
   return {items:cards.slice(0, limit), total:cards.length};
 }
-/* ---------- (o)/(m) procedures ----------
-   The PDF bookmarks carry two procedure sections (Operational /
-   Maintenance Procedures), each entry titled like "27-64-02A Spoiler 1
-   or 3". Index them once, sorted by reference, so procedure links open
-   this structured list — landed on the tapped procedure, steps
-   extracted from the page text — instead of dumping the reader on the
-   raw PDF page. The PDF page stays one tap away as Verify. */
+/* ---------- operational (o) procedures ----------
+   The PDF bookmarks carry an Operational Procedures section, each entry
+   titled like "27-64-02A Spoiler 1 or 3". Index it once, sorted by
+   reference, so (o) links open the Ops tab — landed on the tapped
+   procedure, applicability in a dropdown and steps extracted from the
+   page text — instead of dumping the reader on the raw PDF page. The
+   PDF page stays one tap away as Verify. (m) is an AMM reference: it is
+   shown as a plain tag and never navigates. Maintenance entries are
+   still indexed so Contents/Search can tell them apart. */
 var PROC_RE = /^(\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z](?:\([A-Z]\))?)\s+(.+)$/;
 var procIndexCache = null, procIndexSource = null;
 function compareProcRef(a, b){
@@ -1121,7 +1129,7 @@ function procedureText(proc){
       if (!line || isHeaderFooter(line)) continue;
       if (line === proc.ref || line === proc.title) continue;
       if (line.indexOf(proc.ref + " ") === 0 && line.indexOf(proc.title) !== -1) continue;
-      if (/^Ident\.:/.test(line) || /^\d{1,4}$/.test(line)) continue;
+      if (/^\d{1,4}$/.test(line)) continue;
       if (/^(operational|maintenance) procedures$/i.test(line)) continue;
       out.push(line);
       endPage = p;
@@ -1129,8 +1137,28 @@ function procedureText(proc){
     if (proc.nextRef && p === proc.nextPage) break;
     if (out.length > 400) break;
   }
-  return {text:out.slice(0, 400).join("\n"), endPage:endPage,
-          truncated:out.length > 400};
+  /* Applicability ("Applicable to: ALL" or a long registration list
+     wrapped over many lines) and the Ident. line are pulled out of the
+     steps so the card can show applicability as a collapsed dropdown,
+     like effectivity on MEL condition cards. */
+  var applicability = "", ident = "", steps = [], collecting = false;
+  out.forEach(function(line){
+    if (line.indexOf("Applicable to:") === 0){
+      applicability = line.slice("Applicable to:".length).trim();
+      collecting = /,$/.test(applicability);
+      return;
+    }
+    if (/^Ident\.:/.test(line)){ ident = line.slice("Ident.:".length).trim(); return; }
+    if (collecting && /^[A-Z]{2}-[A-Z0-9]{3,}(\s*,\s*[A-Z]{2}-[A-Z0-9]{3,})*\s*,?$/.test(line)){
+      applicability += " " + line;
+      collecting = /,$/.test(line);
+      return;
+    }
+    collecting = false;
+    steps.push(line);
+  });
+  return {text:steps.slice(0, 400).join("\n"), applicability:applicability,
+          ident:ident, endPage:endPage, truncated:steps.length > 400};
 }
 function itemDetail(number){
   var base = number.replace(/(\d)[A-Z]$/, "$1");
@@ -1375,9 +1403,8 @@ function homeHtml(){
       '<button type="button" class="btn" data-act="contents">Contents</button>' +
       '<button type="button" class="btn" data-act="jump" data-page="' + (docPrefs.lastPage || 1) +
         '">Continue · p. ' + num(docPrefs.lastPage || 1) + "</button></div>" +
-    '<div class="grid2">' +
-      '<button type="button" class="btn" data-act="open-procedure" data-kind="o" data-ref="">Operational (o)</button>' +
-      '<button type="button" class="btn" data-act="open-procedure" data-kind="m" data-ref="">Maintenance (m)</button></div>';
+    '<div style="margin-top:.5rem">' +
+      '<button type="button" class="btn btn-block" data-act="open-procedure" data-kind="o" data-ref="">Operational procedures (o) ›</button></div>';
   if (!stats.distinctItems){
     html += '<p class="empty-note" role="status">No MEL items were extracted from this PDF. ' +
       "Check it is the MEL document — Search and Read still work on the page text.</p>";
@@ -1473,19 +1500,21 @@ function itemsHtml(){
 }
 
 /* ---------- item detail ---------- */
-function effectivityHtml(reference, variant){
+function effectivityHtml(reference, variant, label){
+  label = label || "Effectivity";
   var text = (variant.applicability || "").trim();
-  var summary = applicabilitySummary(text);
   var regs = text.match(/VT-[A-Z]{3}/g) || [];
+  var summary = label === "Applicability" && regs.length
+    ? regs.length + " aircraft listed" : applicabilitySummary(text);
   var body;
   if (text === "ALL") body = '<p class="mono" style="margin-top:.4rem;font-size:.875rem;font-weight:700">ALL aircraft</p>';
+  else if (!text) body = '<p class="dim sm" style="margin-top:.4rem">' + label +
+    ' was not extracted — verify on the PDF page.</p>';
   else if (regs.length){
     body = '<ul class="reg-list" aria-label="Applicable aircraft registrations">' +
       regs.map(function(reg){ return '<li class="reg mono">' + esc(reg) + "</li>"; }).join("") + "</ul>";
-  } else if (text){
-    body = '<p class="mono" style="margin-top:.4rem;font-size:13px;overflow-wrap:anywhere">' + esc(text) + "</p>";
   } else {
-    body = '<p class="dim sm" style="margin-top:.4rem">Effectivity was not extracted for this item — verify on the PDF page.</p>';
+    body = '<p class="mono" style="margin-top:.4rem;font-size:13px;overflow-wrap:anywhere">' + esc(text) + "</p>";
   }
   var foot = (variant.section || variant.ident)
     ? '<p class="eff-foot">' +
@@ -1494,11 +1523,11 @@ function effectivityHtml(reference, variant){
     : "";
   return '<div class="eff-wrap">' +
     '<button type="button" class="eff-btn" data-act="eff-toggle" aria-expanded="false" aria-pressed="false" ' +
-      'aria-label="Show effectivity for ' + esc(reference) + (summary ? ": " + esc(summary) : "") + '">' +
-      '<span class="eff-label">Effectivity</span>' +
+      'aria-label="Show ' + label.toLowerCase() + ' for ' + esc(reference) + (summary ? ": " + esc(summary) : "") + '">' +
+      '<span class="eff-label">' + label + '</span>' +
       '<span class="eff-summary mono truncate">' + esc(summary || "see PDF page") + "</span>" +
       '<span class="eff-chev" aria-hidden="true">▾</span></button>' +
-    '<div class="eff-note" role="note" aria-label="Effectivity for ' + esc(reference) + '">' +
+    '<div class="eff-note" role="note" aria-label="' + label + ' for ' + esc(reference) + '">' +
       '<div class="eff-note-head"><p>Applicable to' +
         (regs.length ? ' <span class="dim" style="font-weight:600">· ' + regs.length + " aircraft</span>" : "") +
         '</p><button type="button" class="eff-close" data-act="eff-close" aria-label="Close effectivity note">×</button></div>' +
@@ -1639,9 +1668,8 @@ function detailHtml(number){
           (c.hasO ? '<button type="button" class="proc mono" data-act="open-procedure" data-kind="o" data-ref="' +
             esc(c.ref) + '" aria-label="Open operational procedure (o) for ' + esc(c.ref) +
             '">(o) operational procedure ›</button>' : "") +
-          (c.hasM ? '<button type="button" class="proc mono" data-act="open-procedure" data-kind="m" data-ref="' +
-            esc(c.ref) + '" aria-label="Open maintenance procedure (m) for ' + esc(c.ref) +
-            '">(m) maintenance procedure ›</button>' : "") + "</p>"
+          (c.hasM ? '<span class="proc mono" title="Maintenance procedure — AMM reference">' +
+            "(m) maintenance procedure · AMM ref</span>" : "") + "</p>"
         : "") +
       extractedLinesHtml(c.body) +
       (c.refs ? '<div class="refs"><h4>Reference(s)</h4>' + extractedLinesHtml(c.refs) + "</div>" : "") +
@@ -1665,7 +1693,7 @@ function detailHtml(number){
     html += '<h3 class="sec" style="margin-top:1.25rem">ECAM alerts referring here</h3>' +
       '<ul class="cards">' + data.ecam.map(function(e){ return ecamCardHtml(e); }).join("") + "</ul>";
   }
-  [["o", "Operational procedures (o)"], ["m", "Maintenance procedures (m)"]].forEach(function(pair){
+  [["o", "Operational procedures (o)"]].forEach(function(pair){
     var list = data.procedures[pair[0]];
     if (!list.length) return;
     html += '<h3 class="sec" style="margin-top:1.25rem">' + pair[1] + '</h3><ul class="rows">' +
@@ -1682,43 +1710,75 @@ function detailHtml(number){
   return html + "</section>";
 }
 
-/* ---------- procedures tab (sorted by reference) ---------- */
+/* ---------- Ops tab: operational procedures, sorted by reference ---------- */
+function procedureStepsHtml(text){
+  /* Phase headings (FLIGHT PREPARATION/LIMITATIONS, AFTER ENGINE
+     START…), numbered/bulleted steps and Note:/Caution: lines get their
+     own styling; wrapped continuation lines are joined back onto the
+     step they belong to. */
+  var blocks = [];
+  function isPhase(line){
+    return line.length >= 4 && line.length <= 60 && !/\d/.test(line) &&
+      !/[.!?]$/.test(line) && /[A-Z]/.test(line) && line === line.toUpperCase() &&
+      /^[A-Z][A-Z /&()+\-–—:']+$/.test(line);
+  }
+  function startsBlock(line){
+    return isPhase(line) || /^\d+[.)]\s/.test(line) || /^[a-z][.)]\s/.test(line) ||
+      /^[‐\-–•·]\s/.test(line) || /^(Note|Caution|Warning)\s*:/i.test(line) ||
+      (/:$/.test(line) && line.length <= 70);
+  }
+  text.split("\n").forEach(function(raw){
+    var line = raw.replace(/^[\uE000-\uF8FF]\s*/, "").trim();
+    if (!line) return;
+    var prev = blocks[blocks.length - 1];
+    var continuation = prev && !isPhase(prev) && !startsBlock(line) &&
+      (/^[a-z]/.test(line) || /[,;:("“]$/.test(prev) ||
+       /\b(and|or|the|of|to|with|for|in|on|a|an)$/i.test(prev) ||
+       (prev.split('"').length % 2 === 0));
+    if (continuation) blocks[blocks.length - 1] = prev + " " + line;
+    else blocks.push(line);
+  });
+  return '<div class="body-lines">' + blocks.map(function(line){
+    var m;
+    if (isPhase(line)) return '<h4 class="proc-phase">' + esc(line) + "</h4>";
+    if ((m = /^(Note|Caution|Warning)\s*:\s*(.*)$/i.exec(line)))
+      return '<p class="proc-note"><strong>' + esc(m[1]) + ":</strong> " + esc(m[2]) + "</p>";
+    if ((m = /^(\d+[.)]|[a-z][.)])\s+(.*)$/.exec(line)))
+      return '<p class="proviso"><span class="proviso-n mono">' + esc(m[1]) +
+        "</span><span>" + esc(m[2]) + "</span></p>";
+    if ((m = /^[‐\-–•·]\s+(.*)$/.exec(line)))
+      return '<p class="proviso"><span class="proviso-n" aria-hidden="true">•</span><span>' +
+        esc(m[1]) + "</span></p>";
+    if (/:$/.test(line) && line.length <= 70)
+      return '<p class="proc-sub">' + esc(line) + "</p>";
+    return "<p>" + esc(line) + "</p>";
+  }).join("") + "</div>";
+}
 function proceduresHtml(){
-  var kind = view.procKind === "m" ? "m" : "o";
   var index = procedureIndex();
-  var list = index[kind];
-  var selected = view.procRef ? findProcedure(kind, view.procRef, view.procPage) : null;
-  var label = kind === "o" ? "Operational procedures" : "Maintenance procedures";
+  var list = index.o;
+  var selected = view.procRef ? findProcedure("o", view.procRef, view.procPage) : null;
   var html = '<section class="view"><h2 style="font-size:1rem;font-weight:700">' +
-    label + ' <span class="mono">(' + kind + ")</span></h2>" +
-    '<p class="dim sm" style="margin-top:.1rem">Sorted by item reference — tap one to read ' +
-    "its extracted steps here. The PDF page stays one tap away as Verify.</p>" +
-    '<div class="proc-tabs" role="group" aria-label="Procedure type">' +
-    [["o", "Operational (o)"], ["m", "Maintenance (m)"]].map(function(pair){
-      var active = pair[0] === kind;
-      return '<button type="button" class="proc-tab' + (active ? " active" : "") +
-        '" data-act="procedure-kind" data-kind="' + pair[0] + '" aria-pressed="' + active +
-        '" aria-label="Show ' + pair[1] + ' procedures, ' + num(index[pair[0]].length) +
-        ' listed">' + pair[1] + '<span class="proc-count mono">' +
-        num(index[pair[0]].length) + " procedures</span></button>";
-    }).join("") + "</div>";
+    'Operational procedures <span class="mono">(o)</span></h2>' +
+    '<p class="dim sm" style="margin-top:.1rem">' + num(list.length) +
+    " procedures, sorted by item reference — tap one to read it here.</p>";
   if (!list.length){
-    html += '<p class="empty-note" role="status">No ' + label.toLowerCase() +
-      " were extracted from this PDF's contents. " +
+    html += '<p class="empty-note" role="status">No operational procedures ' +
+      "were extracted from this PDF's contents. " +
       (view.procRef ? "Procedure <span class=\"mono\">" + esc(view.procRef) +
         "</span> may still be in the PDF — " : "") +
       "check the source document.</p>";
-    if (index.sectionPage[kind]){
+    if (index.sectionPage.o){
       html += '<div class="proc-actions"><button type="button" class="verify-btn mono" ' +
-        'data-act="jump" data-page="' + index.sectionPage[kind] +
-        '" aria-label="Verify in PDF, ' + label + " start on page " +
-        index.sectionPage[kind] + '">Verify · PDF p. ' + num(index.sectionPage[kind]) +
+        'data-act="jump" data-page="' + index.sectionPage.o +
+        '" aria-label="Verify in PDF, operational procedures start on page ' +
+        index.sectionPage.o + '">Verify · PDF p. ' + num(index.sectionPage.o) +
         "</button></div>";
     }
     return html + "</section>";
   }
   if (view.procRef && !selected){
-    html += '<p class="focus-note" role="status">No (' + kind + ") procedure for " +
+    html += '<p class="focus-note" role="status">No (o) procedure for ' +
       '<strong class="mono">' + esc(view.procRef) + "</strong> was extracted — " +
       "the sorted list below is positioned at the nearest reference; " +
       "verify in the PDF.</p>";
@@ -1730,18 +1790,24 @@ function proceduresHtml(){
     }
     if (!nearestRef) nearestRef = list[list.length - 1].ref;
   }
-  html += '<ul class="proc-list" aria-label="' + label + ', sorted by reference">' +
+  html += '<ul class="proc-list" aria-label="Operational procedures, sorted by reference">' +
     list.map(function(proc){
       var isSelected = selected && proc.ref === selected.ref && proc.page === selected.page;
       if (isSelected){
         var extracted = procedureText(proc);
         var itemBase = proc.ref.replace(/\([A-Z]\)$/, "").replace(/(\d)[A-Z]$/, "$1");
         return '<li class="proc-open"><article class="proc-card" id="selectedProc" ' +
-          'aria-label="(' + kind + ") procedure " + esc(proc.ref) + " " + esc(proc.title) + '">' +
+          'aria-label="Operational procedure ' + esc(proc.ref) + " " + esc(proc.title) + '">' +
           '<h3><span class="proc-ref mono">' + esc(proc.ref) + "</span> " +
-          esc(proc.title) + ' <span class="tag mono">(' + kind + ")</span></h3>" +
+          esc(proc.title) + ' <span class="tag mono">(o)</span></h3>' +
+          (extracted.applicability
+            ? effectivityHtml(proc.ref,
+                {applicability:extracted.applicability, ident:extracted.ident},
+                "Applicability")
+            : "") +
           (extracted.text
-            ? extractedLinesHtml(extracted.text) +
+            ? '<h4 class="proc-steps-head">Procedure</h4>' +
+              procedureStepsHtml(extracted.text) +
               (extracted.truncated
                 ? '<p class="dim sm" style="margin-top:.5rem">Extracted text truncated — ' +
                   "read the rest on the PDF page.</p>" : "")
@@ -1760,9 +1826,9 @@ function proceduresHtml(){
       }
       var isNearest = proc.ref === nearestRef;
       return "<li" + (isNearest ? ' id="selectedProc" class="proc-nearest"' : "") + ">" +
-        '<button type="button" class="row-btn" data-act="open-procedure" data-kind="' +
-        kind + '" data-ref="' + esc(proc.ref) + '" data-page="' + proc.page +
-        '" aria-label="Open (' + kind + ") procedure " + esc(proc.ref) + " " +
+        '<button type="button" class="row-btn" data-act="open-procedure" data-kind="o"' +
+        ' data-ref="' + esc(proc.ref) + '" data-page="' + proc.page +
+        '" aria-label="Open operational procedure ' + esc(proc.ref) + " " +
         esc(proc.title) + '">' +
         '<span class="mono row-num">' + esc(proc.ref) + "</span>" +
         '<span class="row-title">' + esc(proc.title) + "</span>" +
@@ -1954,7 +2020,7 @@ function searchHtml(){
   html += section("contents", "In contents", "", counts.contents
     ? limited(results.outlineHits.map(function(h){
         var proc = h.idx !== undefined ? procedureIndex().byOutlineIdx[h.idx] : null;
-        if (proc){
+        if (proc && proc.kind === "o"){
           return '<li><button type="button" class="row-btn" data-act="open-procedure" data-kind="' +
             proc.kind + '" data-ref="' + esc(proc.ref) + '" data-page="' + proc.page +
             '" aria-label="Open (' + proc.kind + ") procedure " + esc(proc.ref) + " " +
@@ -1965,7 +2031,8 @@ function searchHtml(){
             '<span class="mono row-page">p. ' + num(h.page) + " ›</span></button></li>";
         }
         return '<li><button type="button" class="row-btn" data-act="jump" data-page="' + h.page + '">' +
-          '<span class="row-title">' + esc(h.title) + "</span>" +
+          '<span class="row-title">' + esc(h.title) +
+          (proc ? ' <span class="tag mono">(m)</span>' : "") + "</span>" +
           '<span class="mono row-page">p. ' + num(h.page) + "</span></button></li>";
       }), 10, "contents entries", "rows")
     : '<p class="empty-note">No contents entries match.</p>');
@@ -2155,7 +2222,7 @@ function loadNav(){
         itemsLimit:typeof e.itemsLimit === "number" && e.itemsLimit > 0 ? e.itemsLimit : 60,
         searchQuery:typeof e.searchQuery === "string" ? e.searchQuery : "",
         page:typeof e.page === "number" && e.page >= 1 ? e.page : 1,
-        procKind:e.procKind === "m" ? "m" : "o",
+        procKind:"o",
         procRef:typeof e.procRef === "string" ? e.procRef : "",
         procPage:typeof e.procPage === "number" && e.procPage >= 1 ? e.procPage : 0,
         scrollY:typeof e.scrollY === "number" && e.scrollY >= 0 ? e.scrollY : 0
@@ -2186,9 +2253,7 @@ function viewLabel(v){
     case "saved": return "Saved";
     case "contents": return "Contents";
     case "procedures":
-      return "(" + (v.procKind === "m" ? "m" : "o") + ") " +
-        (v.procRef ? "procedure " + v.procRef
-                   : (v.procKind === "m" ? "Maintenance" : "Operational") + " procedures");
+      return v.procRef ? "(o) procedure " + v.procRef : "Operational procedures";
   }
   return "Home";
 }
@@ -2196,7 +2261,7 @@ function applyEntry(entry, restoreScroll){
   view = {tab:entry.tab, detailStack:entry.detailStack.slice(),
           itemsFilter:Object.assign({}, entry.itemsFilter), itemsLimit:entry.itemsLimit,
           searchQuery:entry.searchQuery, page:entry.page,
-          procKind:entry.procKind || "o", procRef:entry.procRef || "",
+          procKind:"o", procRef:entry.procRef || "",
           procPage:entry.procPage || 0};
   renderAll();
   if (restoreScroll){
@@ -2291,10 +2356,12 @@ function jumpTo(page){
   navigate({tab:"read", detailStack:[], page:clampPage(page)});
 }
 function openProcedure(kind, ref, page){
-  /* Land in the sorted procedures tab on this procedure, expanded —
-     not on the raw PDF page. Back returns to wherever you tapped. */
+  /* (o) only: land in the Ops tab on this procedure, expanded — not on
+     the raw PDF page. Back returns to wherever you tapped. (m) is an
+     AMM reference and is never a link. */
+  if (kind === "m") return;
   state.pendingProcScroll = true;
-  navigate({tab:"procedures", detailStack:[], procKind:kind === "m" ? "m" : "o",
+  navigate({tab:"procedures", detailStack:[], procKind:"o",
             procRef:ref || "", procPage:page || 0});
 }
 function showItems(filter){
@@ -2910,7 +2977,7 @@ function init(){
   view = {tab:entry.tab, detailStack:entry.detailStack.slice(),
           itemsFilter:Object.assign({}, entry.itemsFilter), itemsLimit:entry.itemsLimit,
           searchQuery:entry.searchQuery, page:entry.page,
-          procKind:entry.procKind || "o", procRef:entry.procRef || "",
+          procKind:"o", procRef:entry.procRef || "",
           procPage:entry.procPage || 0};
   if (browserSynced){
     try { window.history.replaceState({melNavIndex:navIndex}, ""); }
@@ -2972,9 +3039,10 @@ function readmeText(){
     "  tap-to-show effectivity note, and a copyable tech-log line",
     "  (`MEL 28-07-01-05A Cat C`).",
     "- Contents as the PDF's own bookmark tree (dropdowns, filter, page chips).",
-    "- (o)/(m) procedure links open a procedures tab sorted by reference,",
-    "  landed on that procedure with its extracted steps; the PDF page is",
-    "  one tap away as Verify.",
+    "- (o) operational procedure links open the Ops tab sorted by reference,",
+    "  landed on that procedure with applicability in a dropdown and its",
+    "  extracted steps below; the PDF page is one tap away as Verify.",
+    "  (m) is shown as a plain AMM-reference tag and does not navigate.",
     "- Items filtered by ATA / category / placard / (o) / (m) / favourites.",
     "- ECAM alert search, including by the MEL item number an alert refers to.",
     "  A reference with a condition letter (`21-52-01H`) opens that condition",
@@ -3058,15 +3126,18 @@ document.addEventListener("click", function(e){
   switch (act){
     case "back": goBack(); break;
     case "notice-dismiss": state.notice = ""; renderAll(); break;
-    case "tab": navigate({tab:el.getAttribute("data-tab"), detailStack:[]}); break;
+    case "tab": {
+      var tab = el.getAttribute("data-tab");
+      if (tab === "procedures")
+        navigate({tab:tab, detailStack:[], procKind:"o", procRef:"", procPage:0});
+      else navigate({tab:tab, detailStack:[]});
+      break;
+    }
     case "contents": navigate({tab:"contents", detailStack:[]}); break;
     case "open-item": openItem(el.getAttribute("data-number")); break;
     case "open-procedure":
       openProcedure(el.getAttribute("data-kind"), el.getAttribute("data-ref"),
                     +el.getAttribute("data-page") || 0);
-      break;
-    case "procedure-kind":
-      openProcedure(el.getAttribute("data-kind"), view.procRef, 0);
       break;
     case "jump": jumpTo(+el.getAttribute("data-page")); break;
     case "show-items":
@@ -3150,7 +3221,8 @@ document.addEventListener("click", function(e){
       var node = findContentsNode(+el.getAttribute("data-id"));
       if (!node) break;
       var proc = procedureIndex().byOutlineIdx[node.id];
-      if (proc){ openProcedure(proc.kind, proc.ref, proc.page); break; }
+      if (proc && proc.kind === "o"){ openProcedure(proc.kind, proc.ref, proc.page); break; }
+      if (proc){ jumpTo(node.page); break; }
       if (node.children.length){ jumpTo(node.page); break; }
       var m = node.inMelItems ? node.title.match(/^(\d{2}-\d{2}-\d{2}(?:-\d{2})?)\b/) : null;
       if (m) openItem(m[1]); else jumpTo(node.page);
