@@ -111,6 +111,8 @@ details.ata-filter>summary{cursor:pointer;list-style:none;font-size:.875rem;font
   display:flex;align-items:center}
 details.ata-filter>summary::-webkit-details-marker{display:none}
 .clear-filters{margin-top:.5rem;font-size:.875rem;font-weight:600;color:var(--accent);text-decoration:underline}
+.did-you-mean{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-top:.7rem;font-weight:600}
+.did-you-mean .chip{border-color:var(--accent);color:var(--accent);padding:.45rem .85rem;font-size:.9375rem}
 .cards{margin-top:.6rem;display:flex;flex-direction:column;gap:.5rem}
 .item-card{border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);padding:.6rem .75rem}
 .item-top{display:flex;align-items:flex-start;gap:.5rem}
@@ -1410,6 +1412,196 @@ function searchEcam(query){
   scored.sort(function(a, b){ return a.phrase - b.phrase || a.span - b.span; });
   return scored.slice(0, 80).map(function(s){ return s.e; });
 }
+/* ---------- spelling-tolerant fallback ----------
+   Exact search always wins: this only runs when a search found nothing
+   anywhere, so exact results are never silently replaced. It then
+   offers "Did you mean …?" corrections — common MEL abbreviations
+   (ctrl/control → ctl, temperature → temp, electric → elec) plus
+   near-miss spellings measured against the words actually used in
+   item titles, ECAM alerts and contents entries. A correction is only
+   suggested once it is verified to return results. */
+var SEARCH_SYNONYMS = {
+  ctrl:"ctl", cntl:"ctl", control:"ctl", controls:"ctl", controlling:"ctl",
+  temperature:"temp",
+  electric:"elec", electrical:"elec", electricity:"elec",
+  hydraulic:"hyd", hydraulics:"hyd",
+  pneumatic:"pneu", pneumatics:"pneu",
+  pressure:"press", generator:"gen", engine:"eng", engines:"eng",
+  conditioning:"cond", conditioner:"cond", aircon:"air cond",
+  airconditioning:"air cond",
+  maintenance:"maint", msg:"message",
+  flight:"flt", flt:"flight", landing:"ldg", ldg:"landing",
+  brake:"brk", brakes:"brk", braking:"brk",
+  autobrake:"auto brk", autobrakes:"auto brk",
+  overheat:"ovht", overheating:"ovht",
+  detection:"det", detector:"det", detectors:"det",
+  indication:"ind", indicator:"ind", indicators:"ind",
+  switch:"sw", switches:"sw", pushbutton:"pb", pushbuttons:"pb",
+  system:"sys", systems:"sys", quantity:"qty", level:"lvl",
+  position:"pos", sensor:"sens", sensors:"sens",
+  battery:"batt", batteries:"batt", emergency:"emerg",
+  ventilation:"vent", recirculation:"recirc",
+  isolation:"isol", isolating:"isol", available:"avail",
+  inoperative:"inop", failure:"fail", failures:"fail",
+  regulator:"regul", regulation:"regul", regulating:"regul",
+  lavatory:"lav", toilet:"lav", toilets:"lav", oxygen:"oxy",
+  passenger:"pax", passengers:"pax", ignition:"ign",
+  lights:"light", lighting:"light",
+  extinguisher:"extg", extinguishers:"extg",
+  external:"ext", power:"pwr", pwr:"power",
+  windscreen:"windshield", windshield:"windscreen",
+  antiskid:"anti skid", antiice:"anti ice", crossfeed:"x feed",
+  shutoff:"shut off", cutoff:"cut off", takeoff:"take off",
+  goaround:"go around", windshear:"wind shear",
+  altitude:"alt", warning:"warn", leakage:"leak", vibration:"vib",
+  cooling:"cool", heating:"heat", stabilizer:"stab", stabiliser:"stab",
+  doors:"door", valves:"valve", pumps:"pump", wipers:"wiper"
+};
+var searchVocabCache = null, searchVocabSource = null;
+function searchVocabulary(){
+  if (searchVocabCache && searchVocabSource === state.items) return searchVocabCache;
+  var seen = {}, words = [];
+  function add(text){
+    searchTokens(text).forEach(function(w){
+      if (/^[a-z]{3,}$/.test(w) && !seen[w]){ seen[w] = 1; words.push(w); }
+    });
+  }
+  state.items.forEach(function(it){
+    add(it.title); add(it.sectionTitle);
+    it.conditions.forEach(function(c){ add(c.title); });
+  });
+  state.ecam.forEach(function(e){ add(e.alert); });
+  state.outline.forEach(function(o){ add(o.title); });
+  Object.keys(SEARCH_SYNONYMS).forEach(function(k){
+    add(k); add(SEARCH_SYNONYMS[k]);
+  });
+  searchVocabCache = words;
+  searchVocabSource = state.items;
+  return words;
+}
+/* Damerau–Levenshtein (adjacent transposition counts as one edit, so
+   "pupm" → "pump"), capped: anything past the cap reports cap + 1. */
+function editDistance(a, b, cap){
+  var la = a.length, lb = b.length, i, j;
+  if (Math.abs(la - lb) > cap) return cap + 1;
+  var prev2 = null, prev = [], cur = [];
+  for (j = 0; j <= lb; j++) prev[j] = j;
+  for (i = 1; i <= la; i++){
+    cur[0] = i;
+    var rowMin = cur[0];
+    for (j = 1; j <= lb; j++){
+      var cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+      if (i > 1 && j > 1 && prev2 &&
+          a.charAt(i - 1) === b.charAt(j - 2) &&
+          a.charAt(i - 2) === b.charAt(j - 1))
+        cur[j] = Math.min(cur[j], prev2[j - 2] + 1);
+      if (cur[j] < rowMin) rowMin = cur[j];
+    }
+    if (rowMin > cap) return cap + 1;
+    prev2 = prev; prev = cur; cur = [];
+  }
+  return prev[lb];
+}
+function isSubsequence(needle, hay){
+  var at = 0;
+  for (var i = 0; i < hay.length && at < needle.length; i++)
+    if (hay.charAt(i) === needle.charAt(at)) at++;
+  return at === needle.length;
+}
+function tokenCorrections(token){
+  var out = [];
+  function push(word, cost){
+    if (!word || word === token) return;
+    for (var i = 0; i < out.length; i++){
+      if (out[i].word === word){
+        if (cost < out[i].cost) out[i].cost = cost;
+        return;
+      }
+    }
+    out.push({word:word, cost:cost});
+  }
+  if (SEARCH_SYNONYMS[token]) push(SEARCH_SYNONYMS[token], 0);
+  if (token.length < 3 || /^\d+$/.test(token)) return out;
+  var cap = token.length <= 4 ? 1 : token.length <= 10 ? 2 : 3;
+  searchVocabulary().forEach(function(word){
+    if (Math.abs(word.length - token.length) > cap &&
+        Math.abs(word.length - token.length) > 2) return;
+    /* Short words need the same first letter, or every 3-letter
+       abbreviation looks like a typo of every other. */
+    if (token.length <= 4 && word.charAt(0) !== token.charAt(0)) return;
+    var d = editDistance(token, word, cap);
+    if (d <= cap){
+      push(word, d);
+      /* A near-miss of a word with a MEL abbreviation suggests the
+         abbreviation too: "hydraulik" → hydraulic → hyd. */
+      if (SEARCH_SYNONYMS[word]) push(SEARCH_SYNONYMS[word], d + 0.25);
+    } else if (Math.abs(word.length - token.length) <= 2 &&
+               (isSubsequence(word, token) || isSubsequence(token, word))){
+      /* Dropped/extra letters keeping the rest in order:
+         "brke" → brk, "ctrl" → ctl. */
+      push(word, Math.abs(word.length - token.length) + 0.5);
+    }
+  });
+  out.sort(function(a, b){
+    return a.cost - b.cost ||
+      Math.abs(a.word.length - token.length) - Math.abs(b.word.length - token.length);
+  });
+  return out.slice(0, 6);
+}
+function fuzzySuggestions(query){
+  var q = String(query || "").trim().toLowerCase();
+  /* Item numbers and ATA chapters keep exact matching — never guess. */
+  if (!q || isNumberQuery(q) || /^\d{2}-?$/.test(q)) return [];
+  var tokens = searchTokens(q);
+  if (!tokens.length || tokens.every(function(t){ return /^\d+$/.test(t); })) return [];
+  var perToken = tokens.map(tokenCorrections);
+  var candidates = {};
+  function addCandidate(words, cost){
+    var cand = words.join(" ");
+    if (cand === tokens.join(" ")) return;
+    if (!(cand in candidates) || cost < candidates[cand]) candidates[cand] = cost;
+  }
+  /* All known abbreviations at once: "temperature control" → "temp ctl". */
+  addCandidate(tokens.map(function(t, i){
+    return perToken[i].length && perToken[i][0].cost === 0 ? perToken[i][0].word : t;
+  }), 0);
+  /* Best correction of every word at once, for two typos in one search. */
+  addCandidate(tokens.map(function(t, i){
+    return perToken[i].length ? perToken[i][0].word : t;
+  }), perToken.reduce(function(sum, list){
+    return sum + (list.length ? list[0].cost : 0);
+  }, 0));
+  /* One word corrected at a time, the rest left as typed. */
+  tokens.forEach(function(t, i){
+    perToken[i].slice(0, 4).forEach(function(c){
+      var words = tokens.slice();
+      words[i] = c.word;
+      addCandidate(words, c.cost);
+    });
+  });
+  /* Verify cheapest candidates first; only suggest ones that actually
+     return something. */
+  var ordered = Object.keys(candidates).sort(function(a, b){
+    return candidates[a] - candidates[b];
+  }).slice(0, 8);
+  var scored = [];
+  ordered.forEach(function(cand){
+    var candTokens = searchTokens(cand);
+    var items = listItems(Object.assign({}, EMPTY_FILTER, {query:cand}), 1).total;
+    var ecam = searchEcam(cand).length;
+    var contents = 0;
+    state.outline.forEach(function(o){
+      if (textMatchesQuery(o.title.toLowerCase(), cand, candTokens)) contents++;
+    });
+    var hits = items + ecam + contents;
+    if (hits > 0)
+      scored.push({query:cand, cost:candidates[cand], hits:hits,
+                   score:candidates[cand] - Math.min(hits, 50) / 100});
+  });
+  scored.sort(function(a, b){ return a.score - b.score || b.hits - a.hits; });
+  return scored.slice(0, 3);
+}
 function itemsOnPage(page){
   var seen = {}, out = [];
   for (var i = 0; i < state.items.length && out.length < 12; i++){
@@ -1560,7 +1752,8 @@ function homeHtml(){
        contents list until cleared (Clear search, or tap Home). */
     html += '<p class="dim sm" style="margin-top:.5rem">Item, ECAM alert or word — one search. ' +
       '<span class="mono">21-</span> = ATA 21 only. Every word must appear, in any order — ' +
-      '<span class="mono">pack regul</span> finds “AIR PACK 1(2) REGUL FAULT”.</p>' +
+      '<span class="mono">pack regul</span> finds “AIR PACK 1(2) REGUL FAULT”. ' +
+      'Near-miss spelling gets a “did you mean” — <span class="mono">temp ctrl</span> → TEMP CTL.</p>' +
       '<button type="button" class="clear-filters" data-act="clear-search">Clear search</button>' +
       searchResultsHtml(submitted);
     return html + verifyBanner + "</section>";
@@ -2169,7 +2362,7 @@ function findContentsNode(id){
 }
 
 /* ---------- search results (shown on Home) ---------- */
-function searchResultsHtml(submitted){
+function searchResultsHtml(submitted, allowFuzzy){
   var html = "";
   if (!submitted) return html;
 
@@ -2185,6 +2378,26 @@ function searchResultsHtml(submitted){
   var counts = {items:itemResults.total, ecam:ecamResults.length,
                 contents:results.outlineHits.length, pages:results.pageHits.length};
   if (!counts.items && !counts.ecam && !counts.contents && !counts.pages){
+    /* Nothing exact: offer verified near-miss corrections instead of a
+       dead end ("temp ctrl" → "temp ctl"). Exact results above are
+       never replaced — this branch only runs when there are none. */
+    if (allowFuzzy !== false){
+      var suggestions = fuzzySuggestions(submitted);
+      if (suggestions.length){
+        var top = suggestions[0];
+        return html +
+          '<p class="empty-note" style="margin-top:1rem">No exact matches for “' +
+            esc(submitted) + '”.</p>' +
+          '<p class="did-you-mean"><span>Did you mean</span>' +
+          suggestions.map(function(s){
+            return '<button type="button" class="chip" data-act="search-suggestion" ' +
+              'data-query="' + esc(s.query) + '" aria-label="Search for ' +
+              esc(s.query) + ' instead">“' + esc(s.query) + '”</button>';
+          }).join("") + "<span>?</span></p>" +
+          '<h2 class="sec">Close matches · “' + esc(top.query) + '”</h2>' +
+          searchResultsHtml(top.query, false);
+      }
+    }
     return html + '<p class="empty-note" style="margin-top:1rem">No matches. ' +
       "Try a shorter term or the item number.</p>";
   }
@@ -3264,6 +3477,10 @@ document.addEventListener("click", function(e){
     }
     case "contents": navigate({tab:"contents", detailStack:[]}); break;
     case "clear-search": navigate({tab:"home", detailStack:[], searchQuery:""}); break;
+    case "search-suggestion":
+      navigate({tab:"home", detailStack:[],
+                searchQuery:el.getAttribute("data-query") || ""});
+      break;
     case "open-item": openItem(el.getAttribute("data-number")); break;
     case "open-procedure":
       openProcedure(el.getAttribute("data-kind"), el.getAttribute("data-ref"),
