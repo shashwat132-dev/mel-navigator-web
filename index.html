@@ -617,10 +617,14 @@ var state = {
   notice:"", uploadError:"", loading:false, cancelLoad:false, abortDownload:null,
   contentsFilter:"", itemsBrowseOpen:false, detailNumber:"", detailVariant:0, detailFocusKey:"", pendingCondScroll:"",
   /* Scoped contents lists: session-only mode/filter/expansion, like the
-     Home contents tree — both start as a collapsed chapter list. */
+     Home contents tree — both start as a collapsed chapter list. In
+     MEL Items the expansion map is tri-state: 1 = opened by hand,
+     0 = collapsed by hand while a filter is on (filtered branches
+     start expanded), absent = whichever default applies. */
   opsListMode:"contents",
   itemsContentsFilter:"", opsContentsFilter:"",
   itemsContentsExpanded:{}, opsContentsExpanded:{},
+  itemsContentsFilterSig:null,
   pendingProcScroll:false, procVariant:0, procVariantKey:"",
   zoom:1, bookmarkFormOpen:false, bookmarkLabel:"", bookmarkNote:"",
   replaceOpen:false, confirmDelete:false, savedError:"",
@@ -2429,7 +2433,8 @@ function itemsHtml(){
      text filter in the contents list itself) narrow the contents tree
      in place. There is no separate all-items view. A filter arriving
      from elsewhere (Cat tile, ATA) lands here already applied, with
-     the matching branches expanded. */
+     the matching branches expanded — and still collapsible, chapter
+     and section dropdowns included. */
   if (filter.query){
     html += '<button type="button" class="chip" style="margin-top:.5rem;border-color:var(--accent);color:var(--accent)" ' +
       'data-act="filter" data-key="query" data-value="" aria-label="Clear search filter ' + esc(filter.query) +
@@ -3602,9 +3607,12 @@ function findContentsNode(id){
    same way as the Home contents tree: ATA chapters collapsed until
    tapped, and in MEL Items each chapter opens to its sections (e.g.
    21-52), themselves collapsed until tapped, with the items as leaves
-   under them. A filter expands the matching branches. Built from the
-   extracted items/procedures themselves, so the counts are the tab's
-   own counts even when the PDF bookmarks are flat or missing. */
+   under them. In MEL Items a filter expands the matching branches by
+   default, but chapters and sections stay dropdowns — each can be
+   collapsed (and Expand all / Collapse stay available) without
+   clearing the filter. Built from the extracted items/procedures
+   themselves, so the counts are the tab's own counts even when the
+   PDF bookmarks are flat or missing. */
 function modeToggleHtml(scope, mode, options){
   return '<div class="mode-toggle" role="group" aria-label="' +
     (scope === "items" ? "MEL items view" : "Operational procedures view") + '">' +
@@ -3656,38 +3664,69 @@ function scopedSectionKey(entry){
   return entry.section && entry.section.slice(0, 2) === entry.ata
     ? entry.section : entry.ref.slice(0, 5);
 }
-function scopedContentsRowsHtml(scope, forceRef){
+/* The active filter for a scoped contents list: its text box, plus —
+   in MEL Items — the chip filters (Cat / ATA / favourites / placard /
+   (o)/(m)), which narrow the contents tree itself. */
+function scopedFilterContext(scope){
   var isItems = scope === "items";
-  var noun = isItems ? "item" : "procedure";
-  var entries = scopedContentsEntries(scope);
   var queryRaw = isItems ? state.itemsContentsFilter : state.opsContentsFilter;
   var query = queryRaw.trim().toLowerCase();
-  var tokens = searchTokens(query);
-  var expandedMap = isItems ? state.itemsContentsExpanded : state.opsContentsExpanded;
-  /* MEL Items chip filters (Cat / ATA / favourites / placard / (o)/(m))
-     narrow the contents tree itself, like the text filter does. */
   var chip = isItems ? view.itemsFilter : EMPTY_FILTER;
   var chipActive = isItems && !!(chip.ata || chip.category || chip.query ||
     chip.favouritesOnly || chip.placardOnly || chip.procedure);
-  var filtering = !!(query || chipActive);
+  return {isItems:isItems, queryRaw:queryRaw, query:query,
+    tokens:searchTokens(query), chip:chip, chipActive:chipActive,
+    filtering:!!(query || chipActive)};
+}
+function scopedEntryMatches(ctx, entry){
+  if (ctx.query){
+    var hay = (entry.ref + " " + entry.title + " " + entry.ata + " " +
+      (ATA_LABEL[entry.ata] || "") + " " + entry.section + " " +
+      entry.sectionTitle).toLowerCase();
+    if (!textMatchesQuery(hay, ctx.query, ctx.tokens)) return false;
+  }
+  if (ctx.chipActive){
+    var chip = ctx.chip;
+    if (chip.ata && entry.ata !== chip.ata) return false;
+    if (chip.category && !(entry.categories && entry.categories[chip.category])) return false;
+    if (chip.favouritesOnly && !isFav(entry.ref)) return false;
+    if (chip.placardOnly && !entry.placard) return false;
+    if (chip.procedure === "o" && !entry.hasO) return false;
+    if (chip.procedure === "m" && !entry.hasM) return false;
+    if (chip.query && (entry.ref + " " + entry.title + " " + entry.section)
+        .toLowerCase().indexOf(chip.query.trim().toLowerCase()) === -1) return false;
+  }
+  return true;
+}
+function scopedContentsRowsHtml(scope, forceRef){
+  var ctx = scopedFilterContext(scope);
+  var isItems = ctx.isItems;
+  var noun = isItems ? "item" : "procedure";
+  var entries = scopedContentsEntries(scope);
+  var queryRaw = ctx.queryRaw;
+  var query = ctx.query;
+  var expandedMap = isItems ? state.itemsContentsExpanded : state.opsContentsExpanded;
+  var chip = ctx.chip;
+  var filtering = ctx.filtering;
+  if (isItems){
+    /* A changed filter is a new match set: branches collapsed by hand
+       under the old filter open again so new matches are not hidden
+       behind them, whichever way the filter changed (chip, text box,
+       Cat tile, Back). Collapses under the current filter persist. */
+    var filterSig = JSON.stringify([query, chip.ata, chip.category,
+      chip.query || "", !!chip.favouritesOnly, !!chip.placardOnly,
+      chip.procedure || ""]);
+    if (state.itemsContentsFilterSig !== null &&
+        state.itemsContentsFilterSig !== filterSig){
+      Object.keys(expandedMap).forEach(function(key){
+        if (expandedMap[key] === 0) delete expandedMap[key];
+      });
+    }
+    state.itemsContentsFilterSig = filterSig;
+  }
   var chapters = [], byAta = {}, matched = 0;
   entries.forEach(function(entry){
-    if (query){
-      var hay = (entry.ref + " " + entry.title + " " + entry.ata + " " +
-        (ATA_LABEL[entry.ata] || "") + " " + entry.section + " " +
-        entry.sectionTitle).toLowerCase();
-      if (!textMatchesQuery(hay, query, tokens)) return;
-    }
-    if (chipActive){
-      if (chip.ata && entry.ata !== chip.ata) return;
-      if (chip.category && !(entry.categories && entry.categories[chip.category])) return;
-      if (chip.favouritesOnly && !isFav(entry.ref)) return;
-      if (chip.placardOnly && !entry.placard) return;
-      if (chip.procedure === "o" && !entry.hasO) return;
-      if (chip.procedure === "m" && !entry.hasM) return;
-      if (chip.query && (entry.ref + " " + entry.title + " " + entry.section)
-          .toLowerCase().indexOf(chip.query.trim().toLowerCase()) === -1) return;
-    }
+    if (!scopedEntryMatches(ctx, entry)) return;
     matched++;
     var chapter = byAta[entry.ata];
     if (!chapter){
@@ -3714,9 +3753,12 @@ function scopedContentsRowsHtml(scope, forceRef){
         ? "No " + noun + "s match " + esc(filterDesc.join(" · ")) + "."
         : num(matched) + " match" + (matched === 1 ? "" : "es") +
           (filterDesc.length ? " · " + esc(filterDesc.join(" · ")) : "") +
-          (isItems ? " — branches shown expanded."
+          (isItems ? " — tap a chapter or section to collapse it."
                    : " — chapters shown expanded.")) + "</p>";
-  } else if (entries.length){
+  }
+  /* Expand all / Collapse stay available under a MEL Items filter —
+     they act on the matching branches only (see the click handlers). */
+  if (entries.length && (!filtering || isItems)){
     html += '<div class="contents-tools"><h3>Contents</h3>' +
       '<button type="button" class="ctrl-btn" data-act="scoped-contents-expand-all" ' +
         'data-scope="' + scope + '">Expand all</button>' +
@@ -3733,8 +3775,13 @@ function scopedContentsRowsHtml(scope, forceRef){
              : "Operational procedures contents, by ATA chapter") + '">';
   chapters.forEach(function(chapter){
     var label = ATA_LABEL[chapter.ata] || "";
-    var isOpen = !!(filtering || expandedMap[chapter.ata] ||
-      (forceRef && forceRef.slice(0, 2) === chapter.ata));
+    /* MEL Items: a hand-set state (1/0) wins; otherwise filtered
+       branches start expanded and unfiltered ones collapsed. */
+    var isOpen = isItems
+      ? !!(expandedMap[chapter.ata] !== undefined
+          ? expandedMap[chapter.ata] : filtering)
+      : !!(filtering || expandedMap[chapter.ata] ||
+          (forceRef && forceRef.slice(0, 2) === chapter.ata));
     var countLabel = num(chapter.entries.length) + " " + noun +
       (chapter.entries.length === 1 ? "" : "s");
     /* Like Home, the count shows only while the branch is collapsed
@@ -3744,7 +3791,7 @@ function scopedContentsRowsHtml(scope, forceRef){
       (!isItems || !isOpen
         ? '<span class="tree-count mono">' + countLabel + "</span>" : "");
     var chev, title;
-    if (filtering){
+    if (filtering && !isItems){
       chev = '<span class="tree-chev open" aria-hidden="true"><span>▸</span></span>';
       title = '<span class="tree-title">' + titleHtml + "</span>";
     } else {
@@ -3802,7 +3849,8 @@ function scopedContentsRowsHtml(scope, forceRef){
       if (entry.page < section.firstPage) section.firstPage = entry.page;
     });
     sections.forEach(function(section){
-      var sectionOpen = !!(filtering || expandedMap[section.key]);
+      var sectionOpen = !!(expandedMap[section.key] !== undefined
+        ? expandedMap[section.key] : filtering);
       var sectionLabel = section.key + (section.title ? " " + section.title : "");
       var sectionCount = num(section.entries.length) + " item" +
         (section.entries.length === 1 ? "" : "s");
@@ -3811,21 +3859,17 @@ function scopedContentsRowsHtml(scope, forceRef){
         (!sectionOpen
           ? '<span class="tree-count mono">' + num(section.entries.length) + "</span>"
           : "");
-      var sectionChev, sectionTitle;
-      if (filtering){
-        sectionChev = '<span class="tree-chev open" aria-hidden="true"><span>▸</span></span>';
-        sectionTitle = '<span class="tree-title">' + sectionTitleHtml + "</span>";
-      } else {
-        var sectionAttrs = 'data-act="scoped-contents-toggle" data-scope="' + scope +
-          '" data-key="' + esc(section.key) + '" aria-expanded="' + sectionOpen + '"';
-        var sectionAria = ' aria-label="' + (sectionOpen ? "Collapse " : "Expand ") +
-          esc(sectionLabel) + ", " + sectionCount + '"';
-        sectionChev = '<button type="button" class="tree-chev' +
-          (sectionOpen ? " open" : "") + '" ' + sectionAttrs + sectionAria +
-          '><span aria-hidden="true">▸</span></button>';
-        sectionTitle = '<button type="button" class="tree-title" ' + sectionAttrs +
-          sectionAria + ">" + sectionTitleHtml + "</button>";
-      }
+      /* Sections exist only in MEL Items, where the dropdown toggle
+         works with or without a filter. */
+      var sectionAttrs = 'data-act="scoped-contents-toggle" data-scope="' + scope +
+        '" data-key="' + esc(section.key) + '" aria-expanded="' + sectionOpen + '"';
+      var sectionAria = ' aria-label="' + (sectionOpen ? "Collapse " : "Expand ") +
+        esc(sectionLabel) + ", " + sectionCount + '"';
+      var sectionChev = '<button type="button" class="tree-chev' +
+        (sectionOpen ? " open" : "") + '" ' + sectionAttrs + sectionAria +
+        '><span aria-hidden="true">▸</span></button>';
+      var sectionTitle = '<button type="button" class="tree-title" ' + sectionAttrs +
+        sectionAria + ">" + sectionTitleHtml + "</button>";
       html += '<li role="treeitem" aria-level="2" aria-expanded="' + sectionOpen +
         '"><div class="tree-row" style="padding-left:20px">' + sectionChev +
         sectionTitle +
@@ -5326,11 +5370,22 @@ document.addEventListener("click", function(e){
     case "scoped-contents-toggle": {
       /* One map per tab holds both levels: chapter keys ("24") and, in
          MEL Items, section keys ("24-01") — they cannot collide. */
-      var toggleMap = el.getAttribute("data-scope") === "items"
+      var toggleScope = el.getAttribute("data-scope");
+      var toggleMap = toggleScope === "items"
         ? state.itemsContentsExpanded : state.opsContentsExpanded;
       var toggleKey = el.getAttribute("data-key") || el.getAttribute("data-ata");
-      if (toggleMap[toggleKey]) delete toggleMap[toggleKey];
-      else toggleMap[toggleKey] = 1;
+      /* MEL Items under a filter: branches start expanded, so closing
+         one records an explicit 0 (deleting the key would fall back
+         to expanded). Unfiltered, closing just deletes the key, so a
+         later filter still opens the branch to show its matches. */
+      var toggleFiltering = toggleScope === "items" &&
+        scopedFilterContext("items").filtering;
+      var toggleOpen = toggleMap[toggleKey] !== undefined
+        ? !!toggleMap[toggleKey] : toggleFiltering;
+      if (toggleOpen){
+        if (toggleFiltering) toggleMap[toggleKey] = 0;
+        else delete toggleMap[toggleKey];
+      } else toggleMap[toggleKey] = 1;
       rerenderPreservingScroll();
       break;
     }
@@ -5338,7 +5393,13 @@ document.addEventListener("click", function(e){
       var expandScope = el.getAttribute("data-scope");
       var expandMap = expandScope === "items"
         ? state.itemsContentsExpanded : state.opsContentsExpanded;
+      var expandCtx = scopedFilterContext(expandScope);
       scopedContentsEntries(expandScope).forEach(function(entry){
+        /* Under a MEL Items filter, Expand all opens the matching
+           branches only — clearing the filter must not reveal a
+           whole tree expanded behind it. */
+        if (expandCtx.isItems && expandCtx.filtering &&
+            !scopedEntryMatches(expandCtx, entry)) return;
         expandMap[entry.ata] = 1;
         /* Expand all opens every level, sections included, like Home. */
         if (expandScope === "items") expandMap[scopedSectionKey(entry)] = 1;
@@ -5346,11 +5407,22 @@ document.addEventListener("click", function(e){
       rerenderPreservingScroll();
       break;
     }
-    case "scoped-contents-collapse-all":
-      if (el.getAttribute("data-scope") === "items") state.itemsContentsExpanded = {};
+    case "scoped-contents-collapse-all": {
+      var collapseScope = el.getAttribute("data-scope");
+      var collapseCtx = scopedFilterContext(collapseScope);
+      if (collapseCtx.isItems && collapseCtx.filtering){
+        /* Collapse the matching branches (explicit 0s); branches the
+           filter hides keep whatever state they had. */
+        scopedContentsEntries(collapseScope).forEach(function(entry){
+          if (!scopedEntryMatches(collapseCtx, entry)) return;
+          state.itemsContentsExpanded[entry.ata] = 0;
+          state.itemsContentsExpanded[scopedSectionKey(entry)] = 0;
+        });
+      } else if (collapseScope === "items") state.itemsContentsExpanded = {};
       else state.opsContentsExpanded = {};
       rerenderPreservingScroll();
       break;
+    }
     case "variant": state.detailVariant = +el.getAttribute("data-index"); rerenderPreservingScroll(); break;
     case "proc-variant": state.procVariant = +el.getAttribute("data-index"); rerenderPreservingScroll(); break;
     case "eff-toggle": {
