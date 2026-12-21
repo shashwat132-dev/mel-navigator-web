@@ -18,6 +18,9 @@
   --eff:#92400e; --eff-bg:#fef3c7; --eff-border:#d97706; --on-eff:#ffffff;
   --eff-all:#065f46; --eff-all-bg:#d1fae5; --eff-all-border:#059669;
   --eff-unknown:#991b1b; --eff-unknown-bg:#fee2e2; --eff-unknown-border:#dc2626;
+  /* PDF print colours, darkened enough to read on white: amber ECAM
+     caution alerts, red warnings, green messages, cyan actions */
+  --pdf-amber:#a35c00; --pdf-red:#c62828; --pdf-green:#147a45; --pdf-cyan:#0277bd;
   font-family:"Avenir Next",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
 }
 @media (prefers-color-scheme:dark){
@@ -26,7 +29,8 @@
   --green:#2fbf71;--red:#ff8a80;
   --eff:#fcd34d;--eff-bg:#3a2a05;--eff-border:#f59e0b;--on-eff:#1a1200;
   --eff-all:#6ee7b7;--eff-all-bg:#022c22;--eff-all-border:#10b981;
-  --eff-unknown:#fca5a5;--eff-unknown-bg:#450a0a;--eff-unknown-border:#ef4444;}
+  --eff-unknown:#fca5a5;--eff-unknown-bg:#450a0a;--eff-unknown-border:#ef4444;
+  --pdf-amber:#ffb020;--pdf-red:#ff7a6b;--pdf-green:#2fbf71;--pdf-cyan:#4fc3f7;}
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -290,9 +294,21 @@ span.proc{display:inline-flex;align-items:center;max-width:100%;overflow-wrap:an
 .proc-cond .cond-mark{flex:none;color:var(--accent)}
 .proc-cond>span:last-child{flex:1;min-width:0}
 .body-lines p.proc-or{font-weight:700;color:var(--dim);margin:.15rem 0 .4rem 1.1rem}
-.proc-note.caution strong{color:var(--red)}
+.proc-note.caution strong{color:var(--pdf-amber)}
+.proc-note.warning strong{color:var(--pdf-red)}
 .proc-note{border:1px solid var(--border);background:var(--panel);border-radius:.5rem;
   padding:.45rem .6rem;font-size:.9375rem}
+/* Colours as printed in the PDF: amber = ECAM caution alert, red =
+   warning, green = message, cyan = action. The alert's system part
+   (AIR, ENG 1(2), CAB PR…) is underlined in the PDF, as are SD page
+   names (BLEED SD page) — both underlines are kept. */
+.pdf-amber,.pdf-caution{color:var(--pdf-amber);font-weight:700}
+.pdf-red{color:var(--pdf-red);font-weight:700}
+.pdf-green{color:var(--pdf-green);font-weight:700}
+.pdf-cyan{color:var(--pdf-cyan);font-weight:700}
+.pdf-u,.sd-page{text-decoration:underline;text-underline-offset:.15em}
+.sd-page{font-weight:600}
+.colour-legend{margin-top:.5rem;font-size:.8125rem;line-height:1.5}
 .proc-note strong{color:var(--accent)}
 /* Extracted ops tables (Zp fuel penalties, OAT limits, Fq/W…): real
    tables, fixed layout so long headers wrap instead of pushing values
@@ -591,7 +607,7 @@ var EMPTY_FILTER = {ata:"", category:"", query:"", favouritesOnly:false, placard
 var state = {
   doc:null,            /* {name, revision, pageCount, sizeBytes, source, fingerprint, etag, lastModified} */
   pdf:null, pdfBytes:null, pdfError:"",
-  items:[], ecam:[], outline:[], pageTexts:[], pageAta:[],
+  items:[], ecam:[], outline:[], pageTexts:[], pageAta:[], colourPhrases:[],
   itemsByNumber:{}, stats:null,
   notice:"", uploadError:"", loading:false, cancelLoad:false, abortDownload:null,
   contentsFilter:"", itemsBrowseOpen:false, detailNumber:"", detailVariant:0, detailFocusKey:"", pendingCondScroll:"",
@@ -1778,28 +1794,39 @@ function searchEcam(query){
   scored.sort(function(a, b){ return a.phrase - b.phrase || a.span - b.span; });
   return scored.slice(0, 80).map(function(s){ return s.e; });
 }
-/* ---------- spelling-tolerant fallback ----------
-   Exact search always wins: this only runs when no MEL item or ECAM
-   alert matches, so exact results are never silently replaced. A lone
-   contents/page hit does not block it — "maint msg" matches one ATC MSG
-   page line but no item, and must still suggest "maintenance message".
-   It offers "Did you mean …?" corrections — common MEL abbreviations
-   (ctrl/control → ctl, temperature → temp, electric → elec) plus
-   near-miss spellings measured against the words actually used in
-   item titles, ECAM alerts and contents entries. A correction is only
-   suggested once it is verified to return results. */
-var SEARCH_SYNONYMS = {
+/* ---------- abbreviation expansion + spelling-tolerant fallback ----------
+   Exact search always wins: corrections are only ever offered as
+   "Did you mean …?" above the exact results, never silently replacing
+   them. Two kinds:
+   1. Abbreviation expansion — the MEL prints alerts abbreviated
+      (TEMP CTL, HYD … LO PR, CAB PR), so a full-word search
+      ("temp control", "hydraulic pressure", "cargo heating") is
+      expanded to the printed form ("temp ctl", "hyd pr", "crg heat")
+      and offered whenever it finds ECAM alerts or a title match the
+      exact search missed — even when exact items already matched.
+   2. Near-miss spellings, measured against the words actually used
+      in item titles, ECAM alerts and contents entries, offered when
+      no item/ECAM matches, or when the correction finds ECAM alerts
+      the exact search missed. A lone contents/page hit does not block
+      it — "maint msg" matches one ATC MSG page line but no item, and
+      must still suggest "maintenance message".
+   A correction is only suggested once verified to return results. */
+var ABBREV_EXPANSIONS = {
   ctrl:"ctl", cntl:"ctl", control:"ctl", controls:"ctl", controlling:"ctl",
-  temperature:"temp",
+  controller:"ctl", controllers:"ctl",
+  temperature:"temp", temperatures:"temp",
   electric:"elec", electrical:"elec", electricity:"elec",
   hydraulic:"hyd", hydraulics:"hyd",
   pneumatic:"pneu", pneumatics:"pneu",
-  pressure:"press", generator:"gen", engine:"eng", engines:"eng",
+  pressure:"pr", pressures:"pr",
+  pressurization:"cab pr", pressurisation:"cab pr",
+  generator:"gen", generators:"gen", generation:"gen",
+  engine:"eng", engines:"eng",
   conditioning:"cond", conditioner:"cond", aircon:"air cond",
   airconditioning:"air cond",
-  maintenance:"maint", maint:"maintenance", msg:"message",
-  flight:"flt", flt:"flight", landing:"ldg", ldg:"landing",
-  brake:"brk", brakes:"brk", braking:"brk",
+  maintenance:"maint",
+  flight:"flt", landing:"ldg",
+  brake:"brk", brakes:"brk", braking:"brk", parking:"park",
   autobrake:"auto brk", autobrakes:"auto brk",
   overheat:"ovht", overheating:"ovht",
   detection:"det", detector:"det", detectors:"det",
@@ -1807,24 +1834,107 @@ var SEARCH_SYNONYMS = {
   switch:"sw", switches:"sw", pushbutton:"pb", pushbuttons:"pb",
   system:"sys", systems:"sys", quantity:"qty", level:"lvl",
   position:"pos", sensor:"sens", sensors:"sens",
-  battery:"batt", batteries:"batt", emergency:"emerg",
+  battery:"bat", batteries:"bat", charger:"chg", charging:"chg",
+  emergency:"emer", essential:"ess", abnormal:"abnorm",
   ventilation:"vent", recirculation:"recirc",
   isolation:"isol", isolating:"isol", available:"avail",
   inoperative:"inop", failure:"fail", failures:"fail",
   regulator:"regul", regulation:"regul", regulating:"regul",
   lavatory:"lav", toilet:"lav", toilets:"lav", oxygen:"oxy",
   passenger:"pax", passengers:"pax", ignition:"ign",
+  igniter:"ign", igniters:"ign", starter:"start", starting:"start",
   lights:"light", lighting:"light",
-  extinguisher:"extg", extinguishers:"extg",
-  external:"ext", power:"pwr", pwr:"power",
-  windscreen:"windshield", windshield:"windscreen",
+  extinguisher:"extg", extinguishers:"extg", extinguishing:"extg",
+  discharge:"disch", external:"ext", power:"pwr",
   antiskid:"anti skid", antiice:"anti ice", crossfeed:"x feed",
   shutoff:"shut off", cutoff:"cut off", takeoff:"take off",
   goaround:"go around", windshear:"wind shear",
-  altitude:"alt", warning:"warn", leakage:"leak", vibration:"vib",
+  altitude:"alt", elevation:"elev", elevator:"elev", elevators:"elev",
+  warning:"warn", leakage:"leak", vibration:"vib",
   cooling:"cool", heating:"heat", stabilizer:"stab", stabiliser:"stab",
-  doors:"door", valves:"valve", pumps:"pump", wipers:"wiper"
+  doors:"door", valves:"valve", pumps:"pump", wipers:"wiper",
+  speed:"spd", speeds:"spd", spoiler:"splr", spoilers:"splr",
+  aileron:"ail", ailerons:"ail", rudder:"rud",
+  slats:"slat", flaps:"flap", reverser:"rev", reversers:"rev",
+  reverse:"rev", thrust:"thr", approach:"appr", approaches:"appr",
+  reactive:"reac", predictive:"pred",
+  cargo:"crg", avionics:"avncs", cabin:"cab", cockpit:"ckpt",
+  galley:"gal", galleys:"gal", tank:"tk", tanks:"tk",
+  center:"ctr", centre:"ctr", transfer:"xfr", transferred:"xfr",
+  transferring:"xfr", reservoir:"rsvr", reservoirs:"rsvr",
+  accumulator:"accu", configuration:"config", configurations:"config",
+  navigation:"nav", navigational:"nav",
+  communication:"com", communications:"com", surveillance:"surv",
+  datalink:"data link", outflow:"ofv", forward:"fwd",
+  proximity:"prox", limit:"lim", limits:"lim", limited:"lim",
+  maximum:"max", minimum:"min", radar:"wxr", inverter:"inv",
+  frequency:"freq", frequencies:"freq",
+  tire:"tyre", tires:"tyre", tyres:"tyre", wheels:"wheel",
+  refuelling:"refuel", refueling:"refuel",
+  defuelling:"defuel", defueling:"defuel"
 };
+/* Whole phrases whose printed form is not the sum of its words. */
+var PHRASE_EXPANSIONS = {
+  "flight control":"f ctl", "flight controls":"f ctl",
+  "air traffic control":"atc", "auxiliary power unit":"apu",
+  "total air temperature":"tat", "static air temperature":"sat",
+  "outside air temperature":"oat", "angle of attack":"aoa",
+  "ground proximity warning system":"gpws",
+  "ground proximity warning":"gpws", "ground proximity":"gpws",
+  "traffic collision avoidance":"tcas", "weather radar":"wxr",
+  "distance measuring equipment":"dme",
+  "very high frequency":"vhf", "high frequency":"hf",
+  "automatic direction finder":"adf",
+  "instrument landing system":"ils", "global positioning":"gps",
+  "flight warning computer":"fwc", "flight warning":"fws",
+  "display management computer":"dmc", "display management":"dmc",
+  "system data acquisition":"sdac",
+  "centralized fault display":"cfds",
+  "centralised fault display":"cfds",
+  "electronic instrument system":"eis", "electronic instrument":"eis",
+  "engine warning display":"ewd", "primary flight display":"pfd",
+  "multi function display":"mfd",
+  "flight management guidance":"fmgc", "flight management":"fmgc",
+  "flight augmentation computer":"fac", "flight augmentation":"fac",
+  "air data inertial":"adirs", "air data":"adr",
+  "cabin intercommunication":"cids",
+  "reduced vertical separation":"rvsm",
+  "required navigation performance":"rnp",
+  "performance based navigation":"pbn", "area navigation":"rnav",
+  "terrain awareness":"taws", "terrain avoidance":"taws",
+  "main landing gear":"mlg", "nose landing gear":"nlg",
+  "main deck":"md", "autopilot off":"ap off",
+  "takeoff configuration":"t o config",
+  "take off configuration":"t o config",
+  "rejected takeoff":"rto", "rejected take off":"rto",
+  "anti icing":"anti ice", "de icing":"de ice",
+  "wing anti ice":"wing a ice"
+};
+var SEARCH_SYNONYMS = Object.assign({}, ABBREV_EXPANSIONS, {
+  maint:"maintenance", msg:"message",
+  flt:"flight", ldg:"landing", pwr:"power",
+  windscreen:"windshield", windshield:"windscreen"
+});
+/* "temp control" → "temp ctl", "flight control" → "f ctl". Returns ""
+   when nothing expands (already abbreviated, or an item number). */
+function expandAbbreviations(query){
+  var q = String(query || "").trim().toLowerCase();
+  if (!q || isNumberQuery(q) || /^\d{2}-?$/.test(q)) return "";
+  var tokens = searchTokens(q);
+  if (!tokens.length) return "";
+  var original = tokens.join(" ");
+  var text = " " + original + " ";
+  Object.keys(PHRASE_EXPANSIONS)
+    .sort(function(a, b){ return b.length - a.length; })
+    .forEach(function(phrase){
+      text = text.split(" " + phrase + " ")
+        .join(" " + PHRASE_EXPANSIONS[phrase] + " ");
+    });
+  var expanded = searchTokens(text).map(function(t){
+    return ABBREV_EXPANSIONS[t] || t;
+  }).join(" ");
+  return expanded && expanded !== original ? expanded : "";
+}
 var searchVocabCache = null, searchVocabSource = null;
 function searchVocabulary(){
   if (searchVocabCache && searchVocabSource === state.items) return searchVocabCache;
@@ -1930,16 +2040,25 @@ function fuzzySuggestions(query){
     if (cand === tokens.join(" ")) return;
     if (!(cand in candidates) || cost < candidates[cand]) candidates[cand] = cost;
   }
-  /* All known abbreviations at once: "temperature control" → "temp ctl". */
+  /* All known abbreviations at once: "temperature control" → "temp ctl",
+     "flight control" → "f ctl" (phrase expansions included). */
+  var expanded = expandAbbreviations(q);
+  if (expanded) addCandidate(searchTokens(expanded), 0);
   addCandidate(tokens.map(function(t, i){
     return perToken[i].length && perToken[i][0].cost === 0 ? perToken[i][0].word : t;
   }), 0);
-  /* Best correction of every word at once, for two typos in one search. */
-  addCandidate(tokens.map(function(t, i){
+  /* Best correction of every word at once, for two typos in one search,
+     and that correction expanded to abbreviations ("hydraulik
+     pressure" → "hydraulic pr" → "hyd pr", the printed alert form). */
+  var bestWords = tokens.map(function(t, i){
     return perToken[i].length ? perToken[i][0].word : t;
-  }), perToken.reduce(function(sum, list){
+  });
+  var bestCost = perToken.reduce(function(sum, list){
     return sum + (list.length ? list[0].cost : 0);
-  }, 0));
+  }, 0);
+  addCandidate(bestWords, bestCost);
+  var expandedBest = expandAbbreviations(bestWords.join(" "));
+  if (expandedBest) addCandidate(searchTokens(expandedBest), bestCost);
   /* One word corrected at a time, the rest left as typed. */
   tokens.forEach(function(t, i){
     perToken[i].slice(0, 4).forEach(function(c){
@@ -1965,6 +2084,7 @@ function fuzzySuggestions(query){
     var hits = items + ecam + contents;
     if (hits > 0)
       scored.push({query:cand, cost:candidates[cand], hits:hits,
+                   items:items, ecam:ecam,
                    score:candidates[cand] - Math.min(hits, 50) / 100});
   });
   scored.sort(function(a, b){ return a.score - b.score || b.hits - a.hits; });
@@ -2071,14 +2191,78 @@ function cleanExtractedText(line){
     .replace(/\s+\.(?=\s|$)/g, ".")
     .replace(/\s+:(?=\s|$)/g, ":");
 }
+/* ---------- PDF print colours ----------
+   The PDF colours ECAM alert names by severity — amber cautions, red
+   warnings, green messages, cyan actions — with the alert's system
+   part underlined, and SD page names underlined in black. That colour
+   is crucial dispatch information, so it is extracted from the PDF's
+   own text runs at parse time (see buildColourPhrases) and re-applied
+   wherever extracted text is shown. Longest phrase wins, so
+   "ANTI ICE ENG 1(2) CTL FAULT" beats the "ENG 1(2) CTL FAULT" inside
+   it; matching is case-sensitive, as printed. */
+var colourRegexCache = null, colourRegexSource = null, colourByText = {};
+function colourRegex(){
+  if (colourRegexSource === state.colourPhrases) return colourRegexCache;
+  colourRegexSource = state.colourPhrases;
+  colourByText = {};
+  var alts = state.colourPhrases.map(function(p){
+    colourByText[p.t] = p;
+    return p.t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  });
+  var sd = "([A-Z][A-Z0-9/&]*(?: [A-Z][A-Z0-9/&]*)?) SD pages?\\b";
+  colourRegexCache = new RegExp(
+    (alts.length ? "(" + alts.join("|") + ")|" : "()|") + sd, "g");
+  return colourRegexCache;
+}
+function colourTextHtml(text){
+  text = String(text == null ? "" : text);
+  if (!text) return "";
+  /* Walk the matches and escape every segment: extracted PDF text is
+     never inserted as raw HTML, only the generated spans are markup. */
+  var re = colourRegex();
+  re.lastIndex = 0;
+  var out = "", last = 0, m;
+  while ((m = re.exec(text)) !== null){
+    var match = m[0], phrase = m[1], sdName = m[2], offset = m.index;
+    if (!match){ re.lastIndex++; continue; }
+    out += esc(text.slice(last, offset));
+    last = offset + match.length;
+    if (!phrase){
+      /* SD page name, underlined in the PDF: BLEED SD page. */
+      out += '<span class="sd-page">' + esc(sdName) + "</span>" +
+        esc(match.slice(sdName.length));
+      continue;
+    }
+    /* Not inside a longer word: "1 FAULT" must not colour the tail of
+       an unrelated longer token. */
+    var before = offset > 0 ? text.charAt(offset - 1) : "";
+    var after = text.charAt(offset + match.length);
+    var p = colourByText[phrase];
+    if (!p ||
+        (/[A-Za-z0-9]/.test(before) && /[A-Za-z0-9]/.test(match.charAt(0))) ||
+        (/[A-Za-z0-9]/.test(after) && /[A-Za-z0-9]/.test(match.charAt(match.length - 1)))){
+      out += esc(match);
+      continue;
+    }
+    var inner = p.u > 0 && p.u < phrase.length
+      ? '<span class="pdf-u">' + esc(phrase.slice(0, p.u)) + "</span>" +
+        esc(phrase.slice(p.u))
+      : (p.u >= phrase.length
+          ? '<span class="pdf-u">' + esc(phrase) + "</span>"
+          : esc(phrase));
+    out += '<span class="pdf-' + p.c + '">' + inner + "</span>";
+  }
+  out += esc(text.slice(last));
+  return out;
+}
 function inlineTextHtml(line){
   line = cleanExtractedText(line);
   var parts = leaderParts(line);
-  if (!parts) return esc(line);
-  if (!parts.value) return esc(parts.label);
-  return '<span class="leader-line"><span class="leader-label">' + esc(parts.label) +
+  if (!parts) return colourTextHtml(line);
+  if (!parts.value) return colourTextHtml(parts.label);
+  return '<span class="leader-line"><span class="leader-label">' + colourTextHtml(parts.label) +
     '</span><span class="leader-dots" aria-hidden="true"></span>' +
-    '<span class="leader-value">' + esc(parts.value) + "</span></span>";
+    '<span class="leader-value">' + colourTextHtml(parts.value) + "</span></span>";
 }
 /* Extraction sometimes puts the leader (or the value after it) on its
    own line: "BLUE ELEC PUMP pb-sw" / "............ AUTO", or the label
@@ -2138,8 +2322,9 @@ function homeHtml(){
        contents list until cleared (Clear search, or tap Home). */
     html += '<p class="dim sm" style="margin-top:.5rem">Item, ECAM alert or word — one search. ' +
       '<span class="mono">21-</span> = ATA 21 only. Every word must appear, in any order — ' +
-      '<span class="mono">pack regul</span> finds “AIR PACK 1(2) REGUL FAULT”. ' +
-      'Near-miss spelling gets a “did you mean” — <span class="mono">temp ctrl</span> → TEMP CTL.</p>' +
+      '<span class="mono">pack regul</span> finds “' +
+      colourTextHtml("AIR PACK 1(2) REGUL FAULT") + '”. ' +
+      'Full words expand to MEL abbreviations — <span class="mono">temp control</span> → TEMP CTL.</p>' +
       '<button type="button" class="clear-filters" data-act="clear-search">Clear search</button>' +
       searchResultsHtml(submitted);
     return html + verifyBanner + "</section>";
@@ -2503,9 +2688,9 @@ function ecamCardHtml(e, matchedQuery){
                   : "MEL item " + esc(ref)) +
       (matched ? " (matches your search)" : "") + '">→ <span class="mono">' + esc(ref) + "</span></button>";
   }).join("");
-  return '<li class="ecam-card"><p style="font-weight:600;line-height:1.35">' + esc(e.alert) +
+  return '<li class="ecam-card"><p style="font-weight:600;line-height:1.35">' + colourTextHtml(e.alert) +
     (e.noDispatch ? '<span class="nodispatch">NO DISPATCH (see status)</span>' : "") + "</p>" +
-    '<p class="ecam-dispatch">' + esc(e.dispatch) + "</p>" +
+    '<p class="ecam-dispatch">' + colourTextHtml(e.dispatch) + "</p>" +
     (refs || matchedQuery !== undefined
       ? '<div class="ecam-actions">' + refs +
         '<button type="button" class="ecam-page mono" data-act="jump" data-page="' + e.page + '">PDF p. ' + num(e.page) + "</button></div>"
@@ -2691,13 +2876,13 @@ function procTableHtml(table){
   }).join("") + "</colgroup>";
   return '<div class="proc-table-wrap"><table class="proc-table' +
     (table.dense ? " dense" : "") + '">' +
-    (table.caption ? "<caption>" + esc(table.caption) + "</caption>" : "") +
+    (table.caption ? "<caption>" + colourTextHtml(table.caption) + "</caption>" : "") +
     colgroup + "<thead><tr>" + table.head.map(function(h){
-      return '<th scope="col">' + esc(h) + "</th>";
+      return '<th scope="col">' + colourTextHtml(h) + "</th>";
     }).join("") + "</tr></thead><tbody>" +
     table.rows.map(function(row){
       return "<tr>" + row.map(function(cell){
-        return "<td>" + esc(cell) + "</td>";
+        return "<td>" + colourTextHtml(cell) + "</td>";
       }).join("") + "</tr>";
     }).join("") + "</tbody></table>" +
     (table.note ? '<p class="proc-table-note">' + esc(table.note) + "</p>" : "") +
@@ -3085,10 +3270,12 @@ function procedureStepsHtml(text){
           esc(m[1]) + "</span><span>" + inlineTextHtml(m[2]) + "</span></p>";
       if ((m = /^(Note|Caution|Warning)\s*:\s*[‐\-–•·]?\s*(.*)$/i.exec(line)))
         return '<p class="proc-note' +
-          (/note/i.test(m[1]) ? "" : " caution") + '"><strong>' +
+          (/note/i.test(m[1]) ? "" : /warning/i.test(m[1]) ? " warning" : " caution") +
+          '"><strong>' +
           esc(m[1]) + ":</strong> " + inlineTextHtml(m[2]) + "</p>";
       if ((m = /^(CAUTION|WARNING)\s+(.*)$/.exec(line)))
-        return '<p class="proc-note caution"><strong>' + esc(m[1]) +
+        return '<p class="proc-note ' + (m[1] === "WARNING" ? "warning" : "caution") +
+          '"><strong>' + esc(m[1]) +
           "</strong> " + inlineTextHtml(m[2]) + "</p>";
       if (/^(or|and)$/i.test(line))
         return '<p class="proc-or">' + esc(line) + "</p>";
@@ -3645,35 +3832,95 @@ function searchResultsHtml(submitted, allowFuzzy){
      behind "Show more". */
   var counts = {items:itemResults.total, ecam:ecamResults.length,
                 contents:results.outlineHits.length, pages:results.pageHits.length};
-  /* No MEL item or ECAM alert: offer verified near-miss corrections
-     ("temp ctrl" → "temp ctl", "maint msg" → "maintenance message").
-     A stray contents/page hit must not bury the correction — "maint
-     msg" matches one ATC MSG page line but zero items — so when exact
-     contents/page hits do exist, the suggestion and its close matches
-     go first and the exact sections still follow below, unchanged. */
+  /* Verified corrections ("temp control" → "temp ctl", "temp ctrl" →
+     "temp ctl", "maint msg" → "maintenance message") go first, with
+     their close matches; the exact sections still follow unchanged.
+     They trigger whenever no ECAM alert matches exactly — even when
+     MEL items do, because the abbreviated alert/item the user means
+     (TEMP CTL) is otherwise buried under full-word item matches.
+     A stray contents/page hit must not bury the correction either —
+     "maint msg" matches one ATC MSG page line but zero items. */
   var fuzzyPrefix = "";
-  if (!counts.items && !counts.ecam && allowFuzzy !== false){
-    var suggestions = fuzzySuggestions(submitted);
-    if (suggestions.length){
-      var top = suggestions[0];
-      var didYouMean =
-        '<p class="did-you-mean"><span>Did you mean</span>' +
-        suggestions.map(function(s){
-          return '<button type="button" class="chip" data-act="search-suggestion" ' +
-            'data-query="' + esc(s.query) + '" aria-label="Search for ' +
-            esc(s.query) + ' instead">“' + esc(s.query) + '”</button>';
-        }).join("") + "<span>?</span></p>" +
-        '<h2 class="sec">Close matches · “' + esc(top.query) + '”</h2>' +
-        searchResultsHtml(top.query, false);
-      if (!counts.contents && !counts.pages){
-        return html +
-          '<p class="empty-note" style="margin-top:1rem">No exact matches for “' +
-            esc(submitted) + '”.</p>' + didYouMean;
+  function didYouMeanHtml(suggestions, closeMatches){
+    var top = suggestions[0];
+    return '<p class="did-you-mean"><span>Did you mean</span>' +
+      suggestions.map(function(s){
+        return '<button type="button" class="chip" data-act="search-suggestion" ' +
+          'data-query="' + esc(s.query) + '" aria-label="Search for ' +
+          esc(s.query) + ' instead">“' + esc(s.query) + '”</button>';
+      }).join("") + "<span>?</span></p>" +
+      (closeMatches === false ? ""
+        : '<h2 class="sec">Close matches · “' + esc(top.query) + '”</h2>' +
+          searchResultsHtml(top.query, false));
+  }
+  if (!counts.ecam && allowFuzzy !== false){
+    if (!counts.items){
+      var suggestions = fuzzySuggestions(submitted);
+      if (suggestions.length){
+        var didYouMean = didYouMeanHtml(suggestions);
+        if (!counts.contents && !counts.pages){
+          return html +
+            '<p class="empty-note" style="margin-top:1rem">No exact matches for “' +
+              esc(submitted) + '”.</p>' + didYouMean;
+        }
+        fuzzyPrefix =
+          '<p class="empty-note" style="margin-top:1rem">No MEL items or ECAM ' +
+            'alerts match “' + esc(submitted) + '” exactly.</p>' + didYouMean +
+          '<h2 class="sec">Exact matches · “' + esc(submitted) + '”</h2>';
       }
-      fuzzyPrefix =
-        '<p class="empty-note" style="margin-top:1rem">No MEL items or ECAM ' +
-          'alerts match “' + esc(submitted) + '” exactly.</p>' + didYouMean +
-        '<h2 class="sec">Exact matches · “' + esc(submitted) + '”</h2>';
+    } else {
+      /* Items matched but no ECAM alert: offer the abbreviation
+         expansion ("temp control" → "temp ctl") when it finds ECAM
+         alerts or a title match the exact search missed, and a
+         spelling correction when it finds ECAM alerts. Exact-title
+         searches ("air conditioning pack") stay clean: their
+         expansion brings nothing new. */
+      var submittedTokens = searchTokens(submitted.toLowerCase());
+      /* New = ECAM alerts the exact search missed, or an item whose
+         title carries the expanded phrase itself ("TEMP CTL …",
+         "LDG GEAR …") where the full words do not appear. Substring
+         token matches in unrelated titles ("emer light" in
+         "EMER GEN FAULT light") do not count. */
+      function bringsSomethingNew(query){
+        var ecamCount = searchEcam(query).length;
+        if (ecamCount > 0) return ecamCount;
+        var phraseInTitle = listItems(
+          Object.assign({}, EMPTY_FILTER, {query:query}), 30)
+          .items.some(function(c){
+            var title = c.title.toLowerCase();
+            return title.indexOf(query) !== -1 &&
+              title.indexOf(submitted.toLowerCase()) === -1;
+          });
+        return phraseInTitle ? 0 : -1;
+      }
+      var expanded = expandAbbreviations(submitted);
+      var offered = [];
+      if (expanded &&
+          !(submittedTokens.length === 1 && expanded.length < 3 &&
+            expanded !== "tk")){
+        var newEcam = bringsSomethingNew(expanded);
+        if (newEcam >= 0) offered = [{query:expanded, ecam:newEcam}];
+      }
+      if (!offered.length){
+        var vocab = searchVocabulary();
+        var hasUnknownToken = submittedTokens.some(function(t){
+          return t.length >= 3 && !/^\d+$/.test(t) &&
+            vocab.indexOf(t) === -1 && !SEARCH_SYNONYMS[t];
+        });
+        if (hasUnknownToken)
+          offered = fuzzySuggestions(submitted).filter(function(s){
+            return s.ecam > 0;
+          });
+      }
+      if (offered.length)
+        /* A broad expansion ("flight control" → "f ctl", 73 alerts)
+           gets the chip alone; close matches would bury the exact
+           results under a second full result list. */
+        fuzzyPrefix =
+          '<p class="empty-note" style="margin-top:1rem">No ECAM alerts match “' +
+            esc(submitted) + '” exactly.</p>' +
+          didYouMeanHtml(offered, !(offered[0].ecam > 40)) +
+          '<h2 class="sec">Exact matches · “' + esc(submitted) + '”</h2>';
     }
   }
   if (!counts.items && !counts.ecam && !counts.contents && !counts.pages){
@@ -3744,7 +3991,7 @@ function searchResultsHtml(submitted, allowFuzzy){
     ? limited(results.pageHits.map(function(h){
         return '<li><button type="button" class="page-hit" data-act="jump" data-page="' + h.page + '">' +
           '<span class="page-hit-head mono">p. ' + num(h.page) + (h.ata ? " · ATA " + esc(h.ata) : "") + "</span>" +
-          '<span class="snippet">' + esc(h.snippet) + "</span></button></li>";
+          '<span class="snippet">' + colourTextHtml(h.snippet) + "</span></button></li>";
       }), 8, "page results", "cards")
     : '<p class="empty-note">No page text matches.</p>');
   html += "</div>";
@@ -4062,6 +4309,12 @@ function infoHtml(){
       " items · " + num(c.conditionCount) + " conditions</span></li>";
   }).join("");
   if (cats) html += '<ul style="margin-top:.5rem">' + cats + "</ul>";
+  if (state.colourPhrases && state.colourPhrases.length)
+    html += '<p class="colour-legend">Alert colours as printed in the PDF: ' +
+      '<span class="pdf-amber"><span class="pdf-u">AIR</span> PACK…</span> amber caution · ' +
+      '<span class="pdf-red">red warning</span> · ' +
+      '<span class="pdf-green">green</span> / <span class="pdf-cyan">cyan</span> messages. ' +
+      'Underlined system = alert prefix; <span class="sd-page">BLEED</span> SD page.</p>';
   html += '<p class="dim" style="margin-top:.5rem">Cards are extracted from this PDF\'s text — confirm on the source page.</p>';
   return html;
 }
@@ -4331,6 +4584,156 @@ function linesFromText(tc){
       .map(function(p){ return p.s; }).join(" ").replace(/\s+/g, " ").trim();
   }).filter(Boolean);
 }
+/* Coloured text runs from a page's operator list. getTextContent drops
+   colour, so the fill colour in force at each showText is tracked
+   here: amber (255,153,0) cautions, red warnings, green messages,
+   cyan actions. Black/grey/white and the blue temporary-revision
+   footnote numbers are "black" (a phrase boundary, no colour). */
+function classifyFill(r, g, b){
+  if (r > 200 && g >= 110 && g <= 200 && b < 90)
+    return g > 160 ? "caution" : "amber";
+  if (r > 200 && g < 90 && b < 90) return "red";
+  if (r < 90 && g > 100 && b < 90) return "green";
+  if (r < 90 && g > 100 && b > 200) return "cyan";
+  return "black";
+}
+function colourRunsFromOperatorList(ol){
+  var OPS = (typeof pdfjsLib !== "undefined" && pdfjsLib.OPS) || {};
+  var SAVE = OPS.save != null ? OPS.save : 10;
+  var RESTORE = OPS.restore != null ? OPS.restore : 11;
+  var SHOW = OPS.showText != null ? OPS.showText : 44;
+  var SHOW_SPACED = OPS.showSpacedText != null ? OPS.showSpacedText : 45;
+  var FILL_RGB = OPS.setFillRGBColor != null ? OPS.setFillRGBColor : 59;
+  var FILL_GRAY = OPS.setFillGray != null ? OPS.setFillGray : 57;
+  var FILL_CMYK = OPS.setFillCMYKColor != null ? OPS.setFillCMYKColor : 61;
+  var fill = "black", stack = [], runs = [];
+  for (var i = 0; i < ol.fnArray.length; i++){
+    var fn = ol.fnArray[i], args = ol.argsArray[i];
+    if (fn === SAVE) stack.push(fill);
+    else if (fn === RESTORE) fill = stack.length ? stack.pop() : "black";
+    else if (fn === FILL_RGB) fill = classifyFill(args[0], args[1], args[2]);
+    else if (fn === FILL_GRAY || fn === FILL_CMYK) fill = "black";
+    else if (fn === SHOW || fn === SHOW_SPACED){
+      var glyphs = args[args.length - 1];
+      if (!Array.isArray(glyphs)) continue;
+      var text = glyphs.map(function(g){
+        return g && typeof g === "object" ? (g.unicode || "") : "";
+      }).join("");
+      if (text) runs.push({c:fill, t:text});
+    }
+  }
+  return runs;
+}
+/* Merge each page's coloured runs into phrases. An alert is printed as
+   an underlined system fragment ("AIR", "ENG 1(2)", "CAB PR") plus a
+   continuation (" PACK 1(2) REGUL FAULT", or "FIRE DET FAULT" after a
+   black space run in ECAM entries), and may wrap ("…DEGRADED" /
+   "MODE"). Consecutive same-colour runs merge unless the next run is
+   itself a system fragment starting a new alert in a list. The result
+   is a phrase -> colour map for colourTextHtml; a phrase printed in
+   two colours keeps its majority colour (red wins a tie). */
+function buildColourPhrases(pagesRuns, ecam){
+  function cleanRuns(runs){
+    return (runs || []).filter(function(r){
+      return !(r.c === "black" && !r.t.trim());
+    });
+  }
+  var system = {};
+  pagesRuns.forEach(function(rawRuns){
+    var runs = cleanRuns(rawRuns);
+    runs.forEach(function(r, i){
+      var next = runs[i + 1];
+      if (r.c !== "black" && next && next.c === r.c &&
+          r.t.trim().length <= 12 && r.t.charAt(0) !== " ")
+        system[r.t.trim()] = 1;
+    });
+  });
+  var counts = {};
+  pagesRuns.forEach(function(rawRuns){
+    var runs = cleanRuns(rawRuns);
+    var cur = null;
+    function flush(){
+      if (cur && cur.t.trim()){
+        var t = cur.t.replace(/\s+/g, " ").trim();
+        var byClass = counts[t] || (counts[t] = {});
+        byClass[cur.c] = (byClass[cur.c] || 0) + 1;
+      }
+      cur = null;
+    }
+    runs.forEach(function(r){
+      if (r.c === "black"){ flush(); return; }
+      var rt = r.t.trim();
+      var merge = cur && cur.c === r.c && (
+        r.t.charAt(0) === " " || cur.t.slice(-1) === " " ||
+        cur.t.slice(-1) === "/" || r.t.charAt(0) === "/" ||
+        system[cur.t.trim()] ||
+        (rt.indexOf(" ") === -1 && !system[rt] && rt.length > 2));
+      if (merge){
+        if (cur.t.slice(-1) !== " " && r.t.charAt(0) !== " " &&
+            cur.t.slice(-1) !== "/" && r.t.charAt(0) !== "/")
+          cur.t += " ";
+        cur.t += r.t;
+      } else {
+        flush();
+        cur = {c:r.c, t:r.t};
+      }
+    });
+    flush();
+  });
+  var priority = {red:5, amber:4, caution:3, green:2, cyan:1};
+  var phrases = [];
+  Object.keys(counts).forEach(function(t){
+    /* System fragments alone ("AIR", "FUEL", "ENG 1(2)") and generic
+       single words ("MODE", "FAULT", "XX") would colour ordinary text;
+       CAUTION / WARNING / OVERSPEED are headings/alerts in themselves. */
+    if (t.length < 4 || system[t]) return;
+    if (t.indexOf(" ") === -1 &&
+        t !== "CAUTION" && t !== "WARNING" && t !== "OVERSPEED") return;
+    var best = "", bestN = -1;
+    Object.keys(counts[t]).forEach(function(c){
+      var n = counts[t][c];
+      if (n > bestN || (n === bestN && priority[c] > priority[best])){
+        best = c; bestN = n;
+      }
+    });
+    var under = 0;
+    if (best === "amber" || best === "red" || best === "caution"){
+      if (t === "CAUTION" || t === "WARNING") under = t.length;
+      else Object.keys(system).forEach(function(sys){
+        if (t.indexOf(sys + " ") === 0 && sys.length > under)
+          under = sys.length;
+      });
+    }
+    phrases.push({t:t, c:best, u:under});
+  });
+  /* An ECAM entry alert whose full name never formed a phrase (its
+     system part printed in a different colour run, e.g. SMOKE MD DET
+     FAULT) takes the colour of the longest phrase inside it. */
+  var known = {};
+  phrases.forEach(function(p){ known[p.t] = p; });
+  (ecam || []).forEach(function(e){
+    var t = (e.alert || "").trim();
+    if (!t || known[t] || /\(If Installed\)$/.test(t)) return;
+    var inner = null;
+    phrases.forEach(function(p){
+      if (t.indexOf(p.t) !== -1 && p.t.length >= t.length / 2 &&
+          (!inner || p.t.length > inner.t.length)) inner = p;
+    });
+    if (!inner) return;
+    var under = 0;
+    Object.keys(system).forEach(function(sys){
+      if (t.indexOf(sys + " ") === 0 && sys.length > under)
+        under = sys.length;
+    });
+    var added = {t:t, c:inner.c, u:under};
+    phrases.push(added);
+    known[t] = added;
+  });
+  phrases.sort(function(a, b){
+    return b.t.length - a.t.length || (a.t < b.t ? -1 : 1);
+  });
+  return phrases;
+}
 function extractPages(pdf){
   var total = pdf.numPages;
   var pagesLines = new Array(total);
@@ -4340,8 +4743,12 @@ function extractPages(pdf){
     if (next > total) return Promise.resolve();
     var p = next++;
     return pdf.getPage(p).then(function(page){
-      return page.getTextContent().then(function(tc){
-        pagesLines[p - 1] = {page:p, lines:linesFromText(tc)};
+      return Promise.all([
+        page.getTextContent(),
+        page.getOperatorList().catch(function(){ return null; })
+      ]).then(function(pair){
+        pagesLines[p - 1] = {page:p, lines:linesFromText(pair[0]),
+          runs:pair[1] ? colourRunsFromOperatorList(pair[1]) : []};
         page.cleanup();
         done++;
         if (done % 10 === 0 || done === total){
@@ -4350,7 +4757,7 @@ function extractPages(pdf){
       });
     }).catch(function(err){
       if (state.cancelLoad) throw err;
-      pagesLines[p - 1] = {page:p, lines:[]};
+      pagesLines[p - 1] = {page:p, lines:[], runs:[]};
       done++;
     }).then(worker);
   }
@@ -4457,6 +4864,7 @@ function commitDoc(result, opts){
   state.outline = result.outline;
   state.pageTexts = result.pageTexts;
   state.pageAta = result.pageAta;
+  state.colourPhrases = result.colourPhrases || [];
   state.readerCache = {}; state.readerCacheOrder = [];
   state.bookmarkFormOpen = false;
   state.replaceOpen = false;
@@ -4484,12 +4892,15 @@ function commitDoc(result, opts){
   }
 }
 function cacheRecord(result){
-  return {v:1, fingerprint:result.doc.fingerprint, source:result.doc.source,
+  /* v2 adds colourPhrases (PDF print colours); a v1 cache is reparsed
+     once on open so existing installs gain the colours. */
+  return {v:2, fingerprint:result.doc.fingerprint, source:result.doc.source,
           etag:result.doc.etag || "", lastModified:result.doc.lastModified || "",
           name:result.doc.name, revision:result.doc.revision,
           pageCount:result.doc.pageCount, sizeBytes:result.doc.sizeBytes,
           bytes:result.bytes, items:result.items, ecam:result.ecam,
-          outline:result.outline, pageTexts:result.pageTexts, pageAta:result.pageAta};
+          outline:result.outline, pageTexts:result.pageTexts, pageAta:result.pageAta,
+          colourPhrases:result.colourPhrases || []};
 }
 function loadFromBytes(buf, meta, opts){
   opts = opts || {};
@@ -4509,6 +4920,9 @@ function loadFromBytes(buf, meta, opts){
         if (state.cancelLoad) throw new Error("cancelled");
         $("progressText").textContent = "Building item cards…";
         var parsed = parseMelPages(pagesLines);
+        $("progressText").textContent = "Reading alert colours…";
+        var colourPhrases = buildColourPhrases(
+          pagesLines.map(function(pl){ return pl.runs || []; }), parsed.ecam);
         var pageTexts = pagesLines.map(function(pl){ return pl.lines.join("\n"); });
         var pageAta = pageTexts.map(ataFromText);
         var name = meta.name || "MEL", revision = meta.revision || "";
@@ -4528,7 +4942,8 @@ function loadFromBytes(buf, meta, opts){
                  source:meta.source, fingerprint:fingerprint(buf),
                  etag:meta.etag || "", lastModified:meta.lastModified || ""},
             pdf:pdf, bytes:buf, items:parsed.items, ecam:parsed.ecam,
-            outline:outline, pageTexts:pageTexts, pageAta:pageAta
+            outline:outline, pageTexts:pageTexts, pageAta:pageAta,
+            colourPhrases:colourPhrases
           };
           $("progressText").textContent = "Saving index on this device…";
           return idbPut(cacheRecord(result)).then(function(){
@@ -4565,7 +4980,8 @@ function restoreCache(record, notice){
          sizeBytes:record.sizeBytes, source:record.source, fingerprint:record.fingerprint,
          etag:record.etag || "", lastModified:record.lastModified || ""},
     pdf:null, bytes:record.bytes, items:record.items, ecam:record.ecam,
-    outline:record.outline, pageTexts:record.pageTexts, pageAta:record.pageAta
+    outline:record.outline, pageTexts:record.pageTexts, pageAta:record.pageAta,
+    colourPhrases:record.colourPhrases || []
   };
   if (notice) state.notice = notice;
   if (!pdfjsReady()){ commitDoc(result, {}); return Promise.resolve(); }
@@ -4680,6 +5096,19 @@ function init(){
   });
   showLoading("Opening MEL Navigator…", false);
   idbGet().then(function(cache){
+    /* A cache parsed before alert colours were extracted (v1) is
+       reparsed once from its own PDF bytes; the newer mel.pdf check
+       then resumes on the next open. If the reparse fails, the old
+       cache is restored as-is rather than losing the MEL. */
+    if (cache && cache.v !== 2 && cache.bytes && pdfjsReady()){
+      return loadFromBytes(cache.bytes,
+        {name:cache.name, revision:cache.revision, source:cache.source,
+         etag:cache.etag || "", lastModified:cache.lastModified || ""}, {})
+        .catch(function(){
+          state.uploadError = "";
+          return restoreCache(cache);
+        });
+    }
     var isHttp = location.protocol === "http:" || location.protocol === "https:";
     if (!isHttp){
       if (cache) return restoreCache(cache);
@@ -4976,7 +5405,8 @@ document.addEventListener("click", function(e){
       buildDerived();
       idbPut(cacheRecord({doc:state.doc, bytes:state.pdfBytes, items:state.items,
                           ecam:state.ecam, outline:state.outline,
-                          pageTexts:state.pageTexts, pageAta:state.pageAta})).catch(function(){});
+                          pageTexts:state.pageTexts, pageAta:state.pageAta,
+                          colourPhrases:state.colourPhrases})).catch(function(){});
       state.notice = "Item cards updated from the PDF text.";
       rerenderPreservingScroll();
       break;
@@ -5011,7 +5441,8 @@ document.addEventListener("click", function(e){
         try { localStorage.removeItem("mel-web-doc-v1:" + fp); } catch(err){}
         state.doc = null; state.pdf = null; state.pdfBytes = null;
         state.items = []; state.ecam = []; state.outline = [];
-        state.pageTexts = []; state.pageAta = []; state.itemsByNumber = {}; state.stats = null;
+        state.pageTexts = []; state.pageAta = []; state.colourPhrases = [];
+        state.itemsByNumber = {}; state.stats = null;
         state.notice = ""; state.replaceOpen = false; state.confirmDelete = false;
         state.uploadError = wasSite
           ? "Local copy deleted. The mel.pdf beside this page will load again on refresh — or upload a PDF below to use it now."
@@ -5147,7 +5578,10 @@ window.addEventListener("resize", function(){
 
 /* Exposed for testing/debugging; carries no MEL data of its own. */
 window.MELApp = {parseMelPages:parseMelPages, listItems:listItems, searchEcam:searchEcam,
-                 searchPages:searchPages, state:state};
+                 searchPages:searchPages, buildColourPhrases:buildColourPhrases,
+                 colourTextHtml:colourTextHtml,
+                 expandAbbreviations:expandAbbreviations,
+                 fuzzySuggestions:fuzzySuggestions, state:state};
 
 init();
 })();
