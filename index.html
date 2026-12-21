@@ -210,6 +210,40 @@ table.mel td.num{font-size:1.125rem}
   border-radius:var(--radius);padding:.6rem .75rem;text-align:left}
 .page-hit-head{font-size:.875rem;font-weight:700;color:var(--accent)}
 .snippet{display:block;margin-top:.1rem;font-size:.875rem;line-height:1.35;color:var(--dim)}
+/* search result dropdowns */
+details.result-sec{margin-top:.6rem;border:1px solid var(--border);background:var(--panel);
+  border-radius:var(--radius);overflow:hidden}
+details.result-sec>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:.5rem;
+  padding:.55rem .75rem;font-weight:700;background:var(--surface)}
+details.result-sec>summary::-webkit-details-marker{display:none}
+details.result-sec>summary::after{content:"▾";flex:none;margin-left:auto;color:var(--accent);
+  font-size:1.1rem;line-height:1;transition:transform .15s}
+details.result-sec[open]>summary{border-bottom:1px solid var(--border)}
+details.result-sec[open]>summary::after{transform:rotate(180deg)}
+.result-sec h3{font-size:1rem;font-weight:700}
+.result-count{flex:none;background:var(--amber-bg);color:var(--accent);border-radius:999px;
+  padding:.05rem .55rem;font-size:.875rem;font-weight:700}
+.result-note{font-size:.8rem;font-weight:400;color:var(--dim)}
+.result-body{padding:.45rem .5rem .55rem}
+.result-body .empty-note{margin:.15rem .25rem}
+details.show-rest>summary{cursor:pointer;list-style:none;margin-top:.45rem;width:100%;
+  border:1px solid var(--border);background:var(--surface);border-radius:.6rem;
+  padding:.5rem .75rem;text-align:center;font-size:.875rem;font-weight:700;color:var(--accent);
+  display:flex;align-items:center;justify-content:center}
+details.show-rest>summary::-webkit-details-marker{display:none}
+details.show-rest>summary::after{content:"▾";margin-left:.4rem;transition:transform .15s}
+details.show-rest[open]>summary::after{transform:rotate(180deg)}
+/* compact cards inside search results */
+.result-body .cards{margin-top:0;gap:.35rem}
+.result-body .item-card,.result-body .ecam-card,.result-body .page-hit{padding:.45rem .6rem}
+.result-body .item-title{font-size:.95rem}
+.result-body .badges{margin-top:.3rem;gap:.3rem}
+.result-body .item-foot{margin-top:.1rem}
+.result-body .cond-link{padding:.1rem 0}
+.result-body .ecam-actions{margin-top:.35rem}
+.result-body .ecam-ref,.result-body .ecam-page{padding:.2rem .6rem}
+.result-body .rows{margin-top:0}
+.result-body .row-btn{padding:.4rem .25rem}
 /* contents tree */
 .tree{margin-top:.5rem}
 .tree>li{border-top:1px solid var(--border);content-visibility:auto;contain-intrinsic-size:auto 44px}
@@ -295,7 +329,8 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
   border:1px solid var(--border);border-radius:.4rem;padding:0 .3rem;font-size:.9em;overflow-wrap:anywhere}
 .actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem}
 .empty-note{margin-top:.5rem;color:var(--dim)}
-@media (prefers-reduced-motion:reduce){.bar i,.tree-chev span{transition:none}}
+@media (prefers-reduced-motion:reduce){.bar i,.tree-chev span,
+  details.result-sec>summary::after,details.show-rest>summary::after{transition:none}}
 </style>
 </head>
 <body>
@@ -1554,48 +1589,71 @@ function searchHtml(){
   var ecamResults = searchEcam(submitted);
   var results = searchPages(submitted);
 
-  html += '<div style="margin-top:1rem"><h3 style="font-weight:700">MEL items (' + num(itemResults.total) + ")" +
-    (results.ataChapter
-      ? '<span class="dim sm" style="margin-left:.5rem;font-weight:400">exact ATA ' + results.ataChapter +
-        " only (" + results.ataChapter + "-xx)</span>"
-      : "") + "</h3>";
-  if (itemResults.total === 0){
-    html += '<p class="empty-note">' + (results.ataChapter
-      ? "No ATA " + results.ataChapter + " items in this MEL."
-      : "No extracted items match. Page results below may still help.") + "</p>";
+  /* Collapsible sections so a broad search doesn't mean endless scrolling:
+     MEL items open by default (or the first section that has results),
+     the rest stay closed when they hold more than a few, and long lists
+     show the first few with the remainder behind "Show more". */
+  var counts = {items:itemResults.total, ecam:ecamResults.length,
+                contents:results.outlineHits.length, pages:results.pageHits.length};
+  if (!counts.items && !counts.ecam && !counts.contents && !counts.pages){
+    return html + '<p class="empty-note" style="margin-top:1rem">No matches. ' +
+      "Try a shorter term or the item number.</p></section>";
   }
-  html += '<ul class="cards">' + itemResults.items.map(itemCardHtml).join("") + "</ul>";
-  if (itemResults.total > itemResults.items.length){
-    html += '<p class="dim sm" style="margin-top:.5rem">Showing first ' + itemResults.items.length +
-      " — refine the search or use Items filters.</p>";
+  var firstKey = counts.items ? "items" : counts.ecam ? "ecam" :
+                 counts.contents ? "contents" : "pages";
+  function isOpen(key){
+    return key === firstKey || (counts[key] > 0 && counts[key] <= 3);
   }
-  html += "</div>";
+  function limited(rows, limit, noun, listClass){
+    if (!rows.length) return "";
+    var out = '<ul class="' + listClass + '">' + rows.slice(0, limit).join("") + "</ul>";
+    if (rows.length > limit){
+      out += '<details class="show-rest"><summary>Show ' + num(rows.length - limit) +
+        " more " + noun + '</summary><ul class="' + listClass +
+        '" style="margin-top:.35rem">' + rows.slice(limit).join("") + "</ul></details>";
+    }
+    return out;
+  }
+  function section(key, title, note, body){
+    return '<details class="result-sec"' + (isOpen(key) ? " open" : "") + ">" +
+      '<summary><h3>' + title + '</h3><span class="result-count mono">' + num(counts[key]) + "</span>" +
+      (note ? '<span class="result-note">' + note + "</span>" : "") + "</summary>" +
+      '<div class="result-body">' + body + "</div></details>";
+  }
 
-  if (ecamResults.length){
-    html += '<div style="margin-top:1.25rem"><h3 style="font-weight:700">ECAM alerts (' +
-      ecamResults.length + ')</h3><ul class="cards">' +
-      ecamResults.map(function(e){ return ecamCardHtml(e, submitted); }).join("") + "</ul></div>";
-  }
+  var itemsBody = counts.items
+    ? limited(itemResults.items.map(itemCardHtml), 8, "MEL items", "cards") +
+      (itemResults.total > itemResults.items.length
+        ? '<p class="dim sm" style="margin:.45rem .25rem 0">Showing first ' + itemResults.items.length +
+          " of " + num(itemResults.total) + " — refine the search or use Items filters.</p>"
+        : "")
+    : '<p class="empty-note">' + (results.ataChapter
+        ? "No ATA " + results.ataChapter + " items in this MEL."
+        : "No extracted items match. ECAM, contents or page results may still help.") + "</p>";
+  html += '<div style="margin-top:.6rem">' + section("items", "MEL items",
+    results.ataChapter ? "exact ATA " + results.ataChapter + " only (" + results.ataChapter + "-xx)" : "",
+    itemsBody);
 
-  html += '<div style="margin-top:1.25rem">';
-  if (results.outlineHits.length){
-    html += '<h3 style="font-weight:700">In contents</h3><ul class="rows">' +
-      results.outlineHits.map(function(h){
+  html += section("ecam", "ECAM alerts", "", counts.ecam
+    ? limited(ecamResults.map(function(e){ return ecamCardHtml(e, submitted); }), 8, "ECAM alerts", "cards")
+    : '<p class="empty-note">No ECAM alerts match.</p>');
+
+  html += section("contents", "In contents", "", counts.contents
+    ? limited(results.outlineHits.map(function(h){
         return '<li><button type="button" class="row-btn" data-act="jump" data-page="' + h.page + '">' +
           '<span class="row-title">' + esc(h.title) + "</span>" +
           '<span class="mono row-page">p. ' + num(h.page) + "</span></button></li>";
-      }).join("") + "</ul>";
-  }
-  html += '<h3 style="margin-top:1rem;font-weight:700">In pages (' + results.pageHits.length + ")</h3>";
-  if (!results.pageHits.length && !results.outlineHits.length &&
-      itemResults.total === 0 && !ecamResults.length){
-    html += '<p class="empty-note">No matches. Try a shorter term or the item number.</p>';
-  }
-  html += '<ul class="cards">' + results.pageHits.map(function(h){
-    return '<li><button type="button" class="page-hit" data-act="jump" data-page="' + h.page + '">' +
-      '<span class="page-hit-head mono">p. ' + num(h.page) + (h.ata ? " · ATA " + esc(h.ata) : "") + "</span>" +
-      '<span class="snippet">' + esc(h.snippet) + "</span></button></li>";
-  }).join("") + "</ul></div>";
+      }), 10, "contents entries", "rows")
+    : '<p class="empty-note">No contents entries match.</p>');
+
+  html += section("pages", "In pages", "", counts.pages
+    ? limited(results.pageHits.map(function(h){
+        return '<li><button type="button" class="page-hit" data-act="jump" data-page="' + h.page + '">' +
+          '<span class="page-hit-head mono">p. ' + num(h.page) + (h.ata ? " · ATA " + esc(h.ata) : "") + "</span>" +
+          '<span class="snippet">' + esc(h.snippet) + "</span></button></li>";
+      }), 8, "page results", "cards")
+    : '<p class="empty-note">No page text matches.</p>');
+  html += "</div>";
   return html + "</section>";
 }
 
