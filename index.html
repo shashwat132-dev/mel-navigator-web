@@ -140,15 +140,18 @@ details.ata-filter>summary::-webkit-details-marker{display:none}
 .show-more{margin-top:.75rem;width:100%}
 .browse-btn{margin-top:1rem;width:100%;padding:.75rem 1rem}
 /* scoped contents lists (MEL Items browse + Operational Procedures):
-   ATA chapters expand to their entries, like the Home contents tree */
+   ATA chapters expand like the Home contents tree — MEL Items nest one
+   level deeper, chapter -> section -> item, each level collapsed
+   until tapped, exactly as on Home */
 .mode-toggle{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:.75rem}
 .mode-toggle .btn.active{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .contents-tools{display:flex;align-items:center;gap:.5rem;margin-top:.75rem}
 .contents-tools h3{flex:1;font-size:1rem;font-weight:700}
 .contents-tools .ctrl-btn{padding:.35rem .6rem;font-size:.8125rem}
 .contents-entry{padding-left:2.25rem}
-.contents-section{padding:.55rem .25rem .1rem 2.25rem;font-size:.875rem;font-weight:700;color:var(--dim)}
-.contents-section .mono{color:var(--accent)}
+/* MEL item leaf under its section: same indent as a Home contents leaf
+   (depth 2 = 38px, dot, then the title) */
+.contents-item-leaf{padding-left:38px;gap:.25rem}
 /* item detail */
 .detail-head{display:flex;align-items:center;gap:.5rem}
 .verify-btn{flex:none;border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
@@ -204,6 +207,8 @@ table.mel td.num{font-size:1.125rem}
 .techlog{margin-top:.6rem;display:flex;align-items:center;gap:.5rem;background:var(--panel);
   border-radius:.5rem;padding:.4rem .6rem}
 .techlog-text{flex:1;min-width:0;font-size:.875rem;line-height:1.35;overflow-wrap:anywhere}
+.validity{margin-top:.4rem}
+.validity-note{display:block;margin-top:.15rem;font-size:.75rem;line-height:1.35;color:var(--dim)}
 .copy-btn{flex:none;border:1px solid var(--border);background:var(--surface);border-radius:.4rem;
   padding:.25rem .6rem;font-size:.875rem;font-weight:700;color:var(--accent)}
 .proc-row{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}
@@ -2194,6 +2199,37 @@ function techLogHtml(reference, category){
     '<button type="button" class="copy-btn" data-act="tech-copy" data-line="' + esc(line) +
     '" aria-label="Copy tech log line ' + esc(line) + '">Copy</button></div>';
 }
+/* Repair-interval validity, counted from the date the page is opened
+   (the assumed day of discovery/logging, which is excluded):
+   Cat B = 3, Cat C = 10, Cat D = 120 consecutive calendar days, so the
+   last valid day is today + that many days. Cat A has no standard
+   interval — its limit is specified in the condition remarks. */
+var VALIDITY_DAYS = {B:3, C:10, D:120};
+function fmtDay(d){
+  var days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return days[d.getDay()] + ", " + d.getDate() + " " + months[d.getMonth()] + " " + d.getFullYear();
+}
+function validityHtml(category){
+  if (category === "A"){
+    return '<div class="techlog validity"><span class="techlog-text"><span class="dim">Validity: </span>' +
+      '<span class="mono" style="font-weight:700">Cat A · as specified in remarks</span>' +
+      '<span class="validity-note">No standard interval — the limit is in the condition text below.</span>' +
+      "</span></div>";
+  }
+  var days = VALIDITY_DAYS[category];
+  if (!days) return "";
+  var today = new Date();
+  var till = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days);
+  var line = "Validity till " + fmtDay(till) + " (Cat " + category + " · " + days + " days)";
+  return '<div class="techlog validity"><span class="techlog-text"><span class="dim">Validity: </span>' +
+    '<span class="mono" style="font-weight:700">Cat ' + esc(category) + " · " + days +
+    " days · till " + esc(fmtDay(till)) + "</span>" +
+    '<span class="validity-note">If logged today, ' + esc(fmtDay(today)) +
+    " · day of discovery excluded</span></span>" +
+    '<button type="button" class="copy-btn" data-act="tech-copy" data-line="' + esc(line) +
+    '" aria-label="Copy ' + esc(line) + '">Copy</button></div>';
+}
 function ecamCardHtml(e, matchedQuery){
   var refs = (e.itemRefs || []).map(function(ref){
     var matched = matchedQuery && ref.toLowerCase().indexOf(matchedQuery.toLowerCase().replace(/–/g, "-")) !== -1;
@@ -2322,6 +2358,7 @@ function detailHtml(number){
       "<td>" + esc(c.placard || "—") + "</td></tr></tbody></table>" +
       effectivityHtml(c.ref, variant) +
       techLogHtml(c.ref, c.category) +
+      validityHtml(c.category) +
       ((c.hasO || c.hasM)
         ? '<p class="proc-row">' +
           (c.hasO ? '<button type="button" class="proc mono" data-act="open-procedure" data-kind="o" data-ref="' +
@@ -2981,12 +3018,13 @@ function findContentsNode(id){
 }
 
 /* ---------- scoped contents lists (MEL Items + Operational Procedures) ----------
-   The contents list for one section of the MEL: every entry grouped by
-   ATA chapter (MEL items also sub-headed by their section, e.g.
-   21-52), chapters collapsed until tapped, with a filter that expands
-   the matching chapters. Built from the extracted items/procedures
-   themselves, so the counts are the tab's own counts even when the
-   PDF bookmarks are flat or missing. */
+   The contents list for one section of the MEL, dropdowns nested the
+   same way as the Home contents tree: ATA chapters collapsed until
+   tapped, and in MEL Items each chapter opens to its sections (e.g.
+   21-52), themselves collapsed until tapped, with the items as leaves
+   under them. A filter expands the matching branches. Built from the
+   extracted items/procedures themselves, so the counts are the tab's
+   own counts even when the PDF bookmarks are flat or missing. */
 function modeToggleHtml(scope, mode, options){
   return '<div class="mode-toggle" role="group" aria-label="' +
     (scope === "items" ? "MEL items view" : "Operational procedures view") + '">' +
@@ -3019,6 +3057,13 @@ function opsContentsEntries(){
 }
 function scopedContentsEntries(scope){
   return scope === "items" ? melContentsEntries() : opsContentsEntries();
+}
+/* The section a MEL item sits under in the contents dropdowns: the
+   section extracted from its page header, or its own XX-XX prefix if
+   that is missing or belongs to another chapter. */
+function scopedSectionKey(entry){
+  return entry.section && entry.section.slice(0, 2) === entry.ata
+    ? entry.section : entry.ref.slice(0, 5);
 }
 function scopedContentsRowsHtml(scope, forceRef){
   var isItems = scope === "items";
@@ -3053,7 +3098,8 @@ function scopedContentsRowsHtml(scope, forceRef){
       (matched === 0
         ? "No " + noun + "s match “" + esc(queryRaw.trim()) + "”."
         : num(matched) + " match" + (matched === 1 ? "" : "es") +
-          " — chapters shown expanded.") + "</p>";
+          (isItems ? " — branches shown expanded."
+                   : " — chapters shown expanded.")) + "</p>";
   } else if (entries.length){
     html += '<div class="contents-tools"><h3>Contents</h3>' +
       '<button type="button" class="ctrl-btn" data-act="scoped-contents-expand-all" ' +
@@ -3075,16 +3121,20 @@ function scopedContentsRowsHtml(scope, forceRef){
       (forceRef && forceRef.slice(0, 2) === chapter.ata));
     var countLabel = num(chapter.entries.length) + " " + noun +
       (chapter.entries.length === 1 ? "" : "s");
+    /* Like Home, the count shows only while the branch is collapsed
+       (MEL Items; Operational Procedures keeps its count visible). */
     var titleHtml = '<span style="font-weight:700"><span class="tree-num mono">' +
       esc(chapter.ata) + "</span>" + (label ? " " + esc(label) : "") + "</span>" +
-      '<span class="tree-count mono">' + countLabel + "</span>";
+      (!isItems || !isOpen
+        ? '<span class="tree-count mono">' + countLabel + "</span>" : "");
     var chev, title;
     if (query){
       chev = '<span class="tree-chev open" aria-hidden="true"><span>▸</span></span>';
       title = '<span class="tree-title">' + titleHtml + "</span>";
     } else {
       var toggleAttrs = 'data-act="scoped-contents-toggle" data-scope="' + scope +
-        '" data-ata="' + esc(chapter.ata) + '" aria-expanded="' + isOpen + '"';
+        '" data-ata="' + esc(chapter.ata) + '" data-key="' + esc(chapter.ata) +
+        '" aria-expanded="' + isOpen + '"';
       chev = '<button type="button" class="tree-chev' + (isOpen ? " open" : "") +
         '" ' + toggleAttrs + ' aria-label="' + (isOpen ? "Collapse " : "Expand ") +
         "ATA " + esc(chapter.ata) + " " + esc(label) + ", " + countLabel +
@@ -3101,29 +3151,84 @@ function scopedContentsRowsHtml(scope, forceRef){
       " for ATA " + esc(chapter.ata) + " " + esc(label) + '">p. ' +
       num(chapter.firstPage) + "</button></div></li>";
     if (!isOpen) return;
-    var lastSection = null;
-    chapter.entries.forEach(function(entry){
-      if (isItems && entry.section && entry.section !== lastSection){
-        html += '<li role="treeitem" aria-level="2" class="contents-section">' +
-          '<span class="mono">' + esc(entry.section) + "</span>" +
-          (entry.sectionTitle ? " " + esc(entry.sectionTitle) : "") + "</li>";
-      }
-      lastSection = entry.section;
-      var isForced = forceRef && entry.ref === forceRef;
-      html += "<li" + (isForced ? ' id="selectedProc" class="proc-nearest"' : "") +
-        ' role="treeitem" aria-level="2">' +
-        (isItems
-          ? '<button type="button" class="row-btn contents-entry" data-act="open-item" ' +
-            'data-number="' + esc(entry.ref) + '" aria-label="Open MEL item ' +
-            esc(entry.ref) + " " + esc(entry.title) + '">'
-          : '<button type="button" class="row-btn contents-entry" data-act="open-procedure" ' +
+    if (!isItems){
+      chapter.entries.forEach(function(entry){
+        var isForced = forceRef && entry.ref === forceRef;
+        html += "<li" + (isForced ? ' id="selectedProc" class="proc-nearest"' : "") +
+          ' role="treeitem" aria-level="2">' +
+          '<button type="button" class="row-btn contents-entry" data-act="open-procedure" ' +
             'data-kind="o" data-ref="' + esc(entry.ref) + '" data-page="' + entry.page +
             '" aria-label="Open operational procedure ' + esc(entry.ref) + " " +
-            esc(entry.title) + '">') +
-        '<span class="mono row-num">' + esc(entry.ref) + "</span>" +
-        '<span class="row-title">' + esc(entry.title) + "</span>" +
-        '<span class="mono row-page">p. ' + num(entry.page) +
-        (isItems ? "" : " ›") + "</span></button></li>";
+            esc(entry.title) + '">' +
+          '<span class="mono row-num">' + esc(entry.ref) + "</span>" +
+          '<span class="row-title">' + esc(entry.title) + "</span>" +
+          '<span class="mono row-page">p. ' + num(entry.page) +
+          " ›</span></button></li>";
+      });
+      return;
+    }
+    /* MEL Items, nested like Home: chapter -> section -> item. Opening
+       a chapter lists its sections only; a section opens to its items,
+       shown as indented leaves. */
+    var sections = [], bySection = {};
+    chapter.entries.forEach(function(entry){
+      var key = scopedSectionKey(entry);
+      var section = bySection[key];
+      if (!section){
+        section = bySection[key] = {
+          key:key,
+          title:key === entry.section ? entry.sectionTitle : "",
+          entries:[], firstPage:entry.page
+        };
+        sections.push(section);
+      }
+      section.entries.push(entry);
+      if (entry.page < section.firstPage) section.firstPage = entry.page;
+    });
+    sections.forEach(function(section){
+      var sectionOpen = !!(query || expandedMap[section.key]);
+      var sectionLabel = section.key + (section.title ? " " + section.title : "");
+      var sectionCount = num(section.entries.length) + " item" +
+        (section.entries.length === 1 ? "" : "s");
+      var sectionTitleHtml = '<span class="tree-num mono">' + esc(section.key) +
+        "</span>" + (section.title ? " " + esc(section.title) : "") +
+        (!sectionOpen
+          ? '<span class="tree-count mono">' + num(section.entries.length) + "</span>"
+          : "");
+      var sectionChev, sectionTitle;
+      if (query){
+        sectionChev = '<span class="tree-chev open" aria-hidden="true"><span>▸</span></span>';
+        sectionTitle = '<span class="tree-title">' + sectionTitleHtml + "</span>";
+      } else {
+        var sectionAttrs = 'data-act="scoped-contents-toggle" data-scope="' + scope +
+          '" data-key="' + esc(section.key) + '" aria-expanded="' + sectionOpen + '"';
+        var sectionAria = ' aria-label="' + (sectionOpen ? "Collapse " : "Expand ") +
+          esc(sectionLabel) + ", " + sectionCount + '"';
+        sectionChev = '<button type="button" class="tree-chev' +
+          (sectionOpen ? " open" : "") + '" ' + sectionAttrs + sectionAria +
+          '><span aria-hidden="true">▸</span></button>';
+        sectionTitle = '<button type="button" class="tree-title" ' + sectionAttrs +
+          sectionAria + ">" + sectionTitleHtml + "</button>";
+      }
+      html += '<li role="treeitem" aria-level="2" aria-expanded="' + sectionOpen +
+        '"><div class="tree-row" style="padding-left:20px">' + sectionChev +
+        sectionTitle +
+        '<button type="button" class="tree-page mono" data-act="jump" data-page="' +
+        section.firstPage + '" aria-label="Open PDF page ' + section.firstPage +
+        " for " + esc(sectionLabel) + '">p. ' + num(section.firstPage) +
+        "</button></div></li>";
+      if (!sectionOpen) return;
+      section.entries.forEach(function(entry){
+        html += '<li role="treeitem" aria-level="3">' +
+          '<button type="button" class="row-btn contents-item-leaf" data-act="open-item" ' +
+            'data-number="' + esc(entry.ref) + '" aria-label="Open MEL item ' +
+            esc(entry.ref) + " " + esc(entry.title) + '">' +
+          '<span class="tree-dot" aria-hidden="true">·</span>' +
+          '<span class="mono row-num">' + esc(entry.ref) + "</span>" +
+          '<span class="row-title">' + esc(entry.title) + "</span>" +
+          '<span class="mono row-page">p. ' + num(entry.page) +
+          "</span></button></li>";
+      });
     });
   });
   return html + "</ul>";
@@ -3136,8 +3241,9 @@ function scopedContentsHtml(scope, forceRef){
   var value = isItems ? state.itemsContentsFilter : state.opsContentsFilter;
   return '<p class="dim sm" style="margin-top:.6rem">' + num(entries.length) +
     (isItems ? " items" : " procedures") +
-    " by ATA chapter — tap a chapter, then " +
-    (isItems ? "an item to open it." : "a procedure to read it here.") + "</p>" +
+    " by ATA chapter — " +
+    (isItems ? "tap a chapter, then a section, then an item to open it."
+             : "tap a chapter, then a procedure to read it here.") + "</p>" +
     '<label for="' + filterId + '" class="sr-only">Filter ' +
     (isItems ? "MEL items" : "operational procedures") + " contents</label>" +
     '<input id="' + filterId + '" class="input" style="margin-top:.6rem" placeholder="Filter ' +
@@ -4334,11 +4440,13 @@ document.addEventListener("click", function(e){
       break;
     }
     case "scoped-contents-toggle": {
+      /* One map per tab holds both levels: chapter keys ("24") and, in
+         MEL Items, section keys ("24-01") — they cannot collide. */
       var toggleMap = el.getAttribute("data-scope") === "items"
         ? state.itemsContentsExpanded : state.opsContentsExpanded;
-      var toggleAta = el.getAttribute("data-ata");
-      if (toggleMap[toggleAta]) delete toggleMap[toggleAta];
-      else toggleMap[toggleAta] = 1;
+      var toggleKey = el.getAttribute("data-key") || el.getAttribute("data-ata");
+      if (toggleMap[toggleKey]) delete toggleMap[toggleKey];
+      else toggleMap[toggleKey] = 1;
       rerenderPreservingScroll();
       break;
     }
@@ -4348,6 +4456,8 @@ document.addEventListener("click", function(e){
         ? state.itemsContentsExpanded : state.opsContentsExpanded;
       scopedContentsEntries(expandScope).forEach(function(entry){
         expandMap[entry.ata] = 1;
+        /* Expand all opens every level, sections included, like Home. */
+        if (expandScope === "items") expandMap[scopedSectionKey(entry)] = 1;
       });
       rerenderPreservingScroll();
       break;
