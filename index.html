@@ -54,7 +54,7 @@ h1,h2,h3,h4,p{margin:0}
 .all-ops-btn{flex:none;max-width:5.75rem;border:1px solid var(--border);background:var(--surface);
   border-radius:.5rem;padding:.3rem .55rem;font-size:.8125rem;font-weight:600;line-height:1.15;
   text-align:center;color:var(--accent)}
-.backbar[hidden],.home-btn[hidden],.all-ops-btn[hidden]{display:none}
+.backbar[hidden],.home-btn[hidden],.all-ops-btn[hidden],.banner[hidden]{display:none}
 .back-to{flex:1;min-width:0;font-size:.875rem;color:var(--dim)}
 .back-cur{display:none;flex:none;font-size:.875rem;font-weight:600;color:var(--dim)}
 @media (min-width:640px){.back-cur{display:block}}
@@ -71,6 +71,7 @@ h1,h2,h3,h4,p{margin:0}
 .info-pop .catline{display:flex;align-items:center;gap:.5rem;white-space:nowrap;font-size:13px;margin-top:.25rem}
 .banner{margin-top:.5rem;border:1px solid var(--amber);background:var(--amber-bg);border-radius:.5rem;
   padding:.4rem .6rem;font-size:13px;line-height:1.35}
+.home-banner{margin-top:1.25rem}
 .notice{margin-top:.75rem;font-size:.875rem;color:var(--dim);display:flex;gap:.5rem;align-items:baseline}
 .notice .x{color:var(--dim);font-weight:700;padding:0 .3rem}
 /* bottom tabs */
@@ -396,7 +397,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
         <div class="info-pop" id="infoPop"></div>
       </details>
     </header>
-    <p role="alert" class="banner"><strong>Verify revision</strong> in airnavX before dispatch decisions.</p>
+    <p role="alert" class="banner" id="verifyBanner"><strong>Verify revision</strong> in airnavX before dispatch decisions.</p>
     <div id="noticeBox"></div>
     <div id="view"></div>
     <section id="readerView" class="view" hidden>
@@ -1546,6 +1547,11 @@ function homeHtml(){
         esc(submitted) + '" autocomplete="off">' +
       '<button type="submit" class="btn-primary">Search</button></form>' +
     '<p class="error-text" id="quickError" role="alert" hidden></p>';
+  /* On Home the verify-revision banner sits last, at the very bottom
+     (the top copy is hidden for Home in renderAll); other views keep
+     it up top under the document title. */
+  var verifyBanner = '<p role="alert" class="banner home-banner"><strong>Verify revision</strong> ' +
+    "in airnavX before dispatch decisions.</p>";
   if (submitted){
     /* Search lives on Home — no separate Search tab. Results replace the
        contents list until cleared (Clear search, or tap Home). */
@@ -1554,20 +1560,22 @@ function homeHtml(){
       '<span class="mono">pack regul</span> finds “AIR PACK 1(2) REGUL FAULT”.</p>' +
       '<button type="button" class="clear-filters" data-act="clear-search">Clear search</button>' +
       searchResultsHtml(submitted);
-    return html + "</section>";
+    return html + verifyBanner + "</section>";
   }
-  html += '<div class="grid2">' +
-      '<button type="button" class="btn" data-act="jump" data-page="' + (docPrefs.lastPage || 1) +
-        '">Continue · p. ' + num(docPrefs.lastPage || 1) + "</button>" +
-      '<button type="button" class="btn" data-act="open-procedure" data-kind="o" data-ref="">(o) Ops procedures ›</button></div>';
+  /* Home order: search, favourites, contents, recent, then the
+     Continue / Operational Procedures selection, banner last. */
   if (!stats.distinctItems){
     html += '<p class="empty-note" role="status">No MEL items were extracted from this PDF. ' +
       "Check it is the MEL document — home search and Read still work on the page text.</p>";
   }
   if (favs.length) html += '<h2 class="sec">★ Favourites</h2>' + simpleRowsHtml(favs);
-  if (recents.length) html += '<h2 class="sec">Recent</h2>' + simpleRowsHtml(recents);
   html += contentsSectionHtml();
-  return html + "</section>";
+  if (recents.length) html += '<h2 class="sec">Recent</h2>' + simpleRowsHtml(recents);
+  html += '<div class="grid2">' +
+      '<button type="button" class="btn" data-act="jump" data-page="' + (docPrefs.lastPage || 1) +
+        '">Continue · p. ' + num(docPrefs.lastPage || 1) + "</button>" +
+      '<button type="button" class="btn" data-act="open-procedure" data-kind="o" data-ref="">Operational Procedures</button></div>';
+  return html + verifyBanner + "</section>";
 }
 
 /* ---------- items ---------- */
@@ -2588,6 +2596,9 @@ function renderAll(){
   var onHome = view.tab === "home" && !view.detailStack.length && !view.searchQuery;
   $("backbar").hidden = onHome;
   $("homeBtn").hidden = onHome;
+  /* Home renders its own verify-revision banner last, at the bottom;
+     every other view (item details included) keeps the top one. */
+  $("verifyBanner").hidden = view.tab === "home" && !view.detailStack.length;
   $("allOpsBtn").hidden = !opsSelected;
   $("backCur").style.display = opsSelected ? "none" : "";
   $("noticeBox").innerHTML = state.notice
