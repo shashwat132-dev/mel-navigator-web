@@ -93,9 +93,6 @@ h2.sec{margin-top:1.25rem;font-size:1rem;font-weight:700}
 .row-num{flex:none;font-weight:700;color:var(--accent)}
 .row-title{flex:1;min-width:0}
 .row-page{flex:none;font-size:.875rem;color:var(--dim)}
-.cat-row{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
-.cat-btn{min-width:2.75rem;border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
-  padding:.5rem .75rem;font-size:1rem;font-weight:700}
 .contents-head{display:flex;align-items:center;gap:.5rem;margin-top:1.25rem}
 .contents-head h2{flex:1;font-size:1rem;font-weight:700}
 .contents-head .ctrl-btn{padding:.35rem .6rem;font-size:.8125rem}
@@ -1569,11 +1566,6 @@ function homeHtml(){
   }
   if (favs.length) html += '<h2 class="sec">★ Favourites</h2>' + simpleRowsHtml(favs);
   if (recents.length) html += '<h2 class="sec">Recent</h2>' + simpleRowsHtml(recents);
-  html += '<h2 class="sec">Category</h2><div class="cat-row" role="group" aria-label="Repair interval category">' +
-    ["A","B","C","D","–"].map(function(cat){
-      return '<button type="button" class="cat-btn mono" data-act="show-items" data-category="' + cat +
-        '" aria-label="Category ' + cat + ' items">' + cat + "</button>";
-    }).join("") + "</div>";
   html += contentsSectionHtml();
   return html + "</section>";
 }
@@ -1596,7 +1588,7 @@ function itemsHtml(){
   /* MEL Items is where a selected item opens (see openItem). Tapping the
      tab itself lands clean: a prompt plus recent/favourite items, with
      the full filtered browse behind one toggle. A filter arriving from
-     elsewhere (Home category buttons) shows its list straight away. */
+     elsewhere shows its list straight away. */
   var showBrowse = anyFilter || state.itemsBrowseOpen;
   var html = '<section class="view"><h2 style="font-size:1rem;font-weight:700">MEL Items' +
     (filter.ata ? " · ATA " + esc(filter.ata) + " " + esc(ATA_LABEL[filter.ata] || "") : "") +
