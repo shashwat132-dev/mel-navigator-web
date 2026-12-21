@@ -139,17 +139,20 @@ details.ata-filter>summary::-webkit-details-marker{display:none}
   font-size:.875rem;font-weight:600}
 .show-more{margin-top:.75rem;width:100%}
 .browse-btn{margin-top:1rem;width:100%;padding:.75rem 1rem}
-/* Cat list: repair-interval categories at the bottom of MEL Items */
-.cat-list{margin-top:.35rem}
-.cat-list>li{border-top:1px solid var(--border)}
-.cat-list>li:first-child{border-top:0}
-.cat-row{display:flex;width:100%;align-items:center;gap:.65rem;padding:.6rem 0;text-align:left}
-.cat-row.active{background:var(--panel);border-radius:.5rem;padding-left:.5rem;padding-right:.5rem}
+/* Cat list: repair-interval categories at the bottom of MEL Items,
+   one horizontal row of tiles across the width (like the Cat filter
+   chips), not a vertical stack */
+.cat-list{display:flex;gap:.4rem;margin-top:.6rem}
+.cat-list>li{flex:1 1 0;min-width:0;display:flex}
+.cat-row{display:flex;flex-direction:column;align-items:center;width:100%;gap:.3rem;
+  border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);
+  padding:.55rem .25rem;text-align:center}
+.cat-row.active{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--panel)}
 .cat-row .badge{flex:none;min-width:2rem;padding:.25rem .45rem;font-size:1rem}
-.cat-main{flex:1;min-width:0}
-.cat-title{display:block;font-weight:700;line-height:1.3}
-.cat-sub{display:block;margin-top:.1rem;font-size:.8125rem;line-height:1.35;color:var(--dim)}
-.cat-chev{flex:none;color:var(--accent);font-weight:700}
+.cat-main{display:block;min-width:0}
+.cat-title{display:block;font-weight:700;font-size:.75rem;line-height:1.25;overflow-wrap:anywhere}
+.cat-sub{display:block;margin-top:.15rem;font-size:.6875rem;line-height:1.3;color:var(--dim)}
+.cat-count{display:block;margin-top:.15rem;font-size:.6875rem;line-height:1.3;color:var(--dim)}
 /* scoped contents lists (MEL Items browse + Operational Procedures):
    ATA chapters expand like the Home contents tree — MEL Items nest one
    level deeper, chapter -> section -> item, each level collapsed
@@ -2221,6 +2224,10 @@ function fmtDay(d){
   var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   return days[d.getDay()] + ", " + d.getDate() + " " + months[d.getMonth()] + " " + d.getFullYear();
 }
+function fmtDayShort(d){
+  var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  return d.getDate() + " " + months[d.getMonth()] + " " + String(d.getFullYear()).slice(2);
+}
 function validityHtml(category){
   if (category === "A"){
     return '<div class="techlog validity"><span class="techlog-text"><span class="dim">Validity: </span>' +
@@ -2244,7 +2251,9 @@ function validityHtml(category){
 /* Cat list at the bottom of the MEL Items tab: every repair-interval
    category with its validity counted from today (same rule as the
    per-condition validity above), plus how much of this MEL falls in
-   it. Tapping a row shows that category's items. */
+   it. One horizontal row of tiles; tapping a tile shows that
+   category's items. Tiles carry the short form — the full wording
+   stays in the aria-label. */
 function catListHtml(){
   var today = new Date();
   var counts = {};
@@ -2252,18 +2261,24 @@ function catListHtml(){
   var rows = ["A","B","C","D","–"].map(function(cat){
     var c = counts[cat];
     if (cat === "–" && !c) return "";
-    var title, sub;
+    var title, sub, shortTitle, shortSub;
     if (cat === "A"){
       title = "Cat A · as specified in remarks";
       sub = "No standard interval — the limit is in the condition text";
+      shortTitle = "remarks";
+      shortSub = "per condition";
     } else if (cat === "–"){
       title = "Cat – · no repair interval";
       sub = "No interval shown in the MEL table";
+      shortTitle = "no interval";
+      shortSub = "not in table";
     } else {
       var days = VALIDITY_DAYS[cat];
       var till = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days);
       title = "Cat " + cat + " · " + days + " days";
       sub = "Validity till " + fmtDay(till) + " if logged today";
+      shortTitle = days + " days";
+      shortSub = "till " + fmtDayShort(till);
     }
     if (c) sub += " · " + num(c.itemCount) + " items · " + num(c.conditionCount) + " conditions";
     var active = view.itemsFilter.category === cat;
@@ -2271,9 +2286,10 @@ function catListHtml(){
       '" data-act="show-items" data-category="' + esc(cat) +
       '" aria-label="Show Cat ' + esc(cat) + ' items: ' + esc(title) + ". " + esc(sub) + '">' +
       categoryBadge(cat) +
-      '<span class="cat-main"><span class="cat-title mono">' + esc(title) + "</span>" +
-      '<span class="cat-sub">' + esc(sub) + "</span></span>" +
-      '<span class="cat-chev" aria-hidden="true">›</span></button></li>';
+      '<span class="cat-main"><span class="cat-title mono">' + esc(shortTitle) + "</span>" +
+      '<span class="cat-sub">' + esc(shortSub) + "</span>" +
+      (c ? '<span class="cat-count">' + num(c.itemCount) + " items</span>" : "") +
+      "</span></button></li>";
   }).join("");
   return '<h2 class="sec">Cat list</h2>' +
     '<p class="dim sm" style="margin-top:.3rem">Repair-interval validity if logged today, ' +
