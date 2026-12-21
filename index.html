@@ -618,7 +618,7 @@ var state = {
   contentsFilter:"", itemsBrowseOpen:false, detailNumber:"", detailVariant:0, detailFocusKey:"", pendingCondScroll:"",
   /* Scoped contents lists: session-only mode/filter/expansion, like the
      Home contents tree — both start as a collapsed chapter list. */
-  itemsBrowseMode:"contents", opsListMode:"contents",
+  opsListMode:"contents",
   itemsContentsFilter:"", opsContentsFilter:"",
   itemsContentsExpanded:{}, opsContentsExpanded:{},
   pendingProcScroll:false, procVariant:0, procVariantKey:"",
@@ -2388,7 +2388,6 @@ function chipHtml(active, act, attrs, label, mono){
 }
 function itemsHtml(){
   var filter = view.itemsFilter;
-  var list = listItems(filter, view.itemsLimit);
   var atasWithItems = state.stats.ataItems.map(function(a){ return a.ata; }).sort();
   var ataChips = filter.ata && atasWithItems.indexOf(filter.ata) === -1
     ? atasWithItems.concat([filter.ata]).sort() : atasWithItems;
@@ -2398,8 +2397,8 @@ function itemsHtml(){
 
   /* MEL Items is where a selected item opens (see openItem). Tapping the
      tab itself lands clean: a prompt plus recent/favourite items, with
-     the full filtered browse behind one toggle. A filter arriving from
-     elsewhere shows its list straight away. */
+     the contents list (and its filters) behind one toggle. A filter
+     arriving from elsewhere shows the filtered contents straight away. */
   var showBrowse = anyFilter || state.itemsBrowseOpen;
   var html = '<section class="view"><h2 style="font-size:1rem;font-weight:700">MEL Items' +
     (filter.ata ? " · ATA " + esc(filter.ata) + " " + esc(ATA_LABEL[filter.ata] || "") : "") +
@@ -2412,32 +2411,25 @@ function itemsHtml(){
       (extractionDone ? ' <span class="mono">' + num(state.stats.distinctItems) + " items</span> in this MEL." : "") +
       "</p>";
     /* The browse toggle sits at the top in both states — "Hide browse"
-       up here while browsing, "Browse all items" in the same spot once
+       up here while browsing, "Contents list" in the same spot once
        hidden — so hiding it never strands the way back below the
        Recent/Favourites rows, off-screen. */
     html += '<button type="button" class="btn browse-btn" data-act="items-browse" aria-expanded="false">' +
-      "Browse all items · contents list ▾</button>" +
+      "Contents list ▾</button>" +
       '<p class="dim xs" style="margin-top:.45rem;text-align:center">' +
       "Double-tap the MEL Items tab to open the contents list directly.</p>";
     if (recents.length) html += '<h2 class="sec">Recent</h2>' + simpleRowsHtml(recents);
     if (favs.length) html += '<h2 class="sec">★ Favourites</h2>' + simpleRowsHtml(favs);
     return html + catListHtml() + "</section>";
   }
-  if (!anyFilter){
-    html += '<button type="button" class="btn browse-btn" data-act="items-browse" aria-expanded="true">' +
-      "Hide browse ▴</button>";
-  }
-  /* Browse all opens on the contents list — every MEL item grouped by
-     ATA chapter — with the filtered item cards one tap away. A filter
-     arriving from elsewhere (ATA, category, search) shows its cards
-     straight away instead. */
-  if (anyFilter) state.itemsBrowseMode = "cards";
-  html += modeToggleHtml("items", state.itemsBrowseMode,
-    [["contents", "Contents list"], ["cards", "All items · filters"]]);
-  if (state.itemsBrowseMode === "contents"){
-    html += scopedContentsHtml("items", "");
-    return html + catListHtml() + "</section>";
-  }
+  html += '<button type="button" class="btn browse-btn" data-act="items-browse" aria-expanded="true">' +
+    "Hide browse ▴</button>";
+  /* The contents list is the browse view — every MEL item grouped by
+     ATA chapter — and the filters live in it: the chips below (and the
+     text filter in the contents list itself) narrow the contents tree
+     in place. There is no separate all-items view. A filter arriving
+     from elsewhere (Cat tile, ATA) lands here already applied, with
+     the matching branches expanded. */
   if (filter.query){
     html += '<button type="button" class="chip" style="margin-top:.5rem;border-color:var(--accent);color:var(--accent)" ' +
       'data-act="filter" data-key="query" data-value="" aria-label="Clear search filter ' + esc(filter.query) +
@@ -2471,23 +2463,7 @@ function itemsHtml(){
     }).join("") + "</div></details>";
   if (anyFilter) html += '<button type="button" class="clear-filters" data-act="filter-clear">Clear filters</button>';
 
-  html += '<p class="mono dim sm" style="margin-top:.75rem">' + num(list.total) +
-    " item" + (list.total === 1 ? "" : "s") +
-    (filter.category ? " · Cat " + esc(filter.category) : "") + "</p>";
-  if (list.total === 0){
-    html += '<p class="empty-note">' +
-      (!extractionDone
-        ? "No items extracted from this PDF — home search and Read still work on the page text."
-        : filter.ata
-          ? "No ATA " + esc(filter.ata) + " items in this MEL" +
-            (filter.category ? " · Cat " + esc(filter.category) : "") + "."
-          : "No items match these filters.") + "</p>";
-  }
-  html += '<ul class="cards">' + list.items.map(itemCardHtml).join("") + "</ul>";
-  if (list.total > list.items.length){
-    html += '<button type="button" class="btn show-more" data-act="items-more">Show more (' +
-      num(list.total - list.items.length) + " remaining)</button>";
-  }
+  html += scopedContentsHtml("items", "");
   return html + catListHtml() + "</section>";
 }
 
@@ -3641,12 +3617,23 @@ function modeToggleHtml(scope, mode, options){
 var melContentsCache = null, melContentsSource = null;
 function melContentsEntries(){
   if (melContentsCache && melContentsSource === state.items) return melContentsCache;
-  var seen = {}, entries = [];
+  var byNumber = {}, entries = [];
   state.items.forEach(function(it){
-    if (seen[it.number]) return;
-    seen[it.number] = 1;
-    entries.push({ref:it.number, title:it.title, page:it.page, ata:it.ata,
-                  section:it.section || "", sectionTitle:it.sectionTitle || ""});
+    var entry = byNumber[it.number];
+    if (!entry){
+      entry = byNumber[it.number] = {ref:it.number, title:it.title, page:it.page,
+        ata:it.ata, section:it.section || "", sectionTitle:it.sectionTitle || "",
+        categories:{}, placard:false, hasO:false, hasM:false};
+      entries.push(entry);
+    }
+    /* Filter facets, merged across the item's effectivity variants so
+       the contents-list chips match what the item detail shows. */
+    (it.conditions || []).forEach(function(c){
+      if (c.category) entry.categories[c.category] = 1;
+      if (c.placard === "Yes") entry.placard = true;
+      if (c.hasO) entry.hasO = true;
+      if (c.hasM) entry.hasM = true;
+    });
   });
   entries.sort(function(a, b){ return compareProcRef(a.ref, b.ref); });
   melContentsCache = entries;
@@ -3677,6 +3664,12 @@ function scopedContentsRowsHtml(scope, forceRef){
   var query = queryRaw.trim().toLowerCase();
   var tokens = searchTokens(query);
   var expandedMap = isItems ? state.itemsContentsExpanded : state.opsContentsExpanded;
+  /* MEL Items chip filters (Cat / ATA / favourites / placard / (o)/(m))
+     narrow the contents tree itself, like the text filter does. */
+  var chip = isItems ? view.itemsFilter : EMPTY_FILTER;
+  var chipActive = isItems && !!(chip.ata || chip.category || chip.query ||
+    chip.favouritesOnly || chip.placardOnly || chip.procedure);
+  var filtering = !!(query || chipActive);
   var chapters = [], byAta = {}, matched = 0;
   entries.forEach(function(entry){
     if (query){
@@ -3684,6 +3677,16 @@ function scopedContentsRowsHtml(scope, forceRef){
         (ATA_LABEL[entry.ata] || "") + " " + entry.section + " " +
         entry.sectionTitle).toLowerCase();
       if (!textMatchesQuery(hay, query, tokens)) return;
+    }
+    if (chipActive){
+      if (chip.ata && entry.ata !== chip.ata) return;
+      if (chip.category && !(entry.categories && entry.categories[chip.category])) return;
+      if (chip.favouritesOnly && !isFav(entry.ref)) return;
+      if (chip.placardOnly && !entry.placard) return;
+      if (chip.procedure === "o" && !entry.hasO) return;
+      if (chip.procedure === "m" && !entry.hasM) return;
+      if (chip.query && (entry.ref + " " + entry.title + " " + entry.section)
+          .toLowerCase().indexOf(chip.query.trim().toLowerCase()) === -1) return;
     }
     matched++;
     var chapter = byAta[entry.ata];
@@ -3697,11 +3700,20 @@ function scopedContentsRowsHtml(scope, forceRef){
   chapters.sort(function(a, b){ return a.ata < b.ata ? -1 : a.ata > b.ata ? 1 : 0; });
 
   var html = "";
-  if (query){
+  if (filtering){
+    var filterDesc = [];
+    if (chip.category) filterDesc.push("Cat " + chip.category);
+    if (chip.ata) filterDesc.push("ATA " + chip.ata);
+    if (chip.favouritesOnly) filterDesc.push("★ Favourites");
+    if (chip.placardOnly) filterDesc.push("Placard");
+    if (chip.procedure) filterDesc.push(chip.procedure === "o" ? "(o) ops" : "(m) maint");
+    if (chip.query) filterDesc.push("“" + chip.query + "”");
+    if (query) filterDesc.push("“" + queryRaw.trim() + "”");
     html += '<p role="status" class="dim sm" style="margin-top:.5rem">' +
       (matched === 0
-        ? "No " + noun + "s match “" + esc(queryRaw.trim()) + "”."
+        ? "No " + noun + "s match " + esc(filterDesc.join(" · ")) + "."
         : num(matched) + " match" + (matched === 1 ? "" : "es") +
+          (filterDesc.length ? " · " + esc(filterDesc.join(" · ")) : "") +
           (isItems ? " — branches shown expanded."
                    : " — chapters shown expanded.")) + "</p>";
   } else if (entries.length){
@@ -3721,7 +3733,7 @@ function scopedContentsRowsHtml(scope, forceRef){
              : "Operational procedures contents, by ATA chapter") + '">';
   chapters.forEach(function(chapter){
     var label = ATA_LABEL[chapter.ata] || "";
-    var isOpen = !!(query || expandedMap[chapter.ata] ||
+    var isOpen = !!(filtering || expandedMap[chapter.ata] ||
       (forceRef && forceRef.slice(0, 2) === chapter.ata));
     var countLabel = num(chapter.entries.length) + " " + noun +
       (chapter.entries.length === 1 ? "" : "s");
@@ -3732,7 +3744,7 @@ function scopedContentsRowsHtml(scope, forceRef){
       (!isItems || !isOpen
         ? '<span class="tree-count mono">' + countLabel + "</span>" : "");
     var chev, title;
-    if (query){
+    if (filtering){
       chev = '<span class="tree-chev open" aria-hidden="true"><span>▸</span></span>';
       title = '<span class="tree-title">' + titleHtml + "</span>";
     } else {
@@ -3790,7 +3802,7 @@ function scopedContentsRowsHtml(scope, forceRef){
       if (entry.page < section.firstPage) section.firstPage = entry.page;
     });
     sections.forEach(function(section){
-      var sectionOpen = !!(query || expandedMap[section.key]);
+      var sectionOpen = !!(filtering || expandedMap[section.key]);
       var sectionLabel = section.key + (section.title ? " " + section.title : "");
       var sectionCount = num(section.entries.length) + " item" +
         (section.entries.length === 1 ? "" : "s");
@@ -3800,7 +3812,7 @@ function scopedContentsRowsHtml(scope, forceRef){
           ? '<span class="tree-count mono">' + num(section.entries.length) + "</span>"
           : "");
       var sectionChev, sectionTitle;
-      if (query){
+      if (filtering){
         sectionChev = '<span class="tree-chev open" aria-hidden="true"><span>▸</span></span>';
         sectionTitle = '<span class="tree-title">' + sectionTitleHtml + "</span>";
       } else {
@@ -4327,7 +4339,7 @@ function openProcedure(kind, ref, page){
             procRef:ref || "", procPage:page || 0});
 }
 function showItems(filter){
-  state.itemsBrowseMode = "cards";
+  state.itemsBrowseOpen = true;
   navigate({tab:"items", detailStack:[],
             itemsFilter:Object.assign({}, EMPTY_FILTER, filter), itemsLimit:60});
 }
@@ -5231,7 +5243,7 @@ document.addEventListener("click", function(e){
         /* Single tap on MEL Items: clean landing, filters tucked away.
            Double tap (second tap within 450 ms): straight to the MEL
            contents list — browse open on the contents dropdowns, same
-           as tapping "Browse all items" on the landing. The first tap
+           as tapping "Contents list" on the landing. The first tap
            acts immediately, so a single tap is never delayed waiting
            to see if a second one comes; the second tap just upgrades
            the landing to the contents list in place (no extra Back
@@ -5240,7 +5252,6 @@ document.addEventListener("click", function(e){
         var doubleTap = tapNow - lastItemsTabTap <= 450;
         lastItemsTabTap = tapNow;
         state.itemsBrowseOpen = doubleTap;
-        if (doubleTap) state.itemsBrowseMode = "contents";
         navigate({tab:tab, detailStack:[],
                   itemsFilter:Object.assign({}, EMPTY_FILTER), itemsLimit:60});
         renderAll();
@@ -5268,48 +5279,50 @@ document.addEventListener("click", function(e){
     case "fav": toggleFav(el.getAttribute("data-number")); rerenderPreservingScroll(); break;
     case "filter":
       view.itemsFilter[el.getAttribute("data-key")] = el.getAttribute("data-value");
+      state.itemsBrowseOpen = true;
       view.itemsLimit = 60; syncEntryInPlace(); rerenderPreservingScroll();
       break;
     case "filter-toggle": {
       var key = el.getAttribute("data-key");
       view.itemsFilter[key] = !view.itemsFilter[key];
+      state.itemsBrowseOpen = true;
       view.itemsLimit = 60; syncEntryInPlace(); rerenderPreservingScroll();
       break;
     }
     case "filter-clear":
       view.itemsFilter = Object.assign({}, EMPTY_FILTER);
+      state.itemsBrowseOpen = true; /* clearing stays in the contents list */
       view.itemsLimit = 60; syncEntryInPlace(); rerenderPreservingScroll();
       break;
-    case "items-more": view.itemsLimit += 60; syncEntryInPlace(); rerenderPreservingScroll(); break;
-    case "items-browse":
-      state.itemsBrowseOpen = !state.itemsBrowseOpen;
-      if (state.itemsBrowseOpen) state.itemsBrowseMode = "contents";
+    case "items-browse": {
+      var browseShowing = state.itemsBrowseOpen || view.itemsFilter.ata ||
+        view.itemsFilter.category || view.itemsFilter.query ||
+        view.itemsFilter.favouritesOnly || view.itemsFilter.placardOnly ||
+        view.itemsFilter.procedure;
+      state.itemsBrowseOpen = !browseShowing;
+      if (browseShowing){
+        /* Hiding drops any applied filter too — otherwise the filter
+           alone would keep the contents list showing and "Hide browse"
+           would look broken. */
+        view.itemsFilter = Object.assign({}, EMPTY_FILTER);
+        view.itemsLimit = 60;
+        syncEntryInPlace();
+      }
       /* Land at the top either way, where the toggle itself sits:
          preserving the scroll of the long contents list left the
-         short landing clamped at its bottom, with "Browse all items"
+         short landing clamped at its bottom, with "Contents list"
          scrolled off above — hidden browse looked gone for good. */
       renderAll();
       window.scrollTo(0, 0);
       break;
-    case "browse-mode": {
-      var modeScope = el.getAttribute("data-scope");
-      var mode = el.getAttribute("data-mode");
-      if (modeScope === "items"){
-        state.itemsBrowseMode = mode;
-        /* The contents list is the full list, so it drops any filter
-           the cards were showing. */
-        if (mode === "contents"){
-          view.itemsFilter = Object.assign({}, EMPTY_FILTER);
-          view.itemsLimit = 60;
-          syncEntryInPlace();
-        }
-      } else {
-        state.opsListMode = mode;
-      }
+    }
+    case "browse-mode":
+      /* Operational Procedures only — MEL Items has no mode toggle;
+         its filters live in the contents list. */
+      state.opsListMode = el.getAttribute("data-mode");
       renderAll();
       window.scrollTo(0, 0);
       break;
-    }
     case "scoped-contents-toggle": {
       /* One map per tab holds both levels: chapter keys ("24") and, in
          MEL Items, section keys ("24-01") — they cannot collide. */
