@@ -2411,12 +2411,16 @@ function itemsHtml(){
       "or the contents list — it opens here." +
       (extractionDone ? ' <span class="mono">' + num(state.stats.distinctItems) + " items</span> in this MEL." : "") +
       "</p>";
-    if (recents.length) html += '<h2 class="sec">Recent</h2>' + simpleRowsHtml(recents);
-    if (favs.length) html += '<h2 class="sec">★ Favourites</h2>' + simpleRowsHtml(favs);
+    /* The browse toggle sits at the top in both states — "Hide browse"
+       up here while browsing, "Browse all items" in the same spot once
+       hidden — so hiding it never strands the way back below the
+       Recent/Favourites rows, off-screen. */
     html += '<button type="button" class="btn browse-btn" data-act="items-browse" aria-expanded="false">' +
       "Browse all items · contents list ▾</button>" +
       '<p class="dim xs" style="margin-top:.45rem;text-align:center">' +
       "Double-tap the MEL Items tab to open the contents list directly.</p>";
+    if (recents.length) html += '<h2 class="sec">Recent</h2>' + simpleRowsHtml(recents);
+    if (favs.length) html += '<h2 class="sec">★ Favourites</h2>' + simpleRowsHtml(favs);
     return html + catListHtml() + "</section>";
   }
   if (!anyFilter){
@@ -5280,7 +5284,13 @@ document.addEventListener("click", function(e){
     case "items-browse":
       state.itemsBrowseOpen = !state.itemsBrowseOpen;
       if (state.itemsBrowseOpen) state.itemsBrowseMode = "contents";
-      rerenderPreservingScroll(); break;
+      /* Land at the top either way, where the toggle itself sits:
+         preserving the scroll of the long contents list left the
+         short landing clamped at its bottom, with "Browse all items"
+         scrolled off above — hidden browse looked gone for good. */
+      renderAll();
+      window.scrollTo(0, 0);
+      break;
     case "browse-mode": {
       var modeScope = el.getAttribute("data-scope");
       var mode = el.getAttribute("data-mode");
