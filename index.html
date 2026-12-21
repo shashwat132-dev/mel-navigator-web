@@ -190,6 +190,24 @@ table.mel td.num{font-size:1.125rem}
   padding:.25rem .6rem;font-size:.875rem;font-weight:700;color:var(--accent)}
 .proc-row{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}
 .proc{background:var(--panel);border-radius:.4rem;padding:.1rem .5rem;font-size:.875rem;font-weight:700}
+button.proc{border:1px solid var(--accent);color:var(--accent);background:var(--surface);
+  border-radius:999px;padding:.35rem .75rem;font-weight:600}
+.proc-tabs{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:.6rem}
+.proc-tab{border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
+  padding:.55rem .6rem;font-weight:700;font-size:.875rem;line-height:1.3}
+.proc-tab.active{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
+.proc-tab .proc-count{display:block;font-size:.75rem;font-weight:400;opacity:.85}
+.proc-list{margin-top:.5rem}
+.proc-list>li{border-top:1px solid var(--border);content-visibility:auto;contain-intrinsic-size:auto 44px}
+.proc-list>li:first-child{border-top:0}
+.proc-list>li.proc-open{content-visibility:visible}
+.proc-card{border:1px solid var(--accent);box-shadow:0 0 0 1px var(--accent);
+  background:var(--surface);border-radius:var(--radius);padding:.75rem;margin:.6rem 0;
+  scroll-margin-top:4.25rem}
+.proc-card h3{font-size:1.05rem;font-weight:700;line-height:1.3}
+.proc-card .proc-ref{color:var(--accent)}
+.proc-actions{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.75rem}
+.proc-nearest{background:var(--amber-bg);border-radius:.5rem}
 .body-lines{margin-top:.6rem;font-size:15px}
 .body-lines p{line-height:1.4;margin-bottom:.4rem}
 .body-lines p:last-child{margin-bottom:0}
@@ -463,13 +481,14 @@ var state = {
   itemsByNumber:{}, stats:null,
   notice:"", uploadError:"", loading:false, cancelLoad:false, abortDownload:null,
   contentsFilter:"", detailNumber:"", detailVariant:0, detailFocusKey:"", pendingCondScroll:"",
+  pendingProcScroll:false,
   zoom:1, bookmarkFormOpen:false, bookmarkLabel:"", bookmarkNote:"",
   replaceOpen:false, confirmDelete:false, savedError:"",
   uploadFiles:{},     /* prefix -> File chosen in an upload panel */
   readerCache:{}, readerCacheOrder:[], renderToken:0, readerStatus:"", visitTimer:null
 };
 var view = {tab:"home", detailStack:[], itemsFilter:Object.assign({}, EMPTY_FILTER),
-            itemsLimit:60, searchQuery:"", page:1};
+            itemsLimit:60, searchQuery:"", page:1, procKind:"o", procRef:"", procPage:0};
 
 /* ---------- device-local preferences (favourites, recents, bookmarks) ---------- */
 var globalPrefs = {favs:[], itemRecents:[]};
@@ -970,6 +989,149 @@ function listItems(filter, limit){
   }
   return {items:cards.slice(0, limit), total:cards.length};
 }
+/* ---------- (o)/(m) procedures ----------
+   The PDF bookmarks carry two procedure sections (Operational /
+   Maintenance Procedures), each entry titled like "27-64-02A Spoiler 1
+   or 3". Index them once, sorted by reference, so procedure links open
+   this structured list — landed on the tapped procedure, steps
+   extracted from the page text — instead of dumping the reader on the
+   raw PDF page. The PDF page stays one tap away as Verify. */
+var PROC_RE = /^(\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z](?:\([A-Z]\))?)\s+(.+)$/;
+var procIndexCache = null, procIndexSource = null;
+function compareProcRef(a, b){
+  var pa = a.split("-"), pb = b.split("-");
+  for (var i = 0; i < Math.max(pa.length, pb.length); i++){
+    var na = parseInt(pa[i], 10), nb = parseInt(pb[i], 10);
+    if (isFinite(na) && isFinite(nb) && na !== nb) return na - nb;
+    if ((pa[i] || "") !== (pb[i] || "")) return (pa[i] || "") < (pb[i] || "") ? -1 : 1;
+  }
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+function procedureIndex(){
+  if (procIndexCache && procIndexSource === state.outline) return procIndexCache;
+  var index = {o:[], m:[], byOutlineIdx:{}, sectionPage:{o:0, m:0}};
+  var sections = [];
+  state.outline.forEach(function(o, idx){
+    var kind = /operational procedures/i.test(o.title) ? "o"
+      : /maintenance procedures/i.test(o.title) ? "m" : "";
+    if (kind) sections.push({kind:kind, level:o.level, start:idx, page:o.page});
+  });
+  sections.forEach(function(sec){
+    if (!index.sectionPage[sec.kind]) index.sectionPage[sec.kind] = sec.page;
+    var end = state.outline.length;
+    for (var i = sec.start + 1; i < state.outline.length; i++){
+      if (state.outline[i].level <= sec.level){ end = i; break; }
+    }
+    var inOrder = [];
+    for (var j = sec.start + 1; j < end; j++){
+      var o = state.outline[j];
+      var m = PROC_RE.exec(o.title.trim());
+      if (!m) continue;
+      var proc = {kind:sec.kind, ref:m[1], title:m[2].trim(), page:o.page,
+                  outlineIdx:j, nextRef:"", nextPage:0,
+                  sectionEndPage:end < state.outline.length ? state.outline[end].page : 0};
+      inOrder.push(proc);
+      if (!index.byOutlineIdx[j]) index.byOutlineIdx[j] = proc;
+    }
+    inOrder.forEach(function(proc){
+      /* Next procedure in the document (by page, then bookmark order
+         for procedures sharing a page) bounds the extracted text. */
+      var next = null;
+      inOrder.forEach(function(other){
+        if (other === proc) return;
+        var after = other.page > proc.page ||
+          (other.page === proc.page && other.outlineIdx > proc.outlineIdx);
+        if (!after) return;
+        if (!next || other.page < next.page ||
+            (other.page === next.page && other.outlineIdx < next.outlineIdx)) next = other;
+      });
+      if (next){ proc.nextRef = next.ref; proc.nextPage = next.page; }
+      var dup = index[sec.kind].some(function(x){
+        return x.ref === proc.ref && x.page === proc.page;
+      });
+      if (!dup) index[sec.kind].push(proc);
+    });
+  });
+  ["o", "m"].forEach(function(kind){
+    index[kind].sort(function(a, b){
+      return compareProcRef(a.ref, b.ref) || a.page - b.page;
+    });
+  });
+  procIndexCache = index;
+  procIndexSource = state.outline;
+  return index;
+}
+function findProcedure(kind, ref, page){
+  var list = procedureIndex()[kind] || [];
+  var i, proc;
+  if (page){
+    for (i = 0; i < list.length; i++){
+      if (list[i].ref === ref && list[i].page === page) return list[i];
+    }
+  }
+  for (i = 0; i < list.length; i++) if (list[i].ref === ref) return list[i];
+  /* A condition badge (27-64-02A) may map to effectivity variants
+     listed as 27-64-02A(A) / 27-64-02A(B) — land on the first. */
+  for (i = 0; i < list.length; i++){
+    proc = list[i];
+    if (proc.ref.indexOf(ref + "(") === 0) return proc;
+  }
+  return null;
+}
+function proceduresForItem(base){
+  var index = procedureIndex();
+  function forKind(kind){
+    return index[kind].filter(function(proc){
+      return proc.ref.indexOf(base) === 0 &&
+        /[A-Z(]/.test(proc.ref.charAt(base.length));
+    });
+  }
+  return {o:forKind("o"), m:forKind("m")};
+}
+function procedureText(proc){
+  /* Extracted steps: page text from this procedure's heading up to the
+     next procedure's heading, headers/footers stripped. */
+  var lastPage = proc.page + 15;
+  if (proc.nextPage) lastPage = Math.min(lastPage, proc.nextPage);
+  else if (proc.sectionEndPage) lastPage = Math.min(lastPage, proc.sectionEndPage);
+  if (state.doc) lastPage = Math.min(lastPage, state.doc.pageCount);
+  if (lastPage < proc.page) lastPage = proc.page;
+  function headingAt(lines, ref, from){
+    for (var i = from; i < lines.length; i++){
+      var line = lines[i].trim();
+      if (line === ref || line.indexOf(ref + " ") === 0 ||
+          line.indexOf(ref + "(") === 0) return i;
+    }
+    return -1;
+  }
+  var out = [], endPage = proc.page;
+  for (var p = proc.page; p <= lastPage; p++){
+    var lines = (state.pageTexts[p - 1] || "").split("\n");
+    var start = 0, stop = lines.length;
+    if (p === proc.page){
+      var at = headingAt(lines, proc.ref, 0);
+      if (at !== -1) start = at + 1;
+    }
+    if (proc.nextRef && p === proc.nextPage){
+      var nextAt = headingAt(lines, proc.nextRef, start);
+      if (nextAt !== -1) stop = nextAt;
+    }
+    for (var i = start; i < stop; i++){
+      var line = lines[i].trim();
+      if (!line || isHeaderFooter(line)) continue;
+      if (line === proc.ref || line === proc.title) continue;
+      if (line.indexOf(proc.ref + " ") === 0 && line.indexOf(proc.title) !== -1) continue;
+      if (/^Ident\.:/.test(line) || /^\d{1,4}$/.test(line)) continue;
+      if (/^(operational|maintenance) procedures$/i.test(line)) continue;
+      out.push(line);
+      endPage = p;
+    }
+    if (proc.nextRef && p === proc.nextPage) break;
+    if (out.length > 400) break;
+  }
+  return {text:out.slice(0, 400).join("\n"), endPage:endPage,
+          truncated:out.length > 400};
+}
 function itemDetail(number){
   var base = number.replace(/(\d)[A-Z]$/, "$1");
   var variants = state.itemsByNumber[base];
@@ -984,23 +1146,13 @@ function itemDetail(number){
   var ecam = state.ecam.filter(function(e){
     return e.itemRefs.some(function(r){ return r === base || r.replace(/[A-Z]$/, "") === base; });
   }).slice(0, 80);
-  var opsStart = Infinity;
-  state.outline.forEach(function(o){
-    if (o.level === 1 && /Operational Procedures/i.test(o.title)) opsStart = Math.min(opsStart, o.page);
-  });
-  var opsRe = new RegExp("^(" + base.replace(/-/g, "\\-") + "[A-Z](?:\\([A-Z]\\))?)\\s+(.+)$");
-  var opsProcedures = [];
-  state.outline.forEach(function(o){
-    if (o.page < opsStart) return;
-    var m = opsRe.exec(o.title.trim());
-    if (m) opsProcedures.push({ref:m[1], title:m[2], page:o.page});
-  });
+  var procedures = proceduresForItem(base);
   var crossRefItems = crossRefSet.map(function(ref){
     var target = (state.itemsByNumber[ref.replace(/[A-Z]$/, "")] || [])[0];
     return {ref:ref, title:target ? target.title : ""};
   });
   return {number:base, title:first.title, ata:first.ata, favourite:isFav(base),
-          variants:variants, ecam:ecam, opsProcedures:opsProcedures, crossRefItems:crossRefItems};
+          variants:variants, ecam:ecam, procedures:procedures, crossRefItems:crossRefItems};
 }
 function snippetAround(text, idx, len){
   var start = Math.max(0, idx - 70);
@@ -1051,14 +1203,14 @@ function searchPages(query){
       : o.ata === q || textMatchesQuery(titleLower, lower, tokens);
     if (!outlineMatched) continue;
     var oPos = itemMatch ? null : matchPosition(titleLower, lower, tokens);
-    outlineHits.push({title:o.title, page:o.page, ata:o.ata,
+    outlineHits.push({title:o.title, page:o.page, ata:o.ata, idx:i,
       _phrase:oPos && oPos.phrase ? 0 : 1, _span:oPos ? oPos.span : 0});
   }
   /* Exact phrase first, then words closest together; document order
      breaks ties (sort is stable), so single-word results are unchanged. */
   outlineHits.sort(function(a, b){ return a._phrase - b._phrase || a._span - b._span; });
   outlineHits = outlineHits.slice(0, 60).map(function(h){
-    return {title:h.title, page:h.page, ata:h.ata};
+    return {title:h.title, page:h.page, ata:h.ata, idx:h.idx};
   });
 
   for (i = 0; i < state.pageTexts.length; i++){
@@ -1191,7 +1343,7 @@ function itemCardHtml(item){
 function extractedLinesHtml(text){
   if (!text || !text.trim()) return "";
   return '<div class="body-lines">' + text.split("\n").map(function(line){
-    var m = /^(\d+\)|[a-z]\))\s*(.*)$/.exec(line);
+    var m = /^(\d+[.)]|[a-z][.)])\s+(.*)$/.exec(line);
     if (m) return '<p class="proviso"><span class="proviso-n mono">' + esc(m[1]) + "</span><span>" + esc(m[2]) + "</span></p>";
     return "<p>" + esc(line) + "</p>";
   }).join("") + "</div>";
@@ -1222,7 +1374,10 @@ function homeHtml(){
     '<div class="grid2">' +
       '<button type="button" class="btn" data-act="contents">Contents</button>' +
       '<button type="button" class="btn" data-act="jump" data-page="' + (docPrefs.lastPage || 1) +
-        '">Continue · p. ' + num(docPrefs.lastPage || 1) + "</button></div>";
+        '">Continue · p. ' + num(docPrefs.lastPage || 1) + "</button></div>" +
+    '<div class="grid2">' +
+      '<button type="button" class="btn" data-act="open-procedure" data-kind="o" data-ref="">Operational (o)</button>' +
+      '<button type="button" class="btn" data-act="open-procedure" data-kind="m" data-ref="">Maintenance (m)</button></div>';
   if (!stats.distinctItems){
     html += '<p class="empty-note" role="status">No MEL items were extracted from this PDF. ' +
       "Check it is the MEL document — Search and Read still work on the page text.</p>";
@@ -1481,8 +1636,12 @@ function detailHtml(number){
       techLogHtml(c.ref, c.category) +
       ((c.hasO || c.hasM)
         ? '<p class="proc-row">' +
-          (c.hasO ? '<span class="proc mono">(o) operational procedure</span>' : "") +
-          (c.hasM ? '<span class="proc mono">(m) maintenance procedure</span>' : "") + "</p>"
+          (c.hasO ? '<button type="button" class="proc mono" data-act="open-procedure" data-kind="o" data-ref="' +
+            esc(c.ref) + '" aria-label="Open operational procedure (o) for ' + esc(c.ref) +
+            '">(o) operational procedure ›</button>' : "") +
+          (c.hasM ? '<button type="button" class="proc mono" data-act="open-procedure" data-kind="m" data-ref="' +
+            esc(c.ref) + '" aria-label="Open maintenance procedure (m) for ' + esc(c.ref) +
+            '">(m) maintenance procedure ›</button>' : "") + "</p>"
         : "") +
       extractedLinesHtml(c.body) +
       (c.refs ? '<div class="refs"><h4>Reference(s)</h4>' + extractedLinesHtml(c.refs) + "</div>" : "") +
@@ -1506,15 +1665,109 @@ function detailHtml(number){
     html += '<h3 class="sec" style="margin-top:1.25rem">ECAM alerts referring here</h3>' +
       '<ul class="cards">' + data.ecam.map(function(e){ return ecamCardHtml(e); }).join("") + "</ul>";
   }
-  if (data.opsProcedures.length){
-    html += '<h3 class="sec" style="margin-top:1.25rem">Operational procedures (o)</h3><ul class="rows">' +
-      data.opsProcedures.map(function(o){
-        return '<li><button type="button" class="row-btn" data-act="jump" data-page="' + o.page + '">' +
-          '<span class="mono row-num">' + esc(o.ref) + "</span>" +
-          '<span class="row-title">' + esc(o.title) + "</span>" +
-          '<span class="mono row-page">p. ' + num(o.page) + "</span></button></li>";
+  [["o", "Operational procedures (o)"], ["m", "Maintenance procedures (m)"]].forEach(function(pair){
+    var list = data.procedures[pair[0]];
+    if (!list.length) return;
+    html += '<h3 class="sec" style="margin-top:1.25rem">' + pair[1] + '</h3><ul class="rows">' +
+      list.map(function(proc){
+        return '<li><button type="button" class="row-btn" data-act="open-procedure" data-kind="' +
+          proc.kind + '" data-ref="' + esc(proc.ref) + '" data-page="' + proc.page +
+          '" aria-label="Open (' + proc.kind + ") procedure " + esc(proc.ref) + " " +
+          esc(proc.title) + '">' +
+          '<span class="mono row-num">' + esc(proc.ref) + "</span>" +
+          '<span class="row-title">' + esc(proc.title) + "</span>" +
+          '<span class="mono row-page">p. ' + num(proc.page) + " ›</span></button></li>";
       }).join("") + "</ul>";
+  });
+  return html + "</section>";
+}
+
+/* ---------- procedures tab (sorted by reference) ---------- */
+function proceduresHtml(){
+  var kind = view.procKind === "m" ? "m" : "o";
+  var index = procedureIndex();
+  var list = index[kind];
+  var selected = view.procRef ? findProcedure(kind, view.procRef, view.procPage) : null;
+  var label = kind === "o" ? "Operational procedures" : "Maintenance procedures";
+  var html = '<section class="view"><h2 style="font-size:1rem;font-weight:700">' +
+    label + ' <span class="mono">(' + kind + ")</span></h2>" +
+    '<p class="dim sm" style="margin-top:.1rem">Sorted by item reference — tap one to read ' +
+    "its extracted steps here. The PDF page stays one tap away as Verify.</p>" +
+    '<div class="proc-tabs" role="group" aria-label="Procedure type">' +
+    [["o", "Operational (o)"], ["m", "Maintenance (m)"]].map(function(pair){
+      var active = pair[0] === kind;
+      return '<button type="button" class="proc-tab' + (active ? " active" : "") +
+        '" data-act="procedure-kind" data-kind="' + pair[0] + '" aria-pressed="' + active +
+        '" aria-label="Show ' + pair[1] + ' procedures, ' + num(index[pair[0]].length) +
+        ' listed">' + pair[1] + '<span class="proc-count mono">' +
+        num(index[pair[0]].length) + " procedures</span></button>";
+    }).join("") + "</div>";
+  if (!list.length){
+    html += '<p class="empty-note" role="status">No ' + label.toLowerCase() +
+      " were extracted from this PDF's contents. " +
+      (view.procRef ? "Procedure <span class=\"mono\">" + esc(view.procRef) +
+        "</span> may still be in the PDF — " : "") +
+      "check the source document.</p>";
+    if (index.sectionPage[kind]){
+      html += '<div class="proc-actions"><button type="button" class="verify-btn mono" ' +
+        'data-act="jump" data-page="' + index.sectionPage[kind] +
+        '" aria-label="Verify in PDF, ' + label + " start on page " +
+        index.sectionPage[kind] + '">Verify · PDF p. ' + num(index.sectionPage[kind]) +
+        "</button></div>";
+    }
+    return html + "</section>";
   }
+  if (view.procRef && !selected){
+    html += '<p class="focus-note" role="status">No (' + kind + ") procedure for " +
+      '<strong class="mono">' + esc(view.procRef) + "</strong> was extracted — " +
+      "the sorted list below is positioned at the nearest reference; " +
+      "verify in the PDF.</p>";
+  }
+  var nearestRef = "";
+  if (view.procRef && !selected){
+    for (var i = 0; i < list.length; i++){
+      if (compareProcRef(list[i].ref, view.procRef) > 0){ nearestRef = list[i].ref; break; }
+    }
+    if (!nearestRef) nearestRef = list[list.length - 1].ref;
+  }
+  html += '<ul class="proc-list" aria-label="' + label + ', sorted by reference">' +
+    list.map(function(proc){
+      var isSelected = selected && proc.ref === selected.ref && proc.page === selected.page;
+      if (isSelected){
+        var extracted = procedureText(proc);
+        var itemBase = proc.ref.replace(/\([A-Z]\)$/, "").replace(/(\d)[A-Z]$/, "$1");
+        return '<li class="proc-open"><article class="proc-card" id="selectedProc" ' +
+          'aria-label="(' + kind + ") procedure " + esc(proc.ref) + " " + esc(proc.title) + '">' +
+          '<h3><span class="proc-ref mono">' + esc(proc.ref) + "</span> " +
+          esc(proc.title) + ' <span class="tag mono">(' + kind + ")</span></h3>" +
+          (extracted.text
+            ? extractedLinesHtml(extracted.text) +
+              (extracted.truncated
+                ? '<p class="dim sm" style="margin-top:.5rem">Extracted text truncated — ' +
+                  "read the rest on the PDF page.</p>" : "")
+            : '<p class="empty-note">No step text was extracted for this procedure — ' +
+              "read it on the PDF page.</p>") +
+          '<div class="proc-actions">' +
+          '<button type="button" class="cross-chip" data-act="open-item" data-number="' +
+            esc(proc.ref.replace(/\([A-Z]\)$/, "")) +
+            '" aria-label="Open MEL item ' + esc(itemBase) + '">→ <span class="mono">' +
+            esc(itemBase) + "</span></button>" +
+          '<button type="button" class="verify-btn mono" data-act="jump" data-page="' +
+            proc.page + '" aria-label="Verify procedure ' + esc(proc.ref) +
+            " on PDF page " + proc.page + '">Verify · PDF p. ' + num(proc.page) +
+            (extracted.endPage > proc.page ? "–" + num(extracted.endPage) : "") +
+            "</button></div></article></li>";
+      }
+      var isNearest = proc.ref === nearestRef;
+      return "<li" + (isNearest ? ' id="selectedProc" class="proc-nearest"' : "") + ">" +
+        '<button type="button" class="row-btn" data-act="open-procedure" data-kind="' +
+        kind + '" data-ref="' + esc(proc.ref) + '" data-page="' + proc.page +
+        '" aria-label="Open (' + kind + ") procedure " + esc(proc.ref) + " " +
+        esc(proc.title) + '">' +
+        '<span class="mono row-num">' + esc(proc.ref) + "</span>" +
+        '<span class="row-title">' + esc(proc.title) + "</span>" +
+        '<span class="mono row-page">p. ' + num(proc.page) + " ›</span></button></li>";
+    }).join("") + "</ul>";
   return html + "</section>";
 }
 
@@ -1700,6 +1953,17 @@ function searchHtml(){
 
   html += section("contents", "In contents", "", counts.contents
     ? limited(results.outlineHits.map(function(h){
+        var proc = h.idx !== undefined ? procedureIndex().byOutlineIdx[h.idx] : null;
+        if (proc){
+          return '<li><button type="button" class="row-btn" data-act="open-procedure" data-kind="' +
+            proc.kind + '" data-ref="' + esc(proc.ref) + '" data-page="' + proc.page +
+            '" aria-label="Open (' + proc.kind + ") procedure " + esc(proc.ref) + " " +
+            esc(proc.title) + '">' +
+            '<span class="mono row-num">' + esc(proc.ref) + "</span>" +
+            '<span class="row-title">' + esc(proc.title) +
+            ' <span class="tag mono">(' + proc.kind + ")</span></span>" +
+            '<span class="mono row-page">p. ' + num(h.page) + " ›</span></button></li>";
+        }
         return '<li><button type="button" class="row-btn" data-act="jump" data-page="' + h.page + '">' +
           '<span class="row-title">' + esc(h.title) + "</span>" +
           '<span class="mono row-page">p. ' + num(h.page) + "</span></button></li>";
@@ -1869,7 +2133,8 @@ var NAV_KEY = "mel-nav-v1";
 var navEntries = [], navIndex = 0, browserSynced = true;
 function defaultEntry(){
   return {tab:"home", detailStack:[], itemsFilter:Object.assign({}, EMPTY_FILTER),
-          itemsLimit:60, searchQuery:"", page:1, scrollY:0};
+          itemsLimit:60, searchQuery:"", page:1, procKind:"o", procRef:"", procPage:0,
+          scrollY:0};
 }
 function loadNav(){
   var fallback = {entries:[defaultEntry()], index:0};
@@ -1878,7 +2143,7 @@ function loadNav(){
     if (!raw) return fallback;
     var parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.entries) || !parsed.entries.length) return fallback;
-    var tabs = ["home","items","search","read","saved","contents"];
+    var tabs = ["home","items","search","read","saved","contents","procedures"];
     var entries = [];
     for (var i = 0; i < parsed.entries.length; i++){
       var e = parsed.entries[i] || {};
@@ -1890,6 +2155,9 @@ function loadNav(){
         itemsLimit:typeof e.itemsLimit === "number" && e.itemsLimit > 0 ? e.itemsLimit : 60,
         searchQuery:typeof e.searchQuery === "string" ? e.searchQuery : "",
         page:typeof e.page === "number" && e.page >= 1 ? e.page : 1,
+        procKind:e.procKind === "m" ? "m" : "o",
+        procRef:typeof e.procRef === "string" ? e.procRef : "",
+        procPage:typeof e.procPage === "number" && e.procPage >= 1 ? e.procPage : 0,
         scrollY:typeof e.scrollY === "number" && e.scrollY >= 0 ? e.scrollY : 0
       });
     }
@@ -1917,13 +2185,19 @@ function viewLabel(v){
     case "read": return "PDF p. " + num(v.page);
     case "saved": return "Saved";
     case "contents": return "Contents";
+    case "procedures":
+      return "(" + (v.procKind === "m" ? "m" : "o") + ") " +
+        (v.procRef ? "procedure " + v.procRef
+                   : (v.procKind === "m" ? "Maintenance" : "Operational") + " procedures");
   }
   return "Home";
 }
 function applyEntry(entry, restoreScroll){
   view = {tab:entry.tab, detailStack:entry.detailStack.slice(),
           itemsFilter:Object.assign({}, entry.itemsFilter), itemsLimit:entry.itemsLimit,
-          searchQuery:entry.searchQuery, page:entry.page};
+          searchQuery:entry.searchQuery, page:entry.page,
+          procKind:entry.procKind || "o", procRef:entry.procRef || "",
+          procPage:entry.procPage || 0};
   renderAll();
   if (restoreScroll){
     var y = entry.scrollY || 0;
@@ -1938,11 +2212,15 @@ function navigate(next){
   if (current) current.scrollY = window.scrollY || 0;
   var base = {tab:view.tab, detailStack:view.detailStack.slice(),
               itemsFilter:Object.assign({}, view.itemsFilter), itemsLimit:view.itemsLimit,
-              searchQuery:view.searchQuery, page:view.page, scrollY:0};
+              searchQuery:view.searchQuery, page:view.page,
+              procKind:view.procKind, procRef:view.procRef, procPage:view.procPage,
+              scrollY:0};
   var dest = Object.assign({}, base, next, {scrollY:0});
   var same = dest.tab === base.tab &&
     dest.detailStack.join("/") === base.detailStack.join("/") &&
     dest.searchQuery === base.searchQuery &&
+    dest.procKind === base.procKind && dest.procRef === base.procRef &&
+    dest.procPage === base.procPage &&
     JSON.stringify(dest.itemsFilter) === JSON.stringify(base.itemsFilter) &&
     (dest.tab !== "read" || dest.page === base.page);
   if (same){ window.scrollTo(0, 0); return; }
@@ -1983,7 +2261,8 @@ function resetNav(){
   navEntries = [defaultEntry()];
   navIndex = 0;
   view = {tab:"home", detailStack:[], itemsFilter:Object.assign({}, EMPTY_FILTER),
-          itemsLimit:60, searchQuery:"", page:docPrefs.lastPage || 1};
+          itemsLimit:60, searchQuery:"", page:docPrefs.lastPage || 1,
+          procKind:"o", procRef:"", procPage:0};
   navEntries[0].page = view.page;
   if (browserSynced){
     try { window.history.replaceState({melNavIndex:0}, ""); } catch(e){ browserSynced = false; }
@@ -2010,6 +2289,13 @@ function openItem(number){
 }
 function jumpTo(page){
   navigate({tab:"read", detailStack:[], page:clampPage(page)});
+}
+function openProcedure(kind, ref, page){
+  /* Land in the sorted procedures tab on this procedure, expanded —
+     not on the raw PDF page. Back returns to wherever you tapped. */
+  state.pendingProcScroll = true;
+  navigate({tab:"procedures", detailStack:[], procKind:kind === "m" ? "m" : "o",
+            procRef:ref || "", procPage:page || 0});
 }
 function showItems(filter){
   navigate({tab:"items", detailStack:[],
@@ -2083,6 +2369,7 @@ function renderView(){
   else if (view.tab === "home") html = homeHtml();
   else if (view.tab === "items") html = itemsHtml();
   else if (view.tab === "contents") html = contentsHtml();
+  else if (view.tab === "procedures") html = proceduresHtml();
   else if (view.tab === "search") html = searchHtml();
   else if (view.tab === "saved") html = savedHtml();
   else html = homeHtml();
@@ -2091,6 +2378,15 @@ function renderView(){
     var pending = state.pendingCondScroll;
     state.pendingCondScroll = "";
     if (detail === pending) scrollToFocusedCond();
+  }
+  if (state.pendingProcScroll){
+    state.pendingProcScroll = false;
+    if (view.tab === "procedures" && !detail){
+      var procEl = document.getElementById("selectedProc");
+      if (procEl) requestAnimationFrame(function(){
+        procEl.scrollIntoView({block:"start"});
+      });
+    }
   }
 }
 function rerenderPreservingScroll(){
@@ -2613,7 +2909,9 @@ function init(){
   var entry = navEntries[navIndex];
   view = {tab:entry.tab, detailStack:entry.detailStack.slice(),
           itemsFilter:Object.assign({}, entry.itemsFilter), itemsLimit:entry.itemsLimit,
-          searchQuery:entry.searchQuery, page:entry.page};
+          searchQuery:entry.searchQuery, page:entry.page,
+          procKind:entry.procKind || "o", procRef:entry.procRef || "",
+          procPage:entry.procPage || 0};
   if (browserSynced){
     try { window.history.replaceState({melNavIndex:navIndex}, ""); }
     catch(e){ browserSynced = false; }
@@ -2674,6 +2972,9 @@ function readmeText(){
     "  tap-to-show effectivity note, and a copyable tech-log line",
     "  (`MEL 28-07-01-05A Cat C`).",
     "- Contents as the PDF's own bookmark tree (dropdowns, filter, page chips).",
+    "- (o)/(m) procedure links open a procedures tab sorted by reference,",
+    "  landed on that procedure with its extracted steps; the PDF page is",
+    "  one tap away as Verify.",
     "- Items filtered by ATA / category / placard / (o) / (m) / favourites.",
     "- ECAM alert search, including by the MEL item number an alert refers to.",
     "  A reference with a condition letter (`21-52-01H`) opens that condition",
@@ -2760,6 +3061,13 @@ document.addEventListener("click", function(e){
     case "tab": navigate({tab:el.getAttribute("data-tab"), detailStack:[]}); break;
     case "contents": navigate({tab:"contents", detailStack:[]}); break;
     case "open-item": openItem(el.getAttribute("data-number")); break;
+    case "open-procedure":
+      openProcedure(el.getAttribute("data-kind"), el.getAttribute("data-ref"),
+                    +el.getAttribute("data-page") || 0);
+      break;
+    case "procedure-kind":
+      openProcedure(el.getAttribute("data-kind"), view.procRef, 0);
+      break;
     case "jump": jumpTo(+el.getAttribute("data-page")); break;
     case "show-items":
       if (el.getAttribute("data-ata")) showItems({ata:el.getAttribute("data-ata")});
@@ -2841,6 +3149,8 @@ document.addEventListener("click", function(e){
     case "contents-leaf": {
       var node = findContentsNode(+el.getAttribute("data-id"));
       if (!node) break;
+      var proc = procedureIndex().byOutlineIdx[node.id];
+      if (proc){ openProcedure(proc.kind, proc.ref, proc.page); break; }
       if (node.children.length){ jumpTo(node.page); break; }
       var m = node.inMelItems ? node.title.match(/^(\d{2}-\d{2}-\d{2}(?:-\d{2})?)\b/) : null;
       if (m) openItem(m[1]); else jumpTo(node.page);
