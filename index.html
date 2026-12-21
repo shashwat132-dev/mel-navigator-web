@@ -247,6 +247,13 @@ span.proc{display:inline-flex;align-items:center;max-width:100%;overflow-wrap:an
   font-size:.875rem;font-weight:700;letter-spacing:.02em;color:var(--accent)}
 .proc-phase:first-child{margin-top:.4rem;padding-top:0;border-top:0}
 .proc-sub{font-weight:700}
+/* Conditional headings: the PDF's bold \u25cf / \u25a0 "If \u2026:" lines
+   (private-use glyphs in the text layer, restored in procedureStepsHtml). */
+.body-lines p.proc-cond{display:flex;gap:.5rem;font-weight:700;margin-top:.65rem}
+.proc-cond .cond-mark{flex:none;color:var(--accent)}
+.proc-cond>span:last-child{flex:1;min-width:0}
+.body-lines p.proc-or{font-weight:700;color:var(--dim);margin:.15rem 0 .4rem 1.1rem}
+.proc-note.caution strong{color:var(--red)}
 .proc-note{border:1px solid var(--border);background:var(--panel);border-radius:.5rem;
   padding:.45rem .6rem;font-size:.9375rem}
 .proc-note strong{color:var(--accent)}
@@ -1524,6 +1531,47 @@ function procedureText(proc){
     variants = [{page:proc.page, endPage:proc.page, title:proc.title,
                  applicability:"", ident:"", steps:[]}];
   variants.forEach(function(v){
+    /* Page furniture that leaks into the steps: footer dates
+       ("23 SEP 26") mid-procedure, and "Intentionally left blank"
+       blank pages (109 variants) — anything after a blank page that
+       is not a step starter is the next section/procedure heading
+       fragment, so the variant ends at the blank page. */
+    v.steps = v.steps.filter(function(step){
+      return !/^\d{1,2} (JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC) \d{2}$/.test(step);
+    });
+    var blankAt = v.steps.indexOf("Intentionally left blank");
+    if (blankAt !== -1){
+      var afterBlank = v.steps.slice(blankAt + 1);
+      var resumes = afterBlank.some(function(step){
+        return /^[\uE000-\uF8FF\u2010\-\u2013\u2022\u00b7]\s/.test(step) ||
+          /^\d+[.)]\s/.test(step) || /^(Note|CAUTION|WARNING)\b/.test(step) ||
+          /\.{4,}/.test(step) ||
+          (step.length >= 4 && step === step.toUpperCase() && /[A-Z]/.test(step));
+      });
+      v.steps = resumes
+        ? v.steps.filter(function(step){ return step !== "Intentionally left blank"; })
+        : v.steps.slice(0, blankAt);
+    }
+    /* The next procedure's title wraps before its reference line, so
+       its first fragment(s) land as this variant's last steps
+       ("Avionics Blower Fan (Air conditioning inlet"). Drop trailing
+       steps that are exactly a prefix of the next title. */
+    if (nextTitleNorm){
+      for (var pop = 2; pop >= 1; pop--){
+        if (v.steps.length < pop) continue;
+        var tail = v.steps.slice(v.steps.length - pop);
+        var tailNorm = normTitleText(tail.join(" "));
+        var unbalanced = (tail.join(" ").match(/\(/g) || []).length >
+          (tail.join(" ").match(/\)/g) || []).length;
+        if (tailNorm.length >= 12 && nextTitleNorm.indexOf(tailNorm) === 0 &&
+            (tailNorm.length >= 20 || unbalanced) &&
+            !/[.:]$/.test(tail[tail.length - 1]) &&
+            !/[.:]$/.test(tail[0])){
+          v.steps = v.steps.slice(0, v.steps.length - pop);
+          break;
+        }
+      }
+    }
     v.truncated = v.steps.length > 400;
     v.text = v.steps.slice(0, 400).join("\n");
     delete v.steps;
@@ -1977,7 +2025,13 @@ function leaderParts(line){
 function cleanExtractedText(line){
   return String(line || "").replace(
     /\b([A-Z]{2,})(and|or|is|are|displayed|auxiliary|when|with|must|not|the|will|after|before|during|without|within|between)\b/g,
-    "$1 $2");
+    "$1 $2")
+    /* "(If Installed)is required" and French-style spacing the text
+       layer keeps ("displayed .", "FOB : Fm+Fq"). Leader dot runs are
+       untouched: a dot followed by another dot never matches. */
+    .replace(/([)\]])(is|are|was|were|must|will|not)\b/g, "$1 $2")
+    .replace(/\s+\.(?=\s|$)/g, ".")
+    .replace(/\s+:(?=\s|$)/g, ":");
 }
 function inlineTextHtml(line){
   line = cleanExtractedText(line);
@@ -2834,6 +2888,65 @@ function detectProcTable(lines, i){
       ], consumed:brakeAt - i};
     }
   }
+  /* Maximum passenger capacity tables (52-10-01A/02A): three columns
+     (inop exit / max pax capacity / inop seats) flatten into lines
+     whose reading order sometimes interleaves the columns, so the
+     rows cannot be rebuilt with confidence. Keep them as mono lines
+     under the verify warning instead of prose/bullets. */
+  if (line === "INOP EXIT MAX PAX CAPACITY INOP SEATS"){
+    var mpc = ["INOP EXIT | MAX PAX CAPACITY | INOP SEATS"];
+    for (j = i + 1; j < lines.length; j++){
+      var row = lines[j];
+      if (/SEATS?\b|\bROW\b|EXIT/.test(row) || /^\d+$/.test(row) ||
+          /^- ANY\b/.test(row) ||
+          /^(FWD|MID|AFT)( OVERWING| EXIT)?$/.test(row) ||
+          /^(BOTH OVERWING|OVERWING|EXITS?)$/.test(row))
+        mpc.push(row);
+      else break;
+    }
+    if (mpc.length >= 3) return {raw:mpc, consumed:j - i};
+  }
+  /* Consequences tables (32-31/32-32 LGCIU): SYSTEMS / CONSEQUENCES /
+     PROCEDURE columns flatten interleaved ("(in flight and" /
+     "on ground) \u2022 The L/G LGCIU 2 FAULT alert\u2026"), so keep the
+     lines as extracted under the verify warning rather than joining
+     column fragments into sentences. */
+  if (/^SYSTEMS CONSEQUENCES PROCEDURES?$/.test(line)){
+    var cons = ["SYSTEMS | CONSEQUENCES | PROCEDURE"];
+    for (j = i + 1; j < lines.length; j++){
+      var crow = lines[j];
+      if (/^[\u25cf\u25a0]\s/.test(crow) || /^(Note|CAUTION|WARNING)\b/.test(crow) ||
+          /^(IN FLIGHT|DURING |BEFORE |AFTER |FLIGHT PREPARATION|GENERAL INFORMATION)/.test(crow))
+        break;
+      cons.push(crow);
+    }
+    if (cons.length >= 4) return {raw:cons, consumed:j - i};
+  }
+  /* Door bottle pressure table (52-10-06A): TEMP/PRESSURE rows with
+     the Operative status centred beside them and the Inoperative
+     status glued into the sentence after the table. */
+  if (line === "TEMP (\u00b0C) PRESSURE (PSI \u00b15%)"){
+    rows = [];
+    var operative = false;
+    for (j = i + 1; j < lines.length; j++){
+      if ((vals = /^([+\-]?\d+)\s+(\d+)$/.exec(lines[j])))
+        rows.push([vals[1], vals[2]]);
+      else if (lines[j] === "Operative") operative = true;
+      else break;
+    }
+    if (rows.length >= 5 && operative){
+      var doorNote = "Indication status: Operative at the table values.";
+      var doorConsumed = j - i;
+      if (/^The displayed pressure deviates from the Inoperative$/.test(lines[j] || "") &&
+          lines[j + 1] === "above values."){
+        doorNote += " Inoperative if the displayed pressure deviates " +
+          "from the above values.";
+        doorConsumed += 2;
+      }
+      return {table:{head:["TEMP (\u00b0C)", "PRESSURE (PSI \u00b15%)"],
+        rows:rows, note:doorNote}, consumed:doorConsumed};
+    }
+  }
   /* Dense numeric matrix: preserve each row as its own mono line
      under a warning; never merge rows into prose. */
   function denseNumeric(s){
@@ -2854,32 +2967,67 @@ function detectProcTable(lines, i){
 }
 function procedureStepsHtml(text){
   /* Phase headings (FLIGHT PREPARATION/LIMITATIONS, AFTER ENGINE
-     START…), numbered/bulleted steps and Note:/Caution: lines get their
+     START…), conditional headings (the PDF's bold ●/■ "If …:" lines),
+     numbered/bulleted steps and Note/CAUTION/WARNING lines get their
      own styling; wrapped continuation lines are joined back onto the
      step they belong to. Table lines are pulled out first (see
      detectProcTable) so they are never merged into prose. */
   function isPhase(line){
-    return line.length >= 4 && line.length <= 60 && !/\d/.test(line) &&
+    return line.length >= 4 && line.length <= 100 && !/\d/.test(line) &&
       !/[.!?]$/.test(line) && /[A-Z]/.test(line) && line === line.toUpperCase() &&
       /^[A-Z][A-Z /&()+\-–—:']+$/.test(line);
   }
   function isGraphTitle(line){
     return /^Brake Energy (with|without) Thrust Reverser Use$/.test(line);
   }
-  function startsBlock(line){
-    return isPhase(line) || isGraphTitle(line) || /^\d+[.)]\s/.test(line) || /^[a-z][.)]\s/.test(line) ||
-      /^[‐\-–•·]\s/.test(line) || /^(Note|Caution|Warning)\s*:/i.test(line) ||
-      leaderParts(line) !== null ||
-      (/:$/.test(line) && line.length <= 70);
+  function isCond(line){ return /^[●■]\s/.test(line); }
+  function isNote(line){
+    return /^(Note|Caution|Warning)\s*:/i.test(line) ||
+      /^(CAUTION|WARNING)\s+\S/.test(line);
+  }
+  /* Lines that always start their own block, even after an unfinished
+     sentence: a bullet list item ending ", and" is still followed by
+     the next bullet, never joined to it. A short colon line is NOT in
+     this set — "aeronautical information (charts):" is the wrapped
+     tail of the conditional above it (22-70-02A), not a subheading. */
+  function neverJoin(line){
+    return isPhase(line) || isGraphTitle(line) || isCond(line) ||
+      /^\d+[.)]\s/.test(line) || /^[a-z][.)]\s/.test(line) ||
+      /^[‐\-–•·]\s/.test(line) || isNote(line) ||
+      leaderParts(line) !== null || /^(or|and)$/i.test(line);
   }
   function blocksHtml(segment){
     var blocks = [];
     segment.forEach(function(line){
       var prev = blocks[blocks.length - 1];
-      var continuation = prev && !isPhase(prev) && !leaderParts(prev) && !startsBlock(line) &&
-        (/^[a-z]/.test(line) || /[,;:("“]$/.test(prev) ||
-         /\b(and|or|the|of|to|with|for|in|on|a|an)$/i.test(prev) ||
-         (prev.split('"').length % 2 === 0));
+      var prevOpen = prev && !/[.!?]$/.test(prev);
+      var prevIncomplete = prev &&
+        (/[,;("“]$/.test(prev) ||
+         /\b(and|or|the|of|to|with|for|in|on|a|an|is|are|be|by|at|from|that|when|if|than|item|items)$/i.test(prev) ||
+         (prev.split('"').length % 2 === 0) ||
+         (prev.split("(").length > prev.split(")").length));
+      /* A block ending ":" is a finished heading ("Flight planning:",
+         "● If … is identical … (charts):") — the step below it is its
+         own block, not a continuation, unless it wraps lowercase.
+         A standalone "or"/"and" likewise never absorbs the next line. */
+      /* An all-caps system name from an interrupted consequences
+         table ("WING ANTI-ICE" between "...end of the test" and
+         "sequence (30 s).") is a wrapped fragment, not a phase
+         heading — known phase phrases always start a block. */
+      var phaseFragment = isPhase(line) && prev && prevOpen &&
+        !isPhase(prev) &&
+        !/^(GENERAL INFORMATION|FLIGHT PREPARATION|DURING |BEFORE |AFTER |IN FLIGHT|ON GROUND|FOR |ONE ENGINE|TWO ENGINE|OVERWATER|NON-OVERWATER|CALCULATION OF|LOSS OF ACCURACY|BRAKE |COCKPIT PREPARATION|EMERGENCY PROCEDURE|NORMAL PROCEDURE|REJECTED TAKEOFF|APPROACH|PARKING|TAXI)/.test(line);
+      var continuation = prev && !isPhase(prev) && !leaderParts(prev) &&
+        (!neverJoin(line) || phaseFragment) && prevOpen &&
+        !/^(or|and)$/i.test(prev) &&
+        (/:$/.test(prev)
+          ? /^[a-z]/.test(line)
+          : (/^[a-z+]/.test(line) ||
+             (/^[0-9]/.test(line) && prevIncomplete) ||
+             prevIncomplete ||
+             /* Short wrapped fragment: "… Main Deck VENTILATION" /
+                "Panel", "… Avionics Extract" / "Fan". */
+             (line.split(/\s+/).length <= 4 && !/:$/.test(line))));
       if (continuation) blocks[blocks.length - 1] = prev + " " + line;
       else blocks.push(line);
     });
@@ -2890,21 +3038,41 @@ function procedureStepsHtml(text){
           '<p class="proc-table-note">Graph \u2014 read it on the PDF page ' +
           "(Verify PDF page below).</p>";
       if (isPhase(line)) return '<h4 class="proc-phase">' + esc(line) + "</h4>";
-      if ((m = /^(Note|Caution|Warning)\s*:\s*(.*)$/i.exec(line)))
-        return '<p class="proc-note"><strong>' + esc(m[1]) + ":</strong> " + inlineTextHtml(m[2]) + "</p>";
+      if ((m = /^([●■])\s+(.*)$/.exec(line)))
+        return '<p class="proc-cond"><span class="cond-mark" aria-hidden="true">' +
+          esc(m[1]) + "</span><span>" + inlineTextHtml(m[2]) + "</span></p>";
+      if ((m = /^(Note|Caution|Warning)\s*:\s*[‐\-–•·]?\s*(.*)$/i.exec(line)))
+        return '<p class="proc-note' +
+          (/note/i.test(m[1]) ? "" : " caution") + '"><strong>' +
+          esc(m[1]) + ":</strong> " + inlineTextHtml(m[2]) + "</p>";
+      if ((m = /^(CAUTION|WARNING)\s+(.*)$/.exec(line)))
+        return '<p class="proc-note caution"><strong>' + esc(m[1]) +
+          "</strong> " + inlineTextHtml(m[2]) + "</p>";
+      if (/^(or|and)$/i.test(line))
+        return '<p class="proc-or">' + esc(line) + "</p>";
       if ((m = /^(\d+[.)]|[a-z][.)])\s+(.*)$/.exec(line)))
         return '<p class="proviso"><span class="proviso-n mono">' + esc(m[1]) +
           "</span><span>" + inlineTextHtml(m[2]) + "</span></p>";
       if ((m = /^[‐\-–•·]\s+(.*)$/.exec(line)))
         return '<p class="proviso"><span class="proviso-n" aria-hidden="true">•</span><span>' +
           inlineTextHtml(m[1]) + "</span></p>";
-      if (/:$/.test(line) && line.length <= 70)
+      if ((/:$/.test(line) && line.length <= 70) ||
+          /^Gauge type [AB]$/.test(line) ||
+          /^Table for the /.test(line))
         return '<p class="proc-sub">' + inlineTextHtml(line) + "</p>";
       return "<p>" + inlineTextHtml(line) + "</p>";
     }).join("");
   }
+  /* The conditional bullets are private-use glyphs in the text layer
+     (U+E113 = ●, U+E114 = ■, as printed); other private-use glyphs
+     (a selector symbol in "AFT CARGO HOT AIR … pb-sw") have no text
+     equivalent and are dropped. */
   var lines = mergeLeaderLines(text.split("\n")).map(function(raw){
-    return cleanExtractedText(raw.replace(/^[\uE000-\uF8FF]\s*/, "").trim());
+    var line = raw.trim()
+      .replace(/^\uE113\s*/, "● ")
+      .replace(/^\uE114\s*/, "■ ")
+      .replace(/[\uE000-\uF8FF]\s*/g, "");
+    return cleanExtractedText(line.trim());
   }).filter(Boolean);
   var html = "", segment = [];
   function flush(){
