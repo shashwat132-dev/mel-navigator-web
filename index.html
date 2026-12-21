@@ -54,7 +54,7 @@ h1,h2,h3,h4,p{margin:0}
 .all-ops-btn{flex:none;max-width:5.75rem;border:1px solid var(--border);background:var(--surface);
   border-radius:.5rem;padding:.3rem .55rem;font-size:.8125rem;font-weight:600;line-height:1.15;
   text-align:center;color:var(--accent)}
-.home-btn[hidden],.all-ops-btn[hidden]{display:none}
+.backbar[hidden],.home-btn[hidden],.all-ops-btn[hidden]{display:none}
 .back-to{flex:1;min-width:0;font-size:.875rem;color:var(--dim)}
 .back-cur{display:none;flex:none;font-size:.875rem;font-weight:600;color:var(--dim)}
 @media (min-width:640px){.back-cur{display:block}}
@@ -381,7 +381,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
   <div id="uploadView" hidden></div>
 
   <div id="docView" hidden>
-    <div class="backbar">
+    <div class="backbar" id="backbar" hidden>
       <button type="button" class="back-btn" id="backBtn" data-act="back">‹ Back</button>
       <button type="button" class="home-btn" id="homeBtn" data-act="home" hidden>Home</button>
       <span class="back-to truncate" id="backTo">Home</span>
@@ -2578,12 +2578,15 @@ function renderAll(){
   $("backBtn").setAttribute("aria-label", backLabel ? "Back to " + backLabel : "Back");
   $("backTo").textContent = backLabel ? "to " + backLabel : "Home";
   $("backCur").textContent = viewLabel(Object.assign({}, view, {scrollY:0}));
-  /* Home sits beside Back on every view except plain Home itself —
-     MEL item details, search results, lists, reader and saved alike —
-     so it is always one tap away. On a single selected ops procedure a
-     smaller "All ops procedures" also sits at the right of the top bar. */
+  /* The whole top bar (Back + Home) shows on every view except plain
+     Home itself — MEL item details, search results, lists, reader and
+     saved alike — so both are always one tap away there. On plain Home
+     there is nowhere to go back to, so no bar at all. On a single
+     selected ops procedure a smaller "All ops procedures" also sits at
+     the right of the top bar. */
   var opsSelected = view.tab === "procedures" && !view.detailStack.length && !!view.procRef;
   var onHome = view.tab === "home" && !view.detailStack.length && !view.searchQuery;
+  $("backbar").hidden = onHome;
   $("homeBtn").hidden = onHome;
   $("allOpsBtn").hidden = !opsSelected;
   $("backCur").style.display = opsSelected ? "none" : "";
