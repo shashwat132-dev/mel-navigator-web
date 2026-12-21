@@ -78,8 +78,11 @@ h1,h2,h3,h4,p{margin:0}
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;border-top:1px solid var(--border);
   background:var(--surface);
   padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
-.tabbar-inner{max-width:48rem;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
-.tabbar button{padding:.75rem .1rem;font-size:.8125rem;font-weight:600;color:var(--dim);white-space:nowrap}
+.tabbar-inner{max-width:48rem;margin:0 auto;display:grid;
+  grid-template-columns:.9fr 1.1fr 1.35fr .75fr .9fr}
+.tabbar button{display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:.75rem .1rem;font-size:.8125rem;font-weight:600;color:var(--dim);white-space:nowrap}
+.tabbar button.tab-long{white-space:normal;font-size:.75rem;line-height:1.2;padding:.45rem .15rem}
 .tabbar button.active{color:var(--accent)}
 /* home */
 .view{padding-top:.75rem}
@@ -435,7 +438,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
   <div class="tabbar-inner">
     <button type="button" data-act="tab" data-tab="home">Home</button>
     <button type="button" data-act="tab" data-tab="items">MEL Items</button>
-    <button type="button" data-act="tab" data-tab="procedures" aria-label="Operational procedures (o)">Ops</button>
+    <button type="button" class="tab-long" data-act="tab" data-tab="procedures" aria-label="Operational Procedures (o)">Operational Procedures</button>
     <button type="button" data-act="tab" data-tab="read">Read</button>
     <button type="button" data-act="tab" data-tab="saved">Saved</button>
   </div>
