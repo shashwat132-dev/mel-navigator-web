@@ -482,7 +482,9 @@ var view = {tab:"home", detailStack:[], itemsFilter:Object.assign({}, EMPTY_FILT
 
 /* ---------- device-local preferences (favourites, recents, bookmarks) ---------- */
 var globalPrefs = {favs:[], itemRecents:[]};
-var docPrefs = {bookmarks:[], pageRecents:[], lastPage:1, name:null, revision:null, contentsExpanded:null};
+/* contentsExpanded is session-only: Home contents start collapsed on
+   every open, so it is never restored from saved preferences. */
+var docPrefs = {bookmarks:[], pageRecents:[], lastPage:1, name:null, revision:null, contentsExpanded:[]};
 function lsGet(key, fallback){
   try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
   catch(e){ return fallback; }
@@ -494,9 +496,10 @@ function loadGlobalPrefs(){
 }
 function saveGlobalPrefs(){ lsSet("mel-web-global-v1", globalPrefs); }
 function loadDocPrefs(fp){
-  docPrefs = {bookmarks:[], pageRecents:[], lastPage:1, name:null, revision:null, contentsExpanded:null};
+  docPrefs = {bookmarks:[], pageRecents:[], lastPage:1, name:null, revision:null, contentsExpanded:[]};
   var p = lsGet("mel-web-doc-v1:" + fp, null);
   if (p) { for (var k in docPrefs) if (p[k] !== undefined) docPrefs[k] = p[k]; }
+  docPrefs.contentsExpanded = []; /* collapsed on open, whatever was expanded last time */
 }
 function saveDocPrefs(){ if (state.doc) lsSet("mel-web-doc-v1:" + state.doc.fingerprint, docPrefs); }
 function isFav(number){ return globalPrefs.favs.indexOf(number) !== -1; }
@@ -1988,12 +1991,6 @@ function proceduresHtml(){
 /* ---------- contents ---------- */
 function contentsRowsHtml(){
   var roots = buildContentsTree(state.outline);
-  if (docPrefs.contentsExpanded === null){
-    var melItems = null;
-    roots.forEach(function(n){ if (n.title === "MEL Items") melItems = n; });
-    docPrefs.contentsExpanded = melItems ? [melItems.id] : [];
-    saveDocPrefs();
-  }
   var expanded = {};
   docPrefs.contentsExpanded.forEach(function(id){ expanded[id] = 1; });
   var query = state.contentsFilter.trim().toLowerCase();
