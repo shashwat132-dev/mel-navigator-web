@@ -2217,7 +2217,8 @@ function techLogHtml(reference, category){
    (the assumed day of discovery/logging, which is excluded):
    Cat B = 3, Cat C = 10, Cat D = 120 consecutive calendar days, so the
    last valid day is today + that many days. Cat A has no standard
-   interval — its limit is specified in the condition remarks. */
+   interval — its limit is specified in each condition's remarks, so
+   it is read from that condition's own text (see catALimit below). */
 var VALIDITY_DAYS = {B:3, C:10, D:120};
 function fmtDay(d){
   var days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -2228,12 +2229,112 @@ function fmtDayShort(d){
   var months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   return d.getDate() + " " + months[d.getMonth()] + " " + String(d.getFullYear()).slice(2);
 }
-function validityHtml(category){
+/* Cat A limit, read from the condition's own remarks. The limit is
+   the first "for <number> <unit>" phrase (optionally "a maximum of",
+   optionally a second "<number> <unit>" after "or" — whichever occurs
+   first); numbers inside provisos (EDTO 120 min, ISA+35, a 2-hour
+   flight limit…) come after "provided that" and are never taken as
+   the limit. Counting follows preamble MI-00-05 (PDF p. 449): a
+   period in calendar days starts at 00:01 on the day after discovery
+   (so the last valid day is today + N, as for Cat B/C/D), and a
+   period in flights or flight hours starts at the beginning of the
+   first flight after discovery — that has no fixed calendar date,
+   so none is shown for it. A plain "N days" in the remarks (e.g.
+   "maximum of 3 days, or 30 flight hours") is counted the same
+   calendar way and quoted as written, not relabelled. Landing
+   limits are a unit too ("for 5 landings", "for 7 flights or
+   1 landing", "for 7 flights + 1 landing") and, like flights,
+   have no fixed calendar date. Only that grammar counts: a
+   cross-reference such as "Refer to Item 32-31-01 Landing Gear…"
+   in the LGCIU proximity-detector conditions is not a landing
+   limit and must never be read as one. Returns a list of
+   {n, unit, days, sep} where days is set only for day-based
+   units and sep is how a second limit joins the first ("or" or
+   "+"), or null when the remarks state no numeric limit (first
+   available opportunity, day operation…). */
+var CAT_A_WORD_NUM = {one:1, two:2, three:3, four:4, five:5, six:6,
+  seven:7, eight:8, nine:9, ten:10, thirty:30, sixty:60};
+function catALimit(body){
+  var text = String(body || "").replace(/\s+/g, " ");
+  var num = "(one|two|three|four|five|six|seven|eight|nine|ten|thirty|sixty|\\d+)";
+  var unit = "(consecutive calendar days?|calendar days?|consecutive days?|" +
+    "flight days?|flight hours?|flight cycles?|days?|flights?|landings?)";
+  var m = new RegExp("\\bfor\\s+(?:a maximum of\\s+)?" + num +
+    "(?:\\s*\\(\\d+\\))?\\s+" + unit +
+    "(?:\\s*(,?\\s*or|\\+)\\s*" + num + "(?:\\s*\\(\\d+\\))?\\s+" + unit + ")?", "i").exec(text);
+  if (!m) return null;
+  var parts = [];
+  [[m[1], m[2], ""], [m[4], m[5], m[3]]].forEach(function(pair){
+    if (!pair[0]) return;
+    var n = CAT_A_WORD_NUM[pair[0].toLowerCase()] || parseInt(pair[0], 10);
+    var u = pair[1].toLowerCase();
+    if (n === 1 && u.slice(-1) === "s") u = u.slice(0, -1);
+    var isDays = /(^| )days?$/.test(u) && u.indexOf("flight") === -1;
+    parts.push({n:n, unit:u, days:isDays ? n : 0,
+      sep:pair[2] && pair[2].indexOf("+") !== -1 ? "+" : "or"});
+  });
+  return parts.length ? parts : null;
+}
+function validityHtml(category, body){
   if (category === "A"){
+    var todayA = new Date();
+    var limit = catALimit(body);
+    var head, note, copyLine = "";
+    if (!limit){
+      if (/first available opportunity/i.test(body || "")){
+        head = "Cat A · first available opportunity / arrival at base";
+        note = "Remarks: replenish, certify and reseal at the first available " +
+          "opportunity or arrival at base (after the last flight of the day) — no fixed date.";
+      } else if (/for day operation/i.test(body || "")){
+        head = "Cat A · day operation only";
+        note = "Remarks state day operation only — no calendar validity to calculate.";
+      } else {
+        head = "Cat A · as specified in remarks";
+        note = "No numeric limit found in the remarks — the limit is in the condition text below.";
+      }
+    } else {
+      var limitText = limit.map(function(p, i){
+        return (i ? " " + p.sep + " " : "") + p.n + " " + p.unit;
+      }).join("");
+      var whicheverFirst = limit.length > 1 && limit[1].sep === "or";
+      var dayPart = null;
+      limit.forEach(function(p){ if (p.days) dayPart = p; });
+      if (dayPart){
+        var tillA = new Date(todayA.getFullYear(), todayA.getMonth(),
+          todayA.getDate() + dayPart.days);
+        head = "Cat A · " + limitText + " · till " + fmtDay(tillA) +
+          (limit.length > 1 ? " at latest" : "");
+        note = "If logged today, " + fmtDay(todayA) +
+          " · starts 00:01 tomorrow, day of discovery excluded" +
+          (whicheverFirst
+            ? " · whichever occurs first — the other limit may expire before this date"
+            : limit.length > 1
+              ? " · the other limit may expire before this date"
+              : "");
+        copyLine = "Validity till " + fmtDay(tillA) + " (Cat A · " + limitText +
+          (whicheverFirst ? ", whichever occurs first" : "") + ")";
+      } else {
+        head = "Cat A · " + limitText;
+        var hasFlightDay = limit.some(function(p){ return p.unit.indexOf("flight day") === 0; });
+        note = "No fixed calendar date — counted from the beginning of the " +
+          "first flight after discovery" +
+          (whicheverFirst ? ", whichever occurs first" : "") +
+          (hasFlightDay
+            ? " · flight day = UTC midnight–midnight day with a flight initiated"
+            : "");
+        copyLine = "Validity: Cat A · " + limitText +
+          " (from first flight after discovery" +
+          (whicheverFirst ? ", whichever occurs first" : "") + ")";
+      }
+    }
     return '<div class="techlog validity"><span class="techlog-text"><span class="dim">Validity: </span>' +
-      '<span class="mono" style="font-weight:700">Cat A · as specified in remarks</span>' +
-      '<span class="validity-note">No standard interval — the limit is in the condition text below.</span>' +
-      "</span></div>";
+      '<span class="mono" style="font-weight:700">' + esc(head) + "</span>" +
+      '<span class="validity-note">' + esc(note) + "</span></span>" +
+      (copyLine
+        ? '<button type="button" class="copy-btn" data-act="tech-copy" data-line="' +
+          esc(copyLine) + '" aria-label="Copy ' + esc(copyLine) + '">Copy</button>'
+        : "") +
+      "</div>";
   }
   var days = VALIDITY_DAYS[category];
   if (!days) return "";
@@ -2264,7 +2365,7 @@ function catListHtml(){
     var title, sub, shortTitle, shortSub;
     if (cat === "A"){
       title = "Cat A · as specified in remarks";
-      sub = "No standard interval — the limit is in the condition text";
+      sub = "No standard interval — each condition's remarks limit, with its validity date where calendar-based";
       shortTitle = "remarks";
       shortSub = "per condition";
     } else if (cat === "–"){
@@ -2424,7 +2525,7 @@ function detailHtml(number){
       "<td>" + esc(c.placard || "—") + "</td></tr></tbody></table>" +
       effectivityHtml(c.ref, variant) +
       techLogHtml(c.ref, c.category) +
-      validityHtml(c.category) +
+      validityHtml(c.category, c.body) +
       ((c.hasO || c.hasM)
         ? '<p class="proc-row">' +
           (c.hasO ? '<button type="button" class="proc mono" data-act="open-procedure" data-kind="o" data-ref="' +
