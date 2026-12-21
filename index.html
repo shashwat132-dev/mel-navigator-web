@@ -744,6 +744,14 @@ var CROSS_REF_RE = /Refer to Item\s+(\d{2}[-–]\d{2}(?:[-–]\d{2}){1,2}[A-Z]?)
    variant. */
 var IDENT_RE = /^(?:\d+\s+)?Ident\.:\s*(.*)$/;
 var APPLIC_RE = /^(?:\d+\s+)?Applicable to:\s*(.*)$/;
+/* Duplex filler pages carry only this line under the usual header.
+   It is page furniture, never item/condition/ECAM text: left in, it
+   was appended to the previous condition (23-00-01A) and stretched
+   its source range onto the blank page (p. 581-582). */
+var BLANK_PAGE_RE = /^(?:this page\s+)?intentionally\s+left\s+blank\.?$/i;
+function isBlankPageLine(line){
+  return BLANK_PAGE_RE.test(String(line == null ? "" : line).trim());
+}
 
 function isHeaderFooter(line){
   return line === "A320 / A321" || line === "MINIMUM EQUIPMENT LIST" ||
@@ -797,7 +805,7 @@ function parseMelPages(pages){
   function finishEntry(){
     if (!entry) return;
     var dispatchLines = entry.lines.filter(function(l){
-      return l && !IDENT_RE.test(l) && !APPLIC_RE.test(l) &&
+      return l && !isBlankPageLine(l) && !IDENT_RE.test(l) && !APPLIC_RE.test(l) &&
         l.indexOf("AIRCRAFT STATUS") !== 0 && !/^\.+$/.test(l.replace(/\s/g, "")) &&
         !isHeaderFooter(l);
     });
@@ -838,6 +846,11 @@ function parseMelPages(pages){
     for (var i = 0; i < lines.length; i++){
       var line = lines[i] || "";
       if (!line) continue;
+      /* Skip the filler line without closing the open item/condition
+         or touching its endPage: real content after a blank page
+         still belongs where it did, and the source range stays on
+         the last page that actually carries the condition. */
+      if (isBlankPageLine(line)) continue;
 
       if (isEntries){
         var alertMatch = /^ECAM Alert:\s*(.+)$/.exec(line);
@@ -868,7 +881,7 @@ function parseMelPages(pages){
       if (itemMatch && itemMatch[2].trim().charAt(0) !== "-"){
         for (var k = i + 1; k < Math.min(i + 9, lines.length); k++){
           var candidate = lines[k] || "";
-          if (!candidate) continue;
+          if (!candidate || isBlankPageLine(candidate)) continue;
           if (/^(?:\d+\s+)?Ident\.: MI-/.test(candidate)){ identLine = candidate; identIndex = k; break; }
           if (titleExtra.length >= 6) break;
           if (ITEM_RE.test(candidate) || COND_RE.test(candidate) || SECTION_SEARCH.test(candidate)) break;
@@ -1575,7 +1588,11 @@ function procedureText(proc){
     collecting = false;
     if (normTitleText(text) === procTitleNorm) continue; /* title repeat */
     variant.steps.push(text);
-    variant.endPage = entry.page;
+    /* The blank-page marker stays in the steps for the truncation
+       pass below, but it must not stretch the source range onto the
+       filler page; a procedure that resumes after it updates
+       endPage again on its next real step. */
+    if (!isBlankPageLine(text)) variant.endPage = entry.page;
   }
   variants = variants.filter(function(v){
     return v.applicability || v.ident || v.steps.length;
@@ -1592,7 +1609,10 @@ function procedureText(proc){
     v.steps = v.steps.filter(function(step){
       return !/^\d{1,2} (JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC) \d{2}$/.test(step);
     });
-    var blankAt = v.steps.indexOf("Intentionally left blank");
+    var blankAt = -1;
+    for (var bi = 0; bi < v.steps.length; bi++){
+      if (isBlankPageLine(v.steps[bi])){ blankAt = bi; break; }
+    }
     if (blankAt !== -1){
       var afterBlank = v.steps.slice(blankAt + 1);
       var resumes = afterBlank.some(function(step){
@@ -1602,7 +1622,7 @@ function procedureText(proc){
           (step.length >= 4 && step === step.toUpperCase() && /[A-Z]/.test(step));
       });
       v.steps = resumes
-        ? v.steps.filter(function(step){ return step !== "Intentionally left blank"; })
+        ? v.steps.filter(function(step){ return !isBlankPageLine(step); })
         : v.steps.slice(0, blankAt);
     }
     /* The next procedure's title wraps before its reference line, so
@@ -1742,7 +1762,11 @@ function searchPages(query){
   });
 
   for (i = 0; i < state.pageTexts.length; i++){
-    text = state.pageTexts[i];
+    /* Blank filler pages are not search hits: drop their marker line
+       from the searched copy (pageTexts itself keeps it, as the
+       procedure extractor uses it to spot a section end). */
+    text = state.pageTexts[i].replace(
+      /^[^\S\n]*(?:this page\s+)?intentionally\s+left\s+blank\.?[^\S\n]*$/gim, "");
     if (itemMatch){
       var bIdx = findBoundary(text, q);
       if (bIdx === -1) continue;
@@ -2284,7 +2308,14 @@ function mergeLeaderLines(lines){
 }
 function extractedLinesHtml(text){
   if (!text || !text.trim()) return "";
-  return '<div class="body-lines">' + mergeLeaderLines(text.split("\n")).map(function(line){
+  /* Belt-and-braces for a cache parsed before blank filler pages
+     were stripped at parse time (the v3 reparse normally removes
+     them, source range included). */
+  var lines = text.split("\n").filter(function(line){
+    return !isBlankPageLine(line);
+  });
+  if (!lines.length) return "";
+  return '<div class="body-lines">' + mergeLeaderLines(lines).map(function(line){
     var m = /^(\d+[.)]|[a-z][.)])\s+(.*)$/.exec(line);
     if (m) return '<p class="proviso"><span class="proviso-n mono">' + esc(m[1]) + "</span><span>" + inlineTextHtml(m[2]) + "</span></p>";
     return "<p>" + inlineTextHtml(line) + "</p>";
@@ -4892,9 +4923,11 @@ function commitDoc(result, opts){
   }
 }
 function cacheRecord(result){
-  /* v2 adds colourPhrases (PDF print colours); a v1 cache is reparsed
-     once on open so existing installs gain the colours. */
-  return {v:2, fingerprint:result.doc.fingerprint, source:result.doc.source,
+  /* v2 adds colourPhrases (PDF print colours); v3 strips
+     "Intentionally left blank" filler pages out of the parsed
+     items. An older cache is reparsed once on open so existing
+     installs pick both up. */
+  return {v:3, fingerprint:result.doc.fingerprint, source:result.doc.source,
           etag:result.doc.etag || "", lastModified:result.doc.lastModified || "",
           name:result.doc.name, revision:result.doc.revision,
           pageCount:result.doc.pageCount, sizeBytes:result.doc.sizeBytes,
@@ -5096,11 +5129,12 @@ function init(){
   });
   showLoading("Opening MEL Navigator…", false);
   idbGet().then(function(cache){
-    /* A cache parsed before alert colours were extracted (v1) is
+    /* A cache parsed by an older build (before alert colours, or
+       before blank filler pages were stripped from item cards) is
        reparsed once from its own PDF bytes; the newer mel.pdf check
        then resumes on the next open. If the reparse fails, the old
        cache is restored as-is rather than losing the MEL. */
-    if (cache && cache.v !== 2 && cache.bytes && pdfjsReady()){
+    if (cache && cache.v !== 3 && cache.bytes && pdfjsReady()){
       return loadFromBytes(cache.bytes,
         {name:cache.name, revision:cache.revision, source:cache.source,
          etag:cache.etag || "", lastModified:cache.lastModified || ""}, {})
