@@ -425,7 +425,6 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
 <nav class="tabbar" id="tabbar" aria-label="MEL navigator sections" hidden>
   <div class="tabbar-inner">
     <button type="button" data-act="tab" data-tab="home">Home</button>
-    <button type="button" data-act="tab" data-tab="search">Search</button>
     <button type="button" data-act="tab" data-tab="items">Items</button>
     <button type="button" data-act="tab" data-tab="procedures" aria-label="Operational procedures (o)">Ops</button>
     <button type="button" data-act="tab" data-tab="read">Read</button>
@@ -1493,19 +1492,31 @@ function homeHtml(){
   var stats = state.stats;
   var favs = favouritesList().slice(0, 5);
   var recents = globalPrefs.itemRecents.slice(0, 5);
+  var submitted = view.searchQuery;
   var html = '<section class="view">' +
     '<form class="search-form" data-form="home-search">' +
       '<label for="quickSearch" class="sr-only">Search item, ECAM alert or word</label>' +
-      '<input id="quickSearch" class="input" placeholder="28-07-01 · ECAM alert · pack…" autocomplete="off">' +
+      '<input id="quickSearch" class="input" placeholder="28-07-01 · ECAM alert · pack…" value="' +
+        esc(submitted) + '" autocomplete="off">' +
       '<button type="submit" class="btn-primary">Search</button></form>' +
-    '<p class="error-text" id="quickError" role="alert" hidden></p>' +
-    '<div class="grid2">' +
+    '<p class="error-text" id="quickError" role="alert" hidden></p>';
+  if (submitted){
+    /* Search lives on Home — no separate Search tab. Results replace the
+       contents list until cleared (Clear search, or tap Home). */
+    html += '<p class="dim sm" style="margin-top:.5rem">Item, ECAM alert or word — one search. ' +
+      '<span class="mono">21-</span> = ATA 21 only. Every word must appear, in any order — ' +
+      '<span class="mono">pack regul</span> finds “AIR PACK 1(2) REGUL FAULT”.</p>' +
+      '<button type="button" class="clear-filters" data-act="clear-search">Clear search</button>' +
+      searchResultsHtml(submitted);
+    return html + "</section>";
+  }
+  html += '<div class="grid2">' +
       '<button type="button" class="btn" data-act="jump" data-page="' + (docPrefs.lastPage || 1) +
         '">Continue · p. ' + num(docPrefs.lastPage || 1) + "</button>" +
       '<button type="button" class="btn" data-act="open-procedure" data-kind="o" data-ref="">(o) Ops procedures ›</button></div>';
   if (!stats.distinctItems){
     html += '<p class="empty-note" role="status">No MEL items were extracted from this PDF. ' +
-      "Check it is the MEL document — Search and Read still work on the page text.</p>";
+      "Check it is the MEL document — home search and Read still work on the page text.</p>";
   }
   if (favs.length) html += '<h2 class="sec">★ Favourites</h2>' + simpleRowsHtml(favs);
   if (recents.length) html += '<h2 class="sec">Recent</h2>' + simpleRowsHtml(recents);
@@ -1575,7 +1586,7 @@ function itemsHtml(){
   if (list.total === 0){
     html += '<p class="empty-note">' +
       (!extractionDone
-        ? "No items extracted from this PDF — Search and Read still work on the page text."
+        ? "No items extracted from this PDF — home search and Read still work on the page text."
         : filter.ata
           ? "No ATA " + esc(filter.ata) + " items in this MEL" +
             (filter.category ? " · Cat " + esc(filter.category) : "") + "."
@@ -2054,7 +2065,7 @@ function contentsSectionHtml(){
   html += "</div>";
   if (!state.outline.length){
     html += '<p class="empty-note">This PDF has no embedded bookmarks/contents to extract. ' +
-      "Use Items or Search — both work from the indexed page text.</p>";
+      "Use Items or the home search — both work from the indexed page text.</p>";
   } else {
     html += '<label for="contentsFilter" class="sr-only">Filter contents</label>' +
       '<input id="contentsFilter" class="input" style="margin-top:.6rem" placeholder="Filter ' +
@@ -2077,20 +2088,10 @@ function findContentsNode(id){
   return found;
 }
 
-/* ---------- search ---------- */
-function searchHtml(){
-  var submitted = view.searchQuery;
-  var html = '<section class="view"><h2 style="font-size:1rem;font-weight:700">Search</h2>' +
-    '<p class="dim sm" style="margin-top:.1rem">Item, ECAM alert or word — one search. ' +
-    '<span class="mono">21-</span> = ATA 21 only. Every word must appear, in any order — ' +
-    '<span class="mono">pack regul</span> finds “AIR PACK 1(2) REGUL FAULT”.</p>' +
-    '<form class="search-form" data-form="search" style="margin-top:.6rem">' +
-    '<label for="melSearch" class="sr-only">Search query</label>' +
-    '<input id="melSearch" class="input" style="padding:.6rem .75rem" placeholder="28-07-01 · AIR PACK · brake temperature" ' +
-    'value="' + esc(submitted) + '" autocomplete="off">' +
-    '<button type="submit" class="btn-primary">Search</button></form>' +
-    '<p class="error-text" id="searchError" role="alert" hidden></p>';
-  if (!submitted) return html + "</section>";
+/* ---------- search results (shown on Home) ---------- */
+function searchResultsHtml(submitted){
+  var html = "";
+  if (!submitted) return html;
 
   var itemResults = listItems(Object.assign({}, EMPTY_FILTER, {query:submitted}), 30);
   var ecamResults = searchEcam(submitted);
@@ -2105,7 +2106,7 @@ function searchHtml(){
                 contents:results.outlineHits.length, pages:results.pageHits.length};
   if (!counts.items && !counts.ecam && !counts.contents && !counts.pages){
     return html + '<p class="empty-note" style="margin-top:1rem">No matches. ' +
-      "Try a shorter term or the item number.</p></section>";
+      "Try a shorter term or the item number.</p>";
   }
   var firstKey = counts.ecam ? "ecam" : counts.items ? "items" :
                  counts.contents ? "contents" : "pages";
@@ -2174,7 +2175,7 @@ function searchHtml(){
       }), 8, "page results", "cards")
     : '<p class="empty-note">No page text matches.</p>');
   html += "</div>";
-  return html + "</section>";
+  return html;
 }
 
 /* ---------- upload panel + GitHub publishing ---------- */
@@ -2339,10 +2340,11 @@ function loadNav(){
     if (!raw) return fallback;
     var parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.entries) || !parsed.entries.length) return fallback;
-    var tabs = ["home","items","search","read","saved","contents","procedures"];
+    var tabs = ["home","items","read","saved","contents","procedures"];
     var entries = [];
     for (var i = 0; i < parsed.entries.length; i++){
       var e = parsed.entries[i] || {};
+      if (e.tab === "search") e.tab = "home"; /* Search tab merged into Home */
       if (tabs.indexOf(e.tab) === -1) return fallback;
       entries.push({
         tab:e.tab,
@@ -2371,13 +2373,12 @@ function viewLabel(v){
   var detail = v.detailStack[v.detailStack.length - 1];
   if (detail) return "item " + detail;
   switch (v.tab){
-    case "home": return "Home";
+    case "home": return v.searchQuery ? "search “" + v.searchQuery + "”" : "Home";
     case "items":
       if (v.itemsFilter.ata) return "ATA " + v.itemsFilter.ata + " items";
       if (v.itemsFilter.category) return "category " + v.itemsFilter.category + " items";
       if (v.itemsFilter.favouritesOnly) return "favourite items";
       return "Items";
-    case "search": return v.searchQuery ? "search “" + v.searchQuery + "”" : "Search";
     case "read": return "PDF p. " + num(v.page);
     case "saved": return "Saved";
     case "contents": return "Contents";
@@ -2566,7 +2567,6 @@ function renderView(){
   else if (view.tab === "items") html = itemsHtml();
   else if (view.tab === "contents") html = contentsHtml();
   else if (view.tab === "procedures") html = proceduresHtml();
-  else if (view.tab === "search") html = searchHtml();
   else if (view.tab === "saved") html = savedHtml();
   else html = homeHtml();
   $("view").innerHTML = html;
@@ -3262,10 +3262,13 @@ document.addEventListener("click", function(e){
       var tab = el.getAttribute("data-tab");
       if (tab === "procedures")
         navigate({tab:tab, detailStack:[], procKind:"o", procRef:"", procPage:0});
+      else if (tab === "home")
+        navigate({tab:tab, detailStack:[], searchQuery:""});
       else navigate({tab:tab, detailStack:[]});
       break;
     }
     case "contents": navigate({tab:"contents", detailStack:[]}); break;
+    case "clear-search": navigate({tab:"home", detailStack:[], searchQuery:""}); break;
     case "open-item": openItem(el.getAttribute("data-number")); break;
     case "open-procedure":
       openProcedure(el.getAttribute("data-kind"), el.getAttribute("data-ref"),
@@ -3466,21 +3469,13 @@ document.addEventListener("submit", function(e){
   if (kind === "home-search"){
     var q = $("quickSearch").value.trim();
     if (!q){
+      if (view.searchQuery){ navigate({tab:"home", detailStack:[], searchQuery:""}); return; }
       var err = $("quickError");
       err.textContent = "Type an item number, ECAM alert or word to search.";
       err.hidden = false;
       return;
     }
-    navigate({tab:"search", detailStack:[], searchQuery:q});
-  } else if (kind === "search"){
-    var q2 = $("melSearch").value.trim();
-    if (!q2){
-      var err2 = $("searchError");
-      err2.textContent = "Type an item number, ECAM alert or word to search.";
-      err2.hidden = false;
-      return;
-    }
-    navigate({tab:"search", detailStack:[], searchQuery:q2});
+    navigate({tab:"home", detailStack:[], searchQuery:q});
   } else if (kind === "go-page"){
     var n = parseInt($("goPage").value, 10);
     $("goPage").value = "";
