@@ -1413,9 +1413,11 @@ function searchEcam(query){
   return scored.slice(0, 80).map(function(s){ return s.e; });
 }
 /* ---------- spelling-tolerant fallback ----------
-   Exact search always wins: this only runs when a search found nothing
-   anywhere, so exact results are never silently replaced. It then
-   offers "Did you mean …?" corrections — common MEL abbreviations
+   Exact search always wins: this only runs when no MEL item or ECAM
+   alert matches, so exact results are never silently replaced. A lone
+   contents/page hit does not block it — "maint msg" matches one ATC MSG
+   page line but no item, and must still suggest "maintenance message".
+   It offers "Did you mean …?" corrections — common MEL abbreviations
    (ctrl/control → ctl, temperature → temp, electric → elec) plus
    near-miss spellings measured against the words actually used in
    item titles, ECAM alerts and contents entries. A correction is only
@@ -1429,7 +1431,7 @@ var SEARCH_SYNONYMS = {
   pressure:"press", generator:"gen", engine:"eng", engines:"eng",
   conditioning:"cond", conditioner:"cond", aircon:"air cond",
   airconditioning:"air cond",
-  maintenance:"maint", msg:"message",
+  maintenance:"maint", maint:"maintenance", msg:"message",
   flight:"flt", flt:"flight", landing:"ldg", ldg:"landing",
   brake:"brk", brakes:"brk", braking:"brk",
   autobrake:"auto brk", autobrakes:"auto brk",
@@ -2377,30 +2379,42 @@ function searchResultsHtml(submitted, allowFuzzy){
      behind "Show more". */
   var counts = {items:itemResults.total, ecam:ecamResults.length,
                 contents:results.outlineHits.length, pages:results.pageHits.length};
-  if (!counts.items && !counts.ecam && !counts.contents && !counts.pages){
-    /* Nothing exact: offer verified near-miss corrections instead of a
-       dead end ("temp ctrl" → "temp ctl"). Exact results above are
-       never replaced — this branch only runs when there are none. */
-    if (allowFuzzy !== false){
-      var suggestions = fuzzySuggestions(submitted);
-      if (suggestions.length){
-        var top = suggestions[0];
+  /* No MEL item or ECAM alert: offer verified near-miss corrections
+     ("temp ctrl" → "temp ctl", "maint msg" → "maintenance message").
+     A stray contents/page hit must not bury the correction — "maint
+     msg" matches one ATC MSG page line but zero items — so when exact
+     contents/page hits do exist, the suggestion and its close matches
+     go first and the exact sections still follow below, unchanged. */
+  var fuzzyPrefix = "";
+  if (!counts.items && !counts.ecam && allowFuzzy !== false){
+    var suggestions = fuzzySuggestions(submitted);
+    if (suggestions.length){
+      var top = suggestions[0];
+      var didYouMean =
+        '<p class="did-you-mean"><span>Did you mean</span>' +
+        suggestions.map(function(s){
+          return '<button type="button" class="chip" data-act="search-suggestion" ' +
+            'data-query="' + esc(s.query) + '" aria-label="Search for ' +
+            esc(s.query) + ' instead">“' + esc(s.query) + '”</button>';
+        }).join("") + "<span>?</span></p>" +
+        '<h2 class="sec">Close matches · “' + esc(top.query) + '”</h2>' +
+        searchResultsHtml(top.query, false);
+      if (!counts.contents && !counts.pages){
         return html +
           '<p class="empty-note" style="margin-top:1rem">No exact matches for “' +
-            esc(submitted) + '”.</p>' +
-          '<p class="did-you-mean"><span>Did you mean</span>' +
-          suggestions.map(function(s){
-            return '<button type="button" class="chip" data-act="search-suggestion" ' +
-              'data-query="' + esc(s.query) + '" aria-label="Search for ' +
-              esc(s.query) + ' instead">“' + esc(s.query) + '”</button>';
-          }).join("") + "<span>?</span></p>" +
-          '<h2 class="sec">Close matches · “' + esc(top.query) + '”</h2>' +
-          searchResultsHtml(top.query, false);
+            esc(submitted) + '”.</p>' + didYouMean;
       }
+      fuzzyPrefix =
+        '<p class="empty-note" style="margin-top:1rem">No MEL items or ECAM ' +
+          'alerts match “' + esc(submitted) + '” exactly.</p>' + didYouMean +
+        '<h2 class="sec">Exact matches · “' + esc(submitted) + '”</h2>';
     }
+  }
+  if (!counts.items && !counts.ecam && !counts.contents && !counts.pages){
     return html + '<p class="empty-note" style="margin-top:1rem">No matches. ' +
       "Try a shorter term or the item number.</p>";
   }
+  html += fuzzyPrefix;
   var firstKey = counts.ecam ? "ecam" : counts.items ? "items" :
                  counts.contents ? "contents" : "pages";
   function isOpen(key){
