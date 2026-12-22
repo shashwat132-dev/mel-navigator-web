@@ -105,8 +105,20 @@ h1,h2,h3,h4,p{margin:0}
   background:var(--indigo-bg);box-shadow:inset 0 0 0 1px var(--accent)}
 /* home */
 .view{padding-top:.75rem}
-.search-form{display:flex;gap:.5rem}
-.search-form .input{flex:1;padding:.75rem}
+.search-hero{margin-top:.35rem;padding:1rem;border:1px solid var(--accent);
+  border-radius:1.1rem;background:var(--indigo-bg);
+  box-shadow:0 10px 28px rgba(0,0,80,.14)}
+.search-hero h2{font-size:1.35rem;line-height:1.15;letter-spacing:-.01em}
+.search-hero .search-sub{margin-top:.25rem;color:var(--dim);font-size:.9rem}
+.search-form{display:flex;gap:.5rem;margin-top:.8rem}
+.search-form .input{flex:1;min-width:0;padding:1rem .9rem;font-size:1.05rem;
+  border:2px solid var(--accent);border-radius:.85rem;
+  box-shadow:0 3px 12px rgba(0,0,80,.12)}
+.search-form .btn-primary{padding:1rem 1.15rem;font-size:1.05rem;border-radius:.85rem}
+@media (max-width:380px){
+  .search-form{flex-direction:column}
+  .search-form .btn-primary{width:100%}
+}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.6rem}
 h2.sec{margin-top:1.25rem;font-size:1rem;font-weight:700}
 .rows{margin-top:.25rem}
@@ -2346,11 +2358,15 @@ function homeHtml(){
   var recents = globalPrefs.itemRecents.slice(0, 5);
   var submitted = view.searchQuery;
   var html = '<section class="view">' +
-    '<form class="search-form" data-form="home-search">' +
-      '<label for="quickSearch" class="sr-only">Search item, ECAM alert or word</label>' +
-      '<input id="quickSearch" class="input" placeholder="28-07-01 · ECAM alert · pack…" value="' +
-        esc(submitted) + '" autocomplete="off">' +
-      '<button type="submit" class="btn-primary">Search</button></form>' +
+    '<div class="search-hero">' +
+      '<h2>Search MEL</h2>' +
+      '<p class="search-sub">Item number, ECAM alert or any word</p>' +
+      '<form class="search-form" data-form="home-search">' +
+        '<label for="quickSearch" class="sr-only">Search item, ECAM alert or word</label>' +
+        '<input id="quickSearch" class="input" placeholder="28-07-01 · ECAM alert · pack…" value="' +
+          esc(submitted) + '" autocomplete="off" enterkeyhint="search">' +
+        '<button type="submit" class="btn-primary">Search</button></form>' +
+    "</div>" +
     '<p class="error-text" id="quickError" role="alert" hidden></p>';
   /* On Home the verify-revision banner sits last, at the very bottom
      (the top copy is hidden for Home in renderAll); other views keep
@@ -2376,7 +2392,7 @@ function homeHtml(){
       "Check it is the MEL document — home search and Read still work on the page text.</p>";
   }
   if (favs.length) html += '<h2 class="sec">★ Favourites</h2>' + simpleRowsHtml(favs);
-  html += contentsSectionHtml();
+  html += contentsSectionHtml(false);
   if (recents.length) html += '<h2 class="sec">Recent</h2>' + simpleRowsHtml(recents);
   html += '<div class="grid2">' +
       '<button type="button" class="btn" data-act="jump" data-page="' + (docPrefs.lastPage || 1) +
@@ -3496,11 +3512,11 @@ function proceduresHtml(){
 }
 
 /* ---------- contents ---------- */
-function contentsRowsHtml(){
+function contentsRowsHtml(allowFilter){
   var roots = buildContentsTree(state.outline);
   var expanded = {};
   docPrefs.contentsExpanded.forEach(function(id){ expanded[id] = 1; });
-  var query = state.contentsFilter.trim().toLowerCase();
+  var query = allowFilter === false ? "" : state.contentsFilter.trim().toLowerCase();
   var queryTokens = searchTokens(query);
   var rows = [], matchCount = 0;
   if (query){
@@ -3570,7 +3586,7 @@ function contentsRowsHtml(){
   }).join("") + "</ul>";
   return status + list;
 }
-function contentsSectionHtml(){
+function contentsSectionHtml(showFilter){
   var html = '<div class="contents-head"><h2>Contents</h2>';
   if (state.outline.length){
     html += '<button type="button" class="ctrl-btn" data-act="contents-expand-all">Expand all</button>' +
@@ -3581,10 +3597,12 @@ function contentsSectionHtml(){
     html += '<p class="empty-note">This PDF has no embedded bookmarks/contents to extract. ' +
       "Use MEL Items or the home search — both work from the indexed page text.</p>";
   } else {
-    html += '<label for="contentsFilter" class="sr-only">Filter contents</label>' +
-      '<input id="contentsFilter" class="input" style="margin-top:.6rem" placeholder="Filter ' +
-      num(state.outline.length) + ' entries…" value="' + esc(state.contentsFilter) + '" autocomplete="off">' +
-      '<div id="contentsRows">' + contentsRowsHtml() + "</div>";
+    if (showFilter !== false){
+      html += '<label for="contentsFilter" class="sr-only">Filter contents</label>' +
+        '<input id="contentsFilter" class="input" style="margin-top:.6rem" placeholder="Filter ' +
+        num(state.outline.length) + ' entries…" value="' + esc(state.contentsFilter) + '" autocomplete="off">';
+    }
+    html += '<div id="contentsRows">' + contentsRowsHtml(showFilter) + "</div>";
   }
   return html;
 }
