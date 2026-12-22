@@ -1954,7 +1954,10 @@ var PHRASE_EXPANSIONS = {
   "rejected takeoff":"rto", "rejected take off":"rto",
   "anti ice":"a ice", "anti icing":"a ice", "de icing":"de ice",
   "wing anti ice":"wing a ice", "engine anti ice":"eng a ice",
-  "eng anti ice":"eng a ice"
+  "eng anti ice":"eng a ice",
+  "maint msg":"maintenance message",
+  "maintenance msg":"maintenance message",
+  "maint message":"maintenance message"
 };
 var SEARCH_SYNONYMS = Object.assign({}, ABBREV_EXPANSIONS, {
   maint:"maintenance", msg:"message",
@@ -3994,12 +3997,20 @@ function searchResultsHtml(submitted, allowFuzzy){
       function bringsSomethingNew(query){
         var ecamCount = searchEcam(query).length;
         if (ecamCount > 0) return ecamCount;
+        var queryTokens = searchTokens(query);
         var phraseInTitle = listItems(
           Object.assign({}, EMPTY_FILTER, {query:query}), 30)
           .items.some(function(c){
             var title = c.title.toLowerCase();
-            return title.indexOf(query) !== -1 &&
-              title.indexOf(submitted.toLowerCase()) === -1;
+            /* Token-wise, not exact phrase: "eng a ice" must match
+               "ENG 1(2) A.ICE MAINTENANCE Message" — numbers and the
+               dot sit between the words in the printed title. */
+            return queryTokens.every(function(t){
+                return title.indexOf(t) !== -1;
+              }) &&
+              !submittedTokens.every(function(t){
+                return title.indexOf(t) !== -1;
+              });
           });
         return phraseInTitle ? 0 : -1;
       }
