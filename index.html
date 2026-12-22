@@ -159,7 +159,7 @@ details.ata-filter>summary::-webkit-details-marker{display:none}
 .item-meta{margin-left:.5rem;font-size:.75rem;color:var(--dim)}
 .item-title{display:block;margin-top:.1rem;font-weight:600;line-height:1.3}
 .fav-btn{flex:none;border-radius:.5rem;padding:.1rem .5rem;font-size:1.25rem;line-height:1.2;color:var(--accent)}
-.badges{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-top:.5rem}
+.badges{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-top:.5rem;width:100%;text-align:left}
 .badge{display:inline-flex;min-width:1.75rem;align-items:center;justify-content:center;border-radius:.4rem;
   padding:.1rem .4rem;font-size:.875rem;font-weight:700}
 .cat-A{background:#fee2e2;color:#991b1b}.cat-B{background:#e0e7ff;color:#3730a3}
@@ -377,6 +377,8 @@ table.proc-table.dense td{font-size:.6875rem;padding:.3rem .1rem}
   border-radius:var(--radius);padding:.6rem .75rem;font-size:.875rem}
 .ecam-card{border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);
   padding:.6rem .75rem}
+.ecam-main{display:block;width:100%;text-align:left;padding:0}
+.ecam-main:active{opacity:.75}
 .nodispatch{margin-left:.5rem;background:#fee2e2;color:#991b1b;border-radius:.4rem;
   padding:.1rem .4rem;font-size:.75rem;font-weight:700;white-space:nowrap}
 @media (prefers-color-scheme:dark){.nodispatch{background:#450a0a;color:#fecaca}}
@@ -2206,7 +2208,9 @@ function itemCardHtml(item){
         '<span class="item-title">' + esc(item.title) + "</span>" +
       "</button>" + favButton(item.number, item.favourite) +
     "</div>" +
-    '<div class="badges">' + badges + "</div>" +
+    '<button type="button" class="badges" data-act="open-item" data-number="' +
+      esc(item.number) + '" aria-label="Open MEL item ' + esc(item.number) + '">' +
+      badges + "</button>" +
     '<div class="item-foot">' +
       '<button type="button" class="cond-link" data-act="open-item" data-number="' + esc(item.number) +
         '" aria-label="Open conditions for MEL item ' + esc(item.number) + '">Conditions &amp; provisos ›</button>' +
@@ -2724,9 +2728,16 @@ function ecamCardHtml(e, matchedQuery){
                   : "MEL item " + esc(ref)) +
       (matched ? " (matches your search)" : "") + '">→ <span class="mono">' + esc(ref) + "</span></button>";
   }).join("");
-  return '<li class="ecam-card"><p style="font-weight:600;line-height:1.35">' + colourTextHtml(e.alert) +
+  var firstRef = (e.itemRefs || [])[0];
+  var main = '<p style="font-weight:600;line-height:1.35">' + colourTextHtml(e.alert) +
     (e.noDispatch ? '<span class="nodispatch">NO DISPATCH (see status)</span>' : "") + "</p>" +
-    '<p class="ecam-dispatch">' + colourTextHtml(e.dispatch) + "</p>" +
+    '<p class="ecam-dispatch">' + colourTextHtml(e.dispatch) + "</p>";
+  /* Whole card body opens the referred item — only the PDF button
+     (and any extra ref chips) do something else. */
+  if (firstRef)
+    main = '<button type="button" class="ecam-main" data-act="open-item" data-number="' +
+      esc(firstRef) + '" aria-label="Open MEL item ' + esc(firstRef) + '">' + main + "</button>";
+  return '<li class="ecam-card">' + main +
     (refs || matchedQuery !== undefined
       ? '<div class="ecam-actions">' + refs +
         '<button type="button" class="ecam-page mono" data-act="jump" data-page="' + e.page + '">PDF p. ' + num(e.page) + "</button></div>"
