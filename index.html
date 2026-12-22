@@ -2376,12 +2376,7 @@ function homeHtml(){
   if (submitted){
     /* Search lives on Home — no separate Search tab. Results replace the
        contents list until cleared (Clear search, or tap Home). */
-    html += '<p class="dim sm" style="margin-top:.5rem">Item, ECAM alert or word — one search. ' +
-      '<span class="mono">21-</span> = ATA 21 only. Every word must appear, in any order — ' +
-      '<span class="mono">pack regul</span> finds “' +
-      colourTextHtml("AIR PACK 1(2) REGUL FAULT") + '”. ' +
-      'Full words expand to MEL abbreviations — <span class="mono">temp control</span> → TEMP CTL.</p>' +
-      '<button type="button" class="clear-filters" data-act="clear-search">Clear search</button>' +
+    html += '<button type="button" class="clear-filters" data-act="clear-search">Clear search</button>' +
       searchResultsHtml(submitted);
     return html + verifyBanner + "</section>";
   }
