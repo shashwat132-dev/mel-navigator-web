@@ -4188,13 +4188,6 @@ function savedHtml(){
         '" aria-label="Delete bookmark ' + esc(b.label) + '">✕</button></li>';
     }).join("") + "</ul>";
   }
-  if (docPrefs.pageRecents.length){
-    html += "<h2>Recent pages</h2>" + '<ul class="rows">' + docPrefs.pageRecents.map(function(r){
-      return '<li><button type="button" class="row-btn" data-act="jump" data-page="' + r.page + '">' +
-        '<span class="mono row-num">p. ' + num(r.page) + "</span>" +
-        '<span class="row-title truncate dim">' + esc(r.label) + "</span></button></li>";
-    }).join("") + "</ul>";
-  }
   html += "<h2>Document &amp; extraction</h2>" +
     '<p class="mono dim sm" style="margin-top:.25rem">' + num(doc.pageCount) + " pages · " +
     (doc.sizeBytes / 1048576).toFixed(1) + " MB · indexed " + num(doc.pageCount) + "/" + num(doc.pageCount) +
