@@ -380,6 +380,19 @@ button.proc{border:1px solid var(--accent);color:var(--accent);background:var(--
 span.proc{display:inline-flex;align-items:center;max-width:100%;overflow-wrap:anywhere;
   border:1px solid var(--border);
   color:var(--dim);background:var(--panel);border-radius:999px;padding:.35rem .75rem;font-weight:600}
+/* (m) pill with an extracted AMM reference: a link out to Airbus
+   search, styled like the (o) button beside it. */
+a.proc{display:inline-flex;align-items:center;gap:.3rem;max-width:100%;overflow-wrap:anywhere;
+  border:1px solid var(--accent);color:var(--accent);background:var(--surface);
+  border-radius:999px;padding:.35rem .75rem;font-weight:600;text-decoration:none;
+  -webkit-tap-highlight-color:transparent}
+a.proc:active{background:var(--indigo-bg)}
+/* AMM task references inside extracted text (Reference(s), provisos,
+   reader Text) link out to the same Airbus search. */
+.amm-link{color:var(--accent);font-weight:700;text-decoration:underline;
+  text-underline-offset:.15em;border-radius:.15rem;padding:.14em .08em;margin:0 -.06em;
+  -webkit-tap-highlight-color:transparent}
+.amm-link:active{background:var(--indigo-bg)}
 .proc-list{margin-top:.5rem}
 .proc-list>li{border-top:1px solid var(--border);content-visibility:auto;contain-intrinsic-size:auto 44px}
 .proc-list>li:first-child{border-top:0}
@@ -1400,9 +1413,10 @@ function listItems(filter, limit){
    reference with several effectivity variants under one bookmark gets
    a variant selector like MEL items, each variant's applicability and
    steps kept separate. The PDF page stays one tap away as Verify.
-   (m) is an AMM reference: it is shown as a plain tag carrying the
-   extracted AMM task/reference and never navigates. Maintenance entries are
-   still indexed so Contents/Search can tell them apart. */
+   (m) is an AMM reference: its pill carries the extracted AMM
+   task/reference and links out to Airbus search for that task
+   (ammSearchUrl); it never opens a procedure here. Maintenance entries
+   are still indexed so Contents/Search can tell them apart. */
 /* Bookmark references come in four shapes, all meaning one procedure:
      27-64-02A                    single condition
      21-52-01D(E)                 combined conditions D and E
@@ -1890,6 +1904,24 @@ function procedureText(proc){
   return {variants:variants, text:first.text, applicability:first.applicability,
           ident:first.ident, endPage:variants[variants.length - 1].endPage,
           truncated:variants.some(function(v){ return v.truncated; })};
+}
+/* (m) maintenance procedures live in the AMM, not in this MEL: every
+   extracted AMM task/reference links to Airbus search for that task,
+   e.g. AMM Task 27-93-00-040-001 ->
+   https://w3.airbus.com/1T40/search/text?q=27-93-00-040-001*
+   (the trailing * is part of the search). Opens in a new tab so the
+   MEL stays where it was; sign-in there is the user's own. */
+function ammSearchUrl(ref){
+  return "https://w3.airbus.com/1T40/search/text?q=" +
+    String(ref).replace(/–/g, "-") + "*";
+}
+function ammLinkHtml(ref, label, cls){
+  var cleanRef = String(ref).replace(/–/g, "-");
+  return '<a class="' + (cls || "amm-link") + '" href="' + esc(ammSearchUrl(cleanRef)) +
+    '" target="_blank" rel="noopener noreferrer"' +
+    ' title="Open AMM ' + esc(cleanRef) + ' in Airbus search"' +
+    ' aria-label="Open AMM ' + esc(cleanRef) + ' in Airbus search (opens in new tab)">' +
+    esc(label || cleanRef) + ' <span aria-hidden="true">↗</span></a>';
 }
 function ammRefsForCondition(cond){
   /* The (m) maintenance reference: "(m) Refer to AMM Task
@@ -2583,14 +2615,36 @@ function colourTextHtml(text){
   out += esc(text.slice(last));
   return out;
 }
+/* Extracted text with AMM references linked: "AMM Task
+   27-93-00-040-001" / "AMM 27-64-00" wherever they are printed
+   (Reference(s), "For Maintenance Procedure, refer to: …", reader
+   Text, ops steps), plus a bare full task number standing in such a
+   list. The printed wording is kept as the link text; everything
+   else keeps its PDF colours. Only inline text goes through here —
+   never a button label, so no link nests inside a button. */
+function ammLinkedTextHtml(text){
+  text = String(text == null ? "" : text);
+  var re = /\bAMM\s+(?:Task\s+)?(\d{2}[-–]\d{2}[-–]\d{2}(?:[-–]\d{3}[-–]\d{3}(?:[-–][A-Z])?)?)(?![0-9A-Za-z-])|(\d{2}[-–]\d{2}[-–]\d{2}[-–]\d{3}[-–]\d{3}(?:[-–][A-Z])?)(?![0-9A-Za-z-])/gi;
+  var out = "", last = 0, m;
+  while ((m = re.exec(text)) !== null){
+    /* A bare task number glued onto a longer token (an Ident. or a
+       part number) is not an AMM reference: leave it as printed. */
+    var before = m.index > 0 ? text.charAt(m.index - 1) : "";
+    if (!m[1] && /[0-9A-Za-z-]/.test(before)) continue;
+    out += colourTextHtml(text.slice(last, m.index));
+    out += ammLinkHtml(m[1] || m[2], m[0]);
+    last = m.index + m[0].length;
+  }
+  return out + colourTextHtml(text.slice(last));
+}
 function inlineTextHtml(line){
   line = cleanExtractedText(line);
   var parts = leaderParts(line);
-  if (!parts) return colourTextHtml(line);
-  if (!parts.value) return colourTextHtml(parts.label);
-  return '<span class="leader-line"><span class="leader-label">' + colourTextHtml(parts.label) +
+  if (!parts) return ammLinkedTextHtml(line);
+  if (!parts.value) return ammLinkedTextHtml(parts.label);
+  return '<span class="leader-line"><span class="leader-label">' + ammLinkedTextHtml(parts.label) +
     '</span><span class="leader-dots" aria-hidden="true"></span>' +
-    '<span class="leader-value">' + colourTextHtml(parts.value) + "</span></span>";
+    '<span class="leader-value">' + ammLinkedTextHtml(parts.value) + "</span></span>";
 }
 /* Extraction sometimes puts the leader (or the value after it) on its
    own line: "BLUE ELEC PUMP pb-sw" / "............ AUTO", or the label
@@ -3315,10 +3369,15 @@ function detailHtml(number){
       ? state.detailOpenConds[c.ref]
       : (isFocus || variant.conditions.length === 1);
     var ammRefs = c.hasM ? ammRefsForCondition(c) : [];
-    var maintTag = '<span class="proc mono" title="Maintenance procedure — AMM reference' +
-      (ammRefs.length ? " " + esc(ammRefs.join(", ")) : " not extracted; verify on the PDF page") + '">' +
-      "(m) maintenance procedure · AMM ref" +
-      (ammRefs.length ? " " + esc(ammRefs.join(", ")) : " not extracted") + "</span>";
+    /* One pill link per AMM task, out to Airbus search; only a
+       condition whose AMM reference could not be extracted keeps the
+       plain, non-link tag. */
+    var maintTag = ammRefs.length
+      ? ammRefs.map(function(ref){
+          return ammLinkHtml(ref, "(m) maintenance procedure · AMM " + ref, "proc mono");
+        }).join("")
+      : '<span class="proc mono" title="Maintenance procedure — AMM reference not extracted; verify on the PDF page">' +
+        "(m) maintenance procedure · AMM ref not extracted</span>";
     html += '<details class="cond-card' + (isFocus ? " focused" : "") + '"' +
       ' data-cond-ref="' + esc(c.ref) + '"' +
       (isFocus ? ' id="focusedCond"' : "") + (isOpen ? " open" : "") + ">" +
@@ -4964,8 +5023,8 @@ function chooseReaderMode(mode){
 }
 function openProcedure(kind, ref, page){
   /* (o) only: land in the Ops tab on this procedure, expanded — not on
-     the raw PDF page. Back returns to wherever you tapped. (m) is an
-     AMM reference and is never a link. */
+     the raw PDF page. Back returns to wherever you tapped. (m) never
+     opens here: its AMM reference links out to Airbus search. */
   if (kind === "m") return;
   if (!ref) state.opsListMode = "contents";
   else {
@@ -6989,6 +7048,7 @@ window.addEventListener("resize", function(){
 window.MELApp = {parseMelPages:parseMelPages, listItems:listItems, searchEcam:searchEcam,
                  searchPages:searchPages, buildColourPhrases:buildColourPhrases,
                  colourTextHtml:colourTextHtml, readerTextHtml:readerTextHtml,
+                 ammSearchUrl:ammSearchUrl, inlineTextHtml:inlineTextHtml,
                  expandAbbreviations:expandAbbreviations,
                  fuzzySuggestions:fuzzySuggestions, state:state};
 
