@@ -4165,7 +4165,8 @@ function uploadPanelHtml(prefix, heading, intro){
     '<div class="field"><button type="submit" class="btn-primary btn-block"' + (file ? "" : " disabled") +
     ">Upload &amp; build reference</button></div></form>" +
     '<p class="dim sm" style="margin-top:1rem">Parsed in this browser only — nothing is uploaded anywhere. ' +
-    "The PDF and its index are cached on this device so it reopens instantly; favourites, recents and " +
+    "The PDF and its index are cached on this device so it reopens instantly and stays after refresh, " +
+    "ahead of any <code>mel.pdf</code> beside this page; favourites, recents and " +
     "bookmarks stay on this device too.</p></section>";
 }
 function uploadViewHtml(){
@@ -4207,12 +4208,14 @@ function savedHtml(){
     '<p class="dim sm" style="margin-top:.25rem">Source: ' +
     (doc.source === "mel.pdf"
       ? "<code>mel.pdf</code> beside this page (cached on this device; a newer file is picked up on refresh)."
-      : "PDF uploaded on this device (cached here only).") + "</p>" +
+      : "PDF uploaded on this device. It is kept here after refresh and takes priority over " +
+        "any <code>mel.pdf</code> beside this page, on this device only.") + "</p>" +
     '<div class="actions" style="margin-top:.5rem">' +
     '<button type="button" class="btn" data-act="reextract">Re-extract items from indexed text</button>' +
     (doc.source === "mel.pdf"
       ? '<button type="button" class="btn" data-act="check-update">Check for a newer mel.pdf</button>'
-      : "") + "</div>" +
+      : '<button type="button" class="btn" data-act="use-site-mel">Use mel.pdf beside this page instead</button>') +
+    "</div>" +
     '<form data-form="saved-meta"><div class="field"><label for="docNameInput">Name</label>' +
     '<input id="docNameInput" class="input" value="' + esc(doc.name) + '"></div>' +
     '<div class="field"><label for="docRevisionInput">Issue / revision</label>' +
@@ -4226,17 +4229,18 @@ function savedHtml(){
     html += '<button type="button" class="btn btn-block" data-act="replace-toggle">Replace with a newer MEL PDF</button>';
   } else {
     html += uploadPanelHtml("replace", "Replace MEL PDF", "") +
-      (doc.source === "mel.pdf"
-        ? '<p class="dim sm">Note: this site loads <code>mel.pdf</code> beside the page on refresh, ' +
-          "so a file uploaded here is only for this session. To update everyone, replace the <code>mel.pdf</code> beside this page.</p>"
-        : "");
+      '<p class="dim sm">Note: a file uploaded here is kept on this device after refresh and ' +
+      "takes priority over the <code>mel.pdf</code> beside this page — on this device only. " +
+      "Everyone else still gets that <code>mel.pdf</code>; to update them too, replace it beside this page.</p>";
   }
   if (!state.confirmDelete){
     html += '<button type="button" class="btn btn-block btn-danger" data-act="delete-toggle">Delete this MEL copy</button>';
   } else {
     html += '<div class="delete-confirm"><p class="sm">Delete the cached PDF, its index and bookmarks from this device? ' +
       "Favourites and recent items are kept." +
-      (doc.source === "mel.pdf" ? " The <code>mel.pdf</code> beside this page will load again on refresh." : "") +
+      (doc.source === "mel.pdf"
+        ? " The <code>mel.pdf</code> beside this page will load again on refresh."
+        : " If this site has a <code>mel.pdf</code> beside the page, that file will load again on refresh.") +
       '</p><div class="row"><button type="button" class="btn-red" data-act="delete-confirm">Yes, delete</button>' +
       '<button type="button" class="btn" data-act="delete-cancel">Keep it</button></div></div>';
   }
@@ -5194,6 +5198,10 @@ function loadSiteMel(cache){
       return null;
     }
     if (cache && cache.fingerprint === fingerprint(downloaded.buf)){
+      /* Same file as the cached copy (e.g. the uploaded PDF turns
+         out to be identical to the site file): adopt it as the
+         site copy so future mel.pdf updates are picked up again. */
+      cache.source = "mel.pdf";
       cache.etag = downloaded.meta.etag;
       cache.lastModified = downloaded.meta.lastModified;
       return idbPut(cache).catch(function(){}).then(function(){ return restoreCache(cache); });
@@ -5248,6 +5256,14 @@ function init(){
           return restoreCache(cache);
         });
     }
+    /* A PDF uploaded on this device wins over the mel.pdf beside
+       this page: it is restored as-is on every open, so a newer
+       revision someone uploaded stays in place after refresh
+       instead of reverting to the site file. It only gives way
+       when they delete it or tap "Use mel.pdf beside this page
+       instead" in Saved. Clearing the browser's site data still
+       removes it, like any device-local copy. */
+    if (cache && cache.source === "upload") return restoreCache(cache);
     var isHttp = location.protocol === "http:" || location.protocol === "https:";
     if (!isHttp){
       if (cache) return restoreCache(cache);
@@ -5605,6 +5621,36 @@ document.addEventListener("click", function(e){
         renderAll();
       });
       break;
+    case "use-site-mel":
+      /* Hand priority back to the site file: download mel.pdf and
+         cache it as the current copy, replacing the uploaded one.
+         If there is no mel.pdf beside this page (or it can't be
+         fetched), the uploaded copy is kept untouched. */
+      idbGet().then(function(cache){
+        return headMelPdf().then(function(head){
+          var pdfType = !head.type || /pdf|octet-stream/i.test(head.type);
+          if (!head.ok || !pdfType){
+            if (head.status !== 405 && head.status !== 501){
+              state.notice = "No mel.pdf beside this page — keeping your uploaded copy.";
+              renderAll();
+              return null;
+            }
+          }
+          return loadSiteMel(cache).then(function(){
+            if (state.doc && state.doc.source === "mel.pdf" && !state.notice){
+              state.notice = "Now using the mel.pdf beside this page.";
+              renderAll();
+            } else if (state.doc && state.doc.source !== "mel.pdf" && !state.notice){
+              state.notice = "Could not load the mel.pdf beside this page — keeping your uploaded copy.";
+              renderAll();
+            }
+          });
+        });
+      }).catch(function(){
+        state.notice = "Could not check for a mel.pdf beside this page — keeping your uploaded copy.";
+        renderAll();
+      });
+      break;
     case "replace-toggle": state.replaceOpen = true; state.uploadError = ""; rerenderPreservingScroll(); break;
     case "delete-toggle": state.confirmDelete = true; rerenderPreservingScroll(); break;
     case "delete-cancel": state.confirmDelete = false; rerenderPreservingScroll(); break;
@@ -5620,7 +5666,7 @@ document.addEventListener("click", function(e){
         state.notice = ""; state.replaceOpen = false; state.confirmDelete = false;
         state.uploadError = wasSite
           ? "Local copy deleted. The mel.pdf beside this page will load again on refresh — or upload a PDF below to use it now."
-          : "Local copy deleted.";
+          : "Local copy deleted. Refresh to load the mel.pdf beside this page, if this site has one — or upload a PDF below to use it now.";
         resetNav();
         renderAll();
         window.scrollTo(0, 0);
