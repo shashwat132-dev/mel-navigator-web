@@ -445,23 +445,51 @@ details.show-rest[open]>summary::after{transform:rotate(180deg)}
 .tree-num{font-weight:700;color:var(--accent)}
 .tree-count{margin-left:.5rem;font-size:.75rem;color:var(--dim)}
 .tree-page{flex:none;border-radius:.5rem;padding:.4rem .5rem;font-size:.875rem;color:var(--dim)}
-/* reader */
-.reader-head{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.75rem;row-gap:.25rem}
-.reader-head h2{font-size:1rem;font-weight:700}
-.onpage{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.75rem;align-items:center}
-.onpage .lbl{padding:.35rem 0;font-size:.875rem;font-weight:600}
-.controls{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin-top:.75rem}
-.go-form{display:flex;align-items:center;gap:.25rem}
-.go-input{width:6rem;border:1px solid var(--border);background:var(--surface);border-radius:.5rem;padding:.5rem}
+/* reader — compact top: while reading, the shared header (Back/Home
+   bar, document title, verify banner) slims down and every reader
+   control fits one toolbar row, so the PDF page itself gets the
+   screen. Other views keep the roomier header. Nothing is removed:
+   the revision line and verify warning stay, just smaller. */
+#docView.reader-mode .backbar{padding:.35rem 1rem}
+#docView.reader-mode .back-btn,#docView.reader-mode .home-btn{padding:.3rem .7rem}
+#docView.reader-mode .doc-head{padding-top:.4rem;align-items:center}
+#docView.reader-mode .doc-head h1{font-size:.875rem}
+#docView.reader-mode .doc-head .rev{font-size:.8125rem}
+#docView.reader-mode .info-wrap>summary{min-height:2rem;padding:.15rem .55rem;font-size:.8125rem}
+#docView.reader-mode .banner{margin-top:.35rem;padding:.25rem .55rem;font-size:12px;line-height:1.3}
+#readerView{padding-top:.45rem}
+.reader-head{display:flex;flex-wrap:nowrap;align-items:center;gap:.5rem}
+.reader-head h2{flex:none;font-size:.9375rem;font-weight:700}
+#readerSection{font-size:.8125rem}
+.bookmark-btn{flex:none;width:2.25rem;min-height:1.9rem;border:1px solid var(--border);
+  background:var(--surface);border-radius:.5rem;font-size:1.125rem;line-height:1;color:var(--accent)}
+.bookmark-btn[aria-pressed="true"]{border-color:var(--accent);background:var(--indigo-bg)}
+.onpage{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.4rem;align-items:center}
+.onpage .lbl{padding:.2rem 0;font-size:.8125rem;font-weight:600}
+.onpage .cross-chip{padding:.2rem .55rem;font-size:.8125rem}
+.controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+  gap:.35rem;margin-top:.4rem}
+.go-form{display:flex;align-items:center;gap:.25rem;flex:none}
+.go-input{width:4rem;border:1px solid var(--border);background:var(--surface);
+  border-radius:.5rem;padding:.35rem .5rem;font-size:.9375rem}
+.zoom-group{display:flex;align-items:center;gap:.2rem;flex:none}
+#zoomLabel{min-width:2.45rem;text-align:center;font-size:.8125rem}
 .ctrl-btn{border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
   padding:.5rem .75rem;font-weight:600}
-.ctrl-btn.wide{padding:.5rem 1rem;font-weight:700}
-.bookmark-form{margin-top:.75rem;border:1px solid var(--border);background:var(--surface);
-  border-radius:var(--radius);padding:.75rem;display:flex;flex-direction:column;gap:.5rem}
+#readerView .ctrl-btn{flex:none;padding:.35rem .6rem;font-size:.9375rem}
+#readerView .ctrl-btn.wide{width:2.1rem;padding:.35rem 0;font-weight:700}
+@media (max-width:340px){
+  .go-input{width:3.2rem;padding:.35rem .4rem}
+  #readerView .ctrl-btn{padding:.35rem .45rem;font-size:.875rem}
+  #readerView .ctrl-btn.wide{width:2rem}
+  #zoomLabel{min-width:2.2rem}
+}
+.bookmark-form{margin-top:.5rem;border:1px solid var(--border);background:var(--surface);
+  border-radius:var(--radius);padding:.6rem;display:flex;flex-direction:column;gap:.5rem}
 .bookmark-form label{display:block;font-size:.875rem;font-weight:600;margin-bottom:.25rem}
 .bookmark-form input{width:100%;border:1px solid var(--border);background:var(--panel);
   border-radius:.5rem;padding:.5rem .75rem}
-.canvas-wrap{margin-top:.75rem;overflow:auto}
+.canvas-wrap{margin-top:.5rem;overflow:auto}
 canvas.page{display:block;background:#fff;border:1px solid var(--border);border-radius:.5rem}
 .reader-status{margin-top:.4rem;font-size:.75rem;color:var(--dim)}
 /* Prev/Next stays pinned just above the bottom tab bar in Reader, so
@@ -561,7 +589,9 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
     <section id="readerView" class="view" hidden>
       <div class="reader-head">
         <h2 class="mono" id="readerPageLabel"></h2>
-        <p class="dim sm truncate" id="readerSection" style="flex:1;min-width:0"></p>
+        <p class="dim truncate" id="readerSection" style="flex:1;min-width:0"></p>
+        <button type="button" class="bookmark-btn" id="bookmarkToggle" data-act="bookmark-toggle"
+          aria-label="Bookmark page" aria-pressed="false" title="Bookmark page">☆</button>
       </div>
       <div id="readerOnPage"></div>
       <div class="controls">
@@ -570,13 +600,12 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
           <input id="goPage" class="go-input mono" inputmode="numeric" placeholder="Page #">
           <button type="submit" class="ctrl-btn">Go</button>
         </form>
-      </div>
-      <div class="controls">
-        <button type="button" class="ctrl-btn wide" data-act="zoom-out" aria-label="Zoom out">−</button>
-        <span class="mono sm" id="zoomLabel">100%</span>
-        <button type="button" class="ctrl-btn wide" data-act="zoom-in" aria-label="Zoom in">+</button>
+        <div class="zoom-group">
+          <button type="button" class="ctrl-btn wide" data-act="zoom-out" aria-label="Zoom out">−</button>
+          <span class="mono" id="zoomLabel">100%</span>
+          <button type="button" class="ctrl-btn wide" data-act="zoom-in" aria-label="Zoom in">+</button>
+        </div>
         <button type="button" class="ctrl-btn" data-act="zoom-fit">Fit width</button>
-        <button type="button" class="ctrl-btn" id="bookmarkToggle" data-act="bookmark-toggle">☆ Bookmark page</button>
       </div>
       <div id="bookmarkFormBox"></div>
       <div id="readerStage"></div>
@@ -4208,7 +4237,7 @@ function savedHtml(){
   }
   html += "<h2>Page bookmarks</h2>";
   if (!docPrefs.bookmarks.length){
-    html += '<p class="empty-note">None yet — open a page in Read and tap “Bookmark page”.</p>';
+    html += '<p class="empty-note">None yet — open a page in Read and tap ☆ beside the page number.</p>';
   } else {
     html += '<ul class="cards">' + docPrefs.bookmarks.map(function(b){
       return '<li class="bookmark-row"><button type="button" class="bookmark-main" data-act="jump" data-page="' +
@@ -4528,6 +4557,9 @@ function renderAll(){
 function renderView(){
   var detail = view.detailStack[view.detailStack.length - 1];
   var showReader = view.tab === "read" && !detail;
+  /* Reader gets the slim header (see .reader-mode CSS) so the page
+     is not pushed halfway down the phone screen. */
+  $("docView").classList.toggle("reader-mode", showReader);
   $("readerView").hidden = !showReader;
   $("view").hidden = showReader;
   if (showReader){ updateReader(); return; }
@@ -4590,8 +4622,12 @@ function updateReader(){
   $("zoomLabel").textContent = Math.round(state.zoom * 100) + "%";
   var isBookmarked = docPrefs.bookmarks.some(function(b){ return b.page === page; });
   var toggle = $("bookmarkToggle");
-  toggle.textContent = isBookmarked ? "★ Bookmarked" : "☆ Bookmark page";
+  /* Star-only button beside the page label (compact reader top);
+     the words live in its label/tooltip. */
+  toggle.textContent = isBookmarked ? "★" : "☆";
   toggle.setAttribute("aria-pressed", isBookmarked ? "true" : "false");
+  toggle.setAttribute("aria-label", isBookmarked ? "Bookmarked — bookmark this page again" : "Bookmark page");
+  toggle.title = isBookmarked ? "Bookmarked" : "Bookmark page";
   $("bookmarkFormBox").innerHTML = state.bookmarkFormOpen
     ? '<div class="bookmark-form"><div><label for="bookmarkLabel">Bookmark label</label>' +
       '<input id="bookmarkLabel" value="' + esc(state.bookmarkLabel) + '"></div>' +
