@@ -208,19 +208,29 @@ details.ata-filter>summary::-webkit-details-marker{display:none}
 .detail-head{display:flex;align-items:center;gap:.5rem}
 .verify-btn{flex:none;border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
   padding:.25rem .6rem;font-size:.875rem;font-weight:600}
+/* Text | Page selection where the Verify · PDF button used to sit, in
+   the item detail head (and the procedure actions): Text is the
+   extracted detail already on screen, Page · n jumps to that PDF
+   page to verify. Same segmented control as the reader head. */
+.reader-mode-toggle.detail-mode-toggle{flex:none}
+.reader-mode-toggle.detail-mode-toggle button{min-height:2rem;padding:.25rem .55rem;
+  font-size:.8125rem;white-space:nowrap}
 .detail-num{display:block;margin-top:.5rem;font-size:1.5rem;font-weight:700;line-height:1.2;color:var(--accent)}
 .detail-title{display:block;margin-top:.1rem;font-size:1.125rem;font-weight:700;line-height:1.25}
 /* effectivity variants: picking the wrong one means reading the wrong
-   conditions, so the picker is an amber panel, not a plain row */
-.variant-box{margin-top:.75rem;border:2px solid var(--eff-border);background:var(--eff-bg);
-  border-radius:var(--radius);padding:.6rem .7rem}
-.variant-box>p{font-size:.9375rem;font-weight:800;color:var(--eff)}
-.variant-grid{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:.5rem}
-.variant-btn{border:2px solid var(--eff-border);background:var(--surface);border-radius:.5rem;
-  padding:.45rem .6rem;text-align:left;font-size:.875rem;font-weight:700;line-height:1.3}
+   conditions, so the picker stays an amber panel — but a compact one:
+   a one-line heading and slim buttons, so it no longer pushes the
+   dispatch conditions half a screen down */
+.variant-box{margin-top:.55rem;border:1.5px solid var(--eff-border);background:var(--eff-bg);
+  border-radius:.75rem;padding:.4rem .5rem}
+.variant-box>p{font-size:.8125rem;font-weight:800;line-height:1.25;color:var(--eff)}
+.variant-grid{display:grid;grid-template-columns:1fr 1fr;gap:.35rem;margin-top:.35rem}
+.variant-btn{min-height:2rem;border:1.5px solid var(--eff-border);background:var(--surface);
+  border-radius:.5rem;padding:.3rem .5rem;text-align:left;font-size:.8125rem;
+  font-weight:700;line-height:1.25}
 .variant-btn.active{border-color:var(--eff-border);background:var(--eff);color:var(--on-eff);
   box-shadow:0 0 0 1px var(--eff-border)}
-.variant-sub{display:block;margin-top:.15rem;font-size:.8125rem;font-weight:700;color:var(--eff)}
+.variant-sub{display:block;font-size:.75rem;font-weight:700;color:var(--eff)}
 .variant-btn.active .variant-sub{color:inherit}
 .cond-card{border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);
   padding:.75rem;margin-top:.75rem;scroll-margin-top:4.25rem}
@@ -492,6 +502,62 @@ details.show-rest[open]>summary::after{transform:rotate(180deg)}
 .canvas-wrap{margin-top:.5rem;overflow:auto}
 canvas.page{display:block;background:#fff;border:1px solid var(--border);border-radius:.5rem}
 .reader-status{margin-top:.4rem;font-size:.75rem;color:var(--dim)}
+/* Page | Text switch, as in the propeller manual: it sits in the
+   reader head row so the compact top stays one toolbar row. Page is
+   the printed PDF page; Text is the same page's extracted text,
+   reflowed for the phone (alert colours and effectivity kept). */
+.reader-mode-toggle{display:flex;flex:none;border:1px solid var(--border);
+  border-radius:.55rem;overflow:hidden;background:var(--surface)}
+.reader-mode-toggle button{flex:1;min-height:2rem;padding:.25rem .55rem;
+  font-size:.875rem;font-weight:700;color:var(--dim);
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.reader-mode-toggle button.active{background:var(--accent);color:var(--on-accent)}
+@media (max-width:370px){#readerSection{display:none}}
+#zoomGroup[hidden],#zoomFitBtn[hidden],#textSizeGroup[hidden]{display:none}
+#textSizeLabel{min-width:2.45rem;text-align:center;font-size:.8125rem}
+.reader-text{margin-top:.5rem;border:1px solid var(--border);background:var(--surface);
+  border-radius:var(--radius);padding:.9rem 1rem 1.05rem;line-height:1.55;
+  overflow-wrap:break-word}
+.reader-text>:first-child{margin-top:0}
+.rt-item{margin-top:1.15rem;font-size:1.12em;font-weight:800;line-height:1.3}
+.rt-cond{margin-top:1.05rem;font-size:1.05em;font-weight:800;line-height:1.35}
+.rt-head-btn{display:block;width:100%;text-align:left;padding:0;min-height:0;
+  font:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.rt-ref{color:var(--accent);font-weight:800}
+.rt-phase{margin-top:1rem;font-size:.95em;font-weight:800;letter-spacing:.02em;
+  color:var(--accent);line-height:1.35}
+.rt-sub{margin-top:.7rem;font-weight:700}
+.rt-para{margin-top:.55rem}
+.rt-ident{margin-top:.3rem;font-size:.78em;color:var(--dim)}
+.rt-continued{margin-top:.65rem;font-size:.82em;color:var(--dim);font-style:italic}
+.rt-refs-head{margin-top:.95rem;font-weight:800}
+.rt-marker{font-weight:800;color:var(--accent)}
+.reader-text .proviso{margin-top:.45rem}
+.reader-text .proc-note{margin-top:.6rem}
+.reader-text .proc-cond{display:flex;gap:.5rem;font-weight:700;margin-top:.7rem}
+.reader-text .cond-mark{flex:none;color:var(--accent)}
+.rt-eff[open] .rt-chev{transform:rotate(90deg)}
+.reader-text .proc-cond>span:last-child{flex:1;min-width:0}
+.reader-text table.mel{margin-top:.55rem;font-size:.92em}
+.rt-eff{margin-top:.55rem;border:1.5px solid var(--eff-border);background:var(--eff-bg);
+  border-radius:.6rem;padding:.45rem .65rem}
+.rt-eff.all{border-color:var(--eff-all-border);background:var(--eff-all-bg)}
+.rt-eff summary{cursor:pointer;list-style:none;display:flex;align-items:center;
+  min-height:1.9rem;font-weight:700;color:var(--eff)}
+.rt-eff summary::-webkit-details-marker{display:none}
+.rt-eff.all summary,.rt-eff.all p{color:var(--eff-all);font-weight:700}
+.rt-eff p{color:var(--eff);font-weight:600}
+.rt-eff .reg-list{margin-bottom:.3rem}
+/* Cross-references in Reader Text ("Refer to Item 21-52-01",
+   "Refer to OpsProc 21-52-01D") are tappable inline. */
+.xref{display:inline;min-height:0;margin:0 -.06em;padding:.14em .08em;
+  border-bottom:1.5px solid var(--accent);border-radius:.15rem;
+  color:var(--accent);font:inherit;font-weight:700;text-align:left;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.xref:active{background:var(--indigo-bg)}
+.reader-blank{margin-top:.5rem;border:1px solid var(--border);background:var(--surface);
+  border-radius:var(--radius);padding:1.25rem 1rem;text-align:center;color:var(--dim)}
+.reader-blank .btn{margin-top:.75rem}
 /* Prev/Next stays pinned just above the bottom tab bar in Reader, so
    Next can be tapped repeatedly in the same thumb position without
    scrolling to the foot of each page (as in the propeller app).
@@ -590,6 +656,10 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
       <div class="reader-head">
         <h2 class="mono" id="readerPageLabel"></h2>
         <p class="dim truncate" id="readerSection" style="flex:1;min-width:0"></p>
+        <div class="reader-mode-toggle" role="group" aria-label="Reader mode">
+          <button type="button" id="modePageBtn" class="active" data-act="reader-mode" data-mode="page" aria-pressed="true">Page</button>
+          <button type="button" id="modeTextBtn" data-act="reader-mode" data-mode="text" aria-pressed="false">Text</button>
+        </div>
         <button type="button" class="bookmark-btn" id="bookmarkToggle" data-act="bookmark-toggle"
           aria-label="Bookmark page" aria-pressed="false" title="Bookmark page">☆</button>
       </div>
@@ -600,12 +670,17 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
           <input id="goPage" class="go-input mono" inputmode="numeric" placeholder="Page #">
           <button type="submit" class="ctrl-btn">Go</button>
         </form>
-        <div class="zoom-group">
+        <div class="zoom-group" id="zoomGroup">
           <button type="button" class="ctrl-btn wide" data-act="zoom-out" aria-label="Zoom out">−</button>
           <span class="mono" id="zoomLabel">100%</span>
           <button type="button" class="ctrl-btn wide" data-act="zoom-in" aria-label="Zoom in">+</button>
         </div>
-        <button type="button" class="ctrl-btn" data-act="zoom-fit">Fit width</button>
+        <button type="button" class="ctrl-btn" id="zoomFitBtn" data-act="zoom-fit">Fit width</button>
+        <div class="zoom-group" id="textSizeGroup" hidden>
+          <button type="button" class="ctrl-btn wide" data-act="text-smaller" aria-label="Smaller text">A−</button>
+          <span class="mono" id="textSizeLabel">100%</span>
+          <button type="button" class="ctrl-btn wide" data-act="text-bigger" aria-label="Bigger text">A+</button>
+        </div>
       </div>
       <div id="bookmarkFormBox"></div>
       <div id="readerStage"></div>
@@ -677,7 +752,8 @@ var state = {
   items:[], ecam:[], outline:[], pageTexts:[], pageAta:[], colourPhrases:[],
   itemsByNumber:{}, stats:null,
   notice:"", uploadError:"", loading:false, cancelLoad:false, abortDownload:null,
-  contentsFilter:"", itemsBrowseOpen:false, detailNumber:"", detailVariant:0, detailFocusKey:"", pendingCondScroll:"",
+  contentsFilter:"", contentsFilterCollapsed:{}, itemsBrowseOpen:false, detailNumber:"", detailVariant:0, detailFocusKey:"", pendingCondScroll:"",
+  detailOpenConds:{}, /* condition ref -> opened/closed by hand on the open item */
   /* Scoped contents lists: session-only mode/filter/expansion, like the
      Home contents tree — both start as a collapsed chapter list. In
      MEL Items the expansion map is tri-state: 1 = opened by hand,
@@ -688,7 +764,8 @@ var state = {
   itemsContentsExpanded:{}, opsContentsExpanded:{},
   itemsContentsFilterSig:null,
   pendingProcScroll:false, procVariant:0, procVariantKey:"",
-  zoom:1, bookmarkFormOpen:false, bookmarkLabel:"", bookmarkNote:"",
+  zoom:1, readerMode:"page", textScale:1,
+  bookmarkFormOpen:false, bookmarkLabel:"", bookmarkNote:"",
   replaceOpen:false, confirmDelete:false, savedError:"",
   uploadFiles:{},     /* prefix -> File chosen in an upload panel */
   readerCache:{}, readerCacheOrder:[], renderToken:0, readerStatus:"", visitTimer:null
@@ -700,7 +777,8 @@ var view = {tab:"home", detailStack:[], itemsFilter:Object.assign({}, EMPTY_FILT
 var globalPrefs = {favs:[], itemRecents:[]};
 /* contentsExpanded is session-only: Home contents start collapsed on
    every open, so it is never restored from saved preferences. */
-var docPrefs = {bookmarks:[], pageRecents:[], lastPage:1, name:null, revision:null, contentsExpanded:[]};
+var docPrefs = {bookmarks:[], pageRecents:[], lastPage:1, name:null, revision:null, contentsExpanded:[],
+                readerMode:null, textScale:1};
 function lsGet(key, fallback){
   try { var raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; }
   catch(e){ return fallback; }
@@ -712,7 +790,8 @@ function loadGlobalPrefs(){
 }
 function saveGlobalPrefs(){ lsSet("mel-web-global-v1", globalPrefs); }
 function loadDocPrefs(fp){
-  docPrefs = {bookmarks:[], pageRecents:[], lastPage:1, name:null, revision:null, contentsExpanded:[]};
+  docPrefs = {bookmarks:[], pageRecents:[], lastPage:1, name:null, revision:null, contentsExpanded:[],
+              readerMode:null, textScale:1};
   var p = lsGet("mel-web-doc-v1:" + fp, null);
   if (p) { for (var k in docPrefs) if (p[k] !== undefined) docPrefs[k] = p[k]; }
   docPrefs.contentsExpanded = []; /* collapsed on open, whatever was expanded last time */
@@ -2231,6 +2310,18 @@ function categoryBadge(cat){
   var cls = ["A","B","C","D"].indexOf(cat) !== -1 ? "cat-" + cat : "cat-none";
   return '<span class="badge mono ' + cls + '" title="Category ' + esc(cat || "?") + '">' + esc(cat || "?") + "</span>";
 }
+/* Text | Page selection for a detail view, in place of the old
+   "Verify · PDF p. n" button: Text (active) is the extracted detail
+   on screen; Page · n opens that PDF page to verify against. */
+function textPageToggleHtml(page, what){
+  return '<div class="reader-mode-toggle detail-mode-toggle" role="group" ' +
+    'aria-label="Text or PDF page for ' + esc(what) + '">' +
+    '<button type="button" class="active" data-act="detail-mode" data-mode="text" ' +
+      'aria-pressed="true" aria-label="Text view of ' + esc(what) + ' (current)">Text</button>' +
+    '<button type="button" data-act="detail-mode" data-mode="page" data-page="' + page +
+      '" aria-pressed="false" aria-label="Verify ' + esc(what) + " on PDF page " + page +
+      '">Page · ' + num(page) + "</button></div>";
+}
 function favButton(number, favourite){
   return '<button type="button" class="fav-btn" data-act="fav" data-number="' + esc(number) +
     '" aria-pressed="' + favourite + '" aria-label="' +
@@ -2810,16 +2901,23 @@ function detailHtml(number){
     return '<section class="view"><p class="error-text" role="alert">Item ' + esc(number) +
       " was not found in the extracted items. It may not be in this MEL, or the reference is to another manual.</p></section>";
   }
-  /* A reference with a condition letter (21-52-01H, e.g. from an ECAM
-     alert) focuses that one condition: it alone is expanded and
-     highlighted, the rest are collapsed dropdowns. A plain reference
-     (21-52-01) shows every condition expanded. */
+  /* Dispatch conditions start collapsed when an item is selected —
+     tap one to expand it. Two exceptions start expanded: a reference
+     with a condition letter (21-52-01H, e.g. from an ECAM alert),
+     which also highlights that one condition while the rest stay
+     collapsed, and a variant with only one condition code, where
+     collapsing would only hide the sole answer behind an extra tap.
+     Conditions opened or closed by hand stay that way while this
+     item (and reference) stays open, across re-renders. */
   var focusRef = /\d[A-Z]$/.test(number) ? number : "";
   var focusSuffix = focusRef ? focusRef.slice(-1) : "";
   if (state.detailNumber !== data.number){
     state.detailNumber = data.number; state.detailVariant = 0; state.detailFocusKey = "";
+    state.detailOpenConds = {};
   }
   var focusKey = data.number + "|" + focusRef;
+  if (state.detailFocusKey && state.detailFocusKey !== focusKey)
+    state.detailOpenConds = {};
   if (focusRef && state.detailFocusKey !== focusKey){
     /* Land on a variant that actually contains the referred condition,
        unless the variant already picked covers it. */
@@ -2848,9 +2946,7 @@ function detailHtml(number){
   var html = '<section class="view"><div class="detail-head">' +
     '<span class="mono dim sm">ATA ' + esc(data.ata) + " · " + esc(ATA_LABEL[data.ata] || "") + "</span>" +
     '<span style="flex:1"></span>' +
-    '<button type="button" class="verify-btn mono" data-act="jump" data-page="' + verifyPage +
-      '" aria-label="Verify ' + esc(focusRef || data.number) + " on PDF page " + verifyPage +
-      '">Verify · PDF p. ' + num(verifyPage) + "</button>" +
+    textPageToggleHtml(verifyPage, focusRef || data.number) +
     favButton(data.number, data.favourite) + "</div>" +
     '<h2><span class="detail-num mono">' + esc(focusRef || data.number) + "</span>" +
     '<span class="detail-title">' + esc(data.title) + "</span></h2>";
@@ -2867,7 +2963,7 @@ function detailHtml(number){
 
   if (data.variants.length > 1){
     html += '<div class="variant-box"><p>' +
-      data.variants.length + " effectivity variants — pick the one covering your aircraft:</p>" +
+      data.variants.length + " effectivity variants — pick yours:</p>" +
       '<div class="variant-grid" role="group" aria-label="Effectivity variant">' +
       data.variants.map(function(v, i){
         return '<button type="button" class="variant-btn' + (i === state.detailVariant ? " active" : "") +
@@ -2887,13 +2983,16 @@ function detailHtml(number){
   }
   variant.conditions.forEach(function(c){
     var isFocus = collapseOthers && c.ref === focusRef;
-    var isOpen = !collapseOthers || isFocus;
+    var isOpen = state.detailOpenConds[c.ref] !== undefined
+      ? state.detailOpenConds[c.ref]
+      : (isFocus || variant.conditions.length === 1);
     var ammRefs = c.hasM ? ammRefsForCondition(c) : [];
     var maintTag = '<span class="proc mono" title="Maintenance procedure — AMM reference' +
       (ammRefs.length ? " " + esc(ammRefs.join(", ")) : " not extracted; verify on the PDF page") + '">' +
       "(m) maintenance procedure · AMM ref" +
       (ammRefs.length ? " " + esc(ammRefs.join(", ")) : " not extracted") + "</span>";
     html += '<details class="cond-card' + (isFocus ? " focused" : "") + '"' +
+      ' data-cond-ref="' + esc(c.ref) + '"' +
       (isFocus ? ' id="focusedCond"' : "") + (isOpen ? " open" : "") + ">" +
       '<summary class="cond-summary" aria-label="Condition ' + esc(c.ref) +
         (c.title ? " " + esc(c.title) : "") + (isFocus ? ", referred condition" : "") + '">' +
@@ -3516,7 +3615,7 @@ function proceduresHtml(){
         if (procVariants.length > 1){
           variantPicker = '<div class="variant-box"><p>' +
             procVariants.length +
-            " effectivity variants — pick the one covering your aircraft:</p>" +
+            " effectivity variants — pick yours:</p>" +
             '<div class="variant-grid" role="group" aria-label="Effectivity variant for ' +
             esc(proc.ref) + '">' +
             procVariants.map(function(v, i){
@@ -3560,12 +3659,10 @@ function proceduresHtml(){
               '" aria-label="Open MEL item ' + esc(link.base) +
               '">→ <span class="mono">' + esc(link.base) + "</span></button>";
           }).join("") +
-          '<button type="button" class="verify-btn mono" data-act="jump" data-page="' +
-            procVariant.page + '" aria-label="Verify procedure ' + esc(proc.ref) +
-            (procVariants.length > 1 ? " variant " + (procVariantIndex + 1) : "") +
-            " on PDF page " + procVariant.page + '">Verify · PDF p. ' + num(procVariant.page) +
-            (procVariant.endPage > procVariant.page ? "–" + num(procVariant.endPage) : "") +
-            "</button></div></article></li>";
+          textPageToggleHtml(procVariant.page,
+            "procedure " + proc.ref +
+            (procVariants.length > 1 ? " variant " + (procVariantIndex + 1) : "")) +
+          "</div></article></li>";
       }
       var isNearest = proc.ref === nearestRef;
       return "<li" + (isNearest ? ' id="selectedProc" class="proc-nearest"' : "") + ">" +
@@ -3602,8 +3699,11 @@ function contentsRowsHtml(allowFilter){
     (function emit(nodes, depth){
       nodes.forEach(function(n){
         if (!keep[n.id]) return;
-        rows.push({node:n, depth:depth, isOpen:true, matched:!!matchedIds[n.id]});
-        emit(n.children, depth + 1);
+        /* Filtered branches start expanded, but a heading tap still
+           collapses/expands its branch — it never opens the page. */
+        var isOpen = !state.contentsFilterCollapsed[n.id];
+        rows.push({node:n, depth:depth, isOpen:isOpen, matched:!!matchedIds[n.id]});
+        if (isOpen) emit(n.children, depth + 1);
       });
     })(roots, 0);
   } else {
@@ -3619,26 +3719,28 @@ function contentsRowsHtml(allowFilter){
     ? '<p role="status" class="dim sm" style="margin-top:.5rem">' +
       (matchCount === 0
         ? "No contents entries match “" + esc(state.contentsFilter.trim()) + "”."
-        : num(matchCount) + " match" + (matchCount === 1 ? "" : "es") + " — branches shown expanded.") + "</p>"
+        : num(matchCount) + " match" + (matchCount === 1 ? "" : "es") + " — tap a heading to collapse it.") + "</p>"
     : "";
   var list = '<ul class="tree" role="tree" aria-label="MEL contents">' + rows.map(function(row){
     var node = row.node, hasChildren = node.children.length > 0;
     var numberPart = node.title.match(/^(\d{2}(?:-\d{2}){0,3})\s+(.*)$/);
-    var chev = hasChildren && !query
+    var chev = hasChildren
       ? '<button type="button" class="tree-chev' + (row.isOpen ? " open" : "") +
-        '" data-act="contents-toggle" data-id="' + node.id + '" aria-expanded="' + row.isOpen +
+        '" data-act="contents-toggle" data-id="' + node.id + '"' +
+        (query ? ' data-filtered="1"' : "") + ' aria-expanded="' + row.isOpen +
         '" aria-label="' + (row.isOpen ? "Collapse " : "Expand ") + esc(node.title) +
         '"><span aria-hidden="true">▸</span></button>'
-      : hasChildren
-        ? '<span class="tree-chev open" aria-hidden="true"><span>▸</span></span>'
-        : '<span class="tree-dot" aria-hidden="true">·</span>';
+      : '<span class="tree-dot" aria-hidden="true">·</span>';
     var titleHtml = numberPart
       ? '<span class="tree-num mono">' + esc(numberPart[1]) + "</span> " + esc(numberPart[2])
       : esc(node.title);
     var titleStyle = row.depth === 0 ? ' style="font-weight:700"'
       : row.matched ? ' style="font-weight:600"' : "";
-    var titleAct = hasChildren && !query
-      ? 'data-act="contents-toggle" data-id="' + node.id + '" aria-expanded="' + row.isOpen +
+    /* A branch heading only expands/collapses, filtered or not;
+       only a leaf heading or the p. number opens anything. */
+    var titleAct = hasChildren
+      ? 'data-act="contents-toggle" data-id="' + node.id + '"' +
+        (query ? ' data-filtered="1"' : "") + ' aria-expanded="' + row.isOpen +
         '" aria-label="' + (row.isOpen ? "Collapse " : "Expand ") + esc(node.title) + ", " +
         node.descendants + ' entries inside"'
       : 'data-act="contents-leaf" data-id="' + node.id + '" aria-label="Open ' + esc(node.title) + '"';
@@ -3841,11 +3943,11 @@ function scopedContentsRowsHtml(scope, forceRef){
         : num(matched) + " match" + (matched === 1 ? "" : "es") +
           (filterDesc.length ? " · " + esc(filterDesc.join(" · ")) : "") +
           (isItems ? " — tap a chapter or section to collapse it."
-                   : " — chapters shown expanded.")) + "</p>";
+                   : " — tap a chapter to collapse it.")) + "</p>";
   }
-  /* Expand all / Collapse stay available under a MEL Items filter —
+  /* Expand all / Collapse stay available under a filter too —
      they act on the matching branches only (see the click handlers). */
-  if (entries.length && (!filtering || isItems)){
+  if (entries.length){
     html += '<div class="contents-tools"><h3>Contents</h3>' +
       '<button type="button" class="ctrl-btn" data-act="scoped-contents-expand-all" ' +
         'data-scope="' + scope + '">Expand all</button>' +
@@ -3864,11 +3966,10 @@ function scopedContentsRowsHtml(scope, forceRef){
     var label = ATA_LABEL[chapter.ata] || "";
     /* MEL Items: a hand-set state (1/0) wins; otherwise filtered
        branches start expanded and unfiltered ones collapsed. */
-    var isOpen = isItems
-      ? !!(expandedMap[chapter.ata] !== undefined
-          ? expandedMap[chapter.ata] : filtering)
-      : !!(filtering || expandedMap[chapter.ata] ||
-          (forceRef && forceRef.slice(0, 2) === chapter.ata));
+    var isOpen = expandedMap[chapter.ata] !== undefined
+      ? !!expandedMap[chapter.ata]
+      : !!(filtering ||
+          (!isItems && forceRef && forceRef.slice(0, 2) === chapter.ata));
     var countLabel = num(chapter.entries.length) + " " + noun +
       (chapter.entries.length === 1 ? "" : "s");
     /* Like Home, the count shows only while the branch is collapsed
@@ -3877,23 +3978,19 @@ function scopedContentsRowsHtml(scope, forceRef){
       esc(chapter.ata) + "</span>" + (label ? " " + esc(label) : "") + "</span>" +
       (!isItems || !isOpen
         ? '<span class="tree-count mono">' + countLabel + "</span>" : "");
-    var chev, title;
-    if (filtering && !isItems){
-      chev = '<span class="tree-chev open" aria-hidden="true"><span>▸</span></span>';
-      title = '<span class="tree-title">' + titleHtml + "</span>";
-    } else {
-      var toggleAttrs = 'data-act="scoped-contents-toggle" data-scope="' + scope +
-        '" data-ata="' + esc(chapter.ata) + '" data-key="' + esc(chapter.ata) +
-        '" aria-expanded="' + isOpen + '"';
-      chev = '<button type="button" class="tree-chev' + (isOpen ? " open" : "") +
-        '" ' + toggleAttrs + ' aria-label="' + (isOpen ? "Collapse " : "Expand ") +
-        "ATA " + esc(chapter.ata) + " " + esc(label) + ", " + countLabel +
-        '"><span aria-hidden="true">▸</span></button>';
-      title = '<button type="button" class="tree-title" ' + toggleAttrs +
-        ' aria-label="' + (isOpen ? "Collapse " : "Expand ") + "ATA " +
-        esc(chapter.ata) + " " + esc(label) + ", " + countLabel + '">' +
-        titleHtml + "</button>";
-    }
+    /* Chapter heading only expands/collapses, filtered or not;
+       only a leaf or the p. number opens anything. */
+    var toggleAttrs = 'data-act="scoped-contents-toggle" data-scope="' + scope +
+      '" data-ata="' + esc(chapter.ata) + '" data-key="' + esc(chapter.ata) +
+      '" data-open="' + (isOpen ? "1" : "0") + '" aria-expanded="' + isOpen + '"';
+    var chev = '<button type="button" class="tree-chev' + (isOpen ? " open" : "") +
+      '" ' + toggleAttrs + ' aria-label="' + (isOpen ? "Collapse " : "Expand ") +
+      "ATA " + esc(chapter.ata) + " " + esc(label) + ", " + countLabel +
+      '"><span aria-hidden="true">▸</span></button>';
+    var title = '<button type="button" class="tree-title" ' + toggleAttrs +
+      ' aria-label="' + (isOpen ? "Collapse " : "Expand ") + "ATA " +
+      esc(chapter.ata) + " " + esc(label) + ", " + countLabel + '">' +
+      titleHtml + "</button>";
     html += '<li role="treeitem" aria-level="1" aria-expanded="' + isOpen +
       '" class="depth0"><div class="tree-row">' + chev + title +
       '<button type="button" class="tree-page mono" data-act="jump" data-page="' +
@@ -3949,7 +4046,8 @@ function scopedContentsRowsHtml(scope, forceRef){
       /* Sections exist only in MEL Items, where the dropdown toggle
          works with or without a filter. */
       var sectionAttrs = 'data-act="scoped-contents-toggle" data-scope="' + scope +
-        '" data-key="' + esc(section.key) + '" aria-expanded="' + sectionOpen + '"';
+        '" data-key="' + esc(section.key) + '" data-open="' +
+        (sectionOpen ? "1" : "0") + '" aria-expanded="' + sectionOpen + '"';
       var sectionAria = ' aria-label="' + (sectionOpen ? "Collapse " : "Expand ") +
         esc(sectionLabel) + ", " + sectionCount + '"';
       var sectionChev = '<button type="button" class="tree-chev' +
@@ -4302,7 +4400,7 @@ var navEntries = [], navIndex = 0, browserSynced = true;
 function defaultEntry(){
   return {tab:"home", detailStack:[], itemsFilter:Object.assign({}, EMPTY_FILTER),
           itemsLimit:60, searchQuery:"", page:1, procKind:"o", procRef:"", procPage:0,
-          scrollY:0};
+          readerMode:null, scrollY:0};
 }
 function loadNav(){
   var fallback = {entries:[defaultEntry()], index:0};
@@ -4328,6 +4426,7 @@ function loadNav(){
         procKind:"o",
         procRef:typeof e.procRef === "string" ? e.procRef : "",
         procPage:typeof e.procPage === "number" && e.procPage >= 1 ? e.procPage : 0,
+        readerMode:e.readerMode === "text" || e.readerMode === "page" ? e.readerMode : null,
         scrollY:typeof e.scrollY === "number" && e.scrollY >= 0 ? e.scrollY : 0
       });
     }
@@ -4351,7 +4450,7 @@ function viewLabel(v){
       if (v.itemsFilter.category) return "category " + v.itemsFilter.category + " items";
       if (v.itemsFilter.favouritesOnly) return "favourite items";
       return "MEL Items";
-    case "read": return "PDF p. " + num(v.page);
+    case "read": return v.readerMode === "text" ? "p. " + num(v.page) + " text" : "PDF p. " + num(v.page);
     case "saved": return "Saved";
     case "contents": return "Contents";
     case "procedures":
@@ -4365,6 +4464,8 @@ function applyEntry(entry, restoreScroll){
           searchQuery:entry.searchQuery, page:entry.page,
           procKind:"o", procRef:entry.procRef || "",
           procPage:entry.procPage || 0};
+  if (entry.tab === "read" && entry.readerMode)
+    state.readerMode = entry.readerMode;
   renderAll();
   if (restoreScroll){
     var y = entry.scrollY || 0;
@@ -4376,12 +4477,15 @@ function applyEntry(entry, restoreScroll){
 }
 function navigate(next){
   var current = navEntries[navIndex];
-  if (current) current.scrollY = window.scrollY || 0;
+  if (current){
+    current.scrollY = window.scrollY || 0;
+    if (current.tab === "read") current.readerMode = state.readerMode;
+  }
   var base = {tab:view.tab, detailStack:view.detailStack.slice(),
               itemsFilter:Object.assign({}, view.itemsFilter), itemsLimit:view.itemsLimit,
               searchQuery:view.searchQuery, page:view.page,
               procKind:view.procKind, procRef:view.procRef, procPage:view.procPage,
-              scrollY:0};
+              readerMode:state.readerMode, scrollY:0};
   var dest = Object.assign({}, base, next, {scrollY:0});
   var same = dest.tab === base.tab &&
     dest.detailStack.join("/") === base.detailStack.join("/") &&
@@ -4389,7 +4493,8 @@ function navigate(next){
     dest.procKind === base.procKind && dest.procRef === base.procRef &&
     dest.procPage === base.procPage &&
     JSON.stringify(dest.itemsFilter) === JSON.stringify(base.itemsFilter) &&
-    (dest.tab !== "read" || dest.page === base.page);
+    (dest.tab !== "read" || (dest.page === base.page &&
+                             dest.readerMode === base.readerMode));
   if (same){ window.scrollTo(0, 0); return; }
   navEntries = navEntries.slice(0, navIndex + 1).concat([dest]);
   navIndex++;
@@ -4404,7 +4509,10 @@ function goToNavIndex(target){
   var dest = navEntries[target];
   if (!dest || target === navIndex) return;
   var current = navEntries[navIndex];
-  if (current) current.scrollY = window.scrollY || 0;
+  if (current){
+    current.scrollY = window.scrollY || 0;
+    if (current.tab === "read") current.readerMode = state.readerMode;
+  }
   navIndex = target;
   persistNav();
   applyEntry(dest, true);
@@ -4422,6 +4530,7 @@ function syncEntryInPlace(){
   entry.itemsFilter = Object.assign({}, view.itemsFilter);
   entry.itemsLimit = view.itemsLimit;
   entry.page = view.page;
+  if (entry.tab === "read") entry.readerMode = state.readerMode;
   persistNav();
 }
 function resetNav(){
@@ -4447,7 +4556,7 @@ function openItem(number){
      Ops, Read, Saved) moves to the MEL Items tab beside Home, with the
      item open there. Keep the condition letter (21-52-01H) in the stack
      so the detail page can focus that condition; a plain number shows
-     them all. From inside another item (cross-reference) the stack
+     them all collapsed. From inside another item (cross-reference) the stack
      grows, so Back returns to that item; from anywhere else Back
      returns to the view you tapped from. */
   if (view.tab === "items" &&
@@ -4456,12 +4565,18 @@ function openItem(number){
     return;
   }
   if (/\d[A-Z]$/.test(number)) state.pendingCondScroll = number;
+  state.detailOpenConds = {}; /* freshly selected: conditions collapsed by default, unless only one */
   navigate({tab:"items",
             detailStack:view.detailStack.length
               ? view.detailStack.concat([number]) : [number]});
 }
-function jumpTo(page){
-  navigate({tab:"read", detailStack:[], page:clampPage(page)});
+/* Every "PDF p." / verify / bookmark / contents jump lands on the
+   printed page, whatever mode was last chosen for reading; the
+   Page | Text switch in the reader head flips it from there, and
+   paging (Prev/Next, Go to page) keeps the chosen mode. */
+function jumpTo(page, mode){
+  navigate({tab:"read", detailStack:[], page:clampPage(page),
+            readerMode:mode === "text" ? "text" : "page"});
 }
 function openProcedure(kind, ref, page){
   /* (o) only: land in the Ops tab on this procedure, expanded — not on
@@ -4469,7 +4584,10 @@ function openProcedure(kind, ref, page){
      AMM reference and is never a link. */
   if (kind === "m") return;
   if (!ref) state.opsListMode = "contents";
-  else state.opsContentsFilter = ""; /* nearest-entry fallback stays visible */
+  else {
+    state.opsContentsFilter = ""; /* nearest-entry fallback stays visible */
+    delete state.opsContentsExpanded[ref.slice(0, 2)];
+  }
   state.pendingProcScroll = true;
   navigate({tab:"procedures", detailStack:[], procKind:"o",
             procRef:ref || "", procPage:page || 0});
@@ -4525,7 +4643,8 @@ function renderAll(){
   $("backBtn").disabled = navIndex <= 0;
   $("backBtn").setAttribute("aria-label", backLabel ? "Back to " + backLabel : "Back");
   $("backTo").textContent = backLabel ? "to " + backLabel : "Home";
-  $("backCur").textContent = viewLabel(Object.assign({}, view, {scrollY:0}));
+  $("backCur").textContent = viewLabel(Object.assign({}, view,
+    {scrollY:0, readerMode:state.readerMode}));
   /* The whole top bar (Back + Home) shows on every view except plain
      Home itself — MEL item details, search results, lists, reader and
      saved alike — so both are always one tap away there. On plain Home
@@ -4620,6 +4739,15 @@ function updateReader(){
       }).join("") + "</div>"
     : "";
   $("zoomLabel").textContent = Math.round(state.zoom * 100) + "%";
+  var textMode = state.readerMode === "text";
+  $("modePageBtn").classList.toggle("active", !textMode);
+  $("modePageBtn").setAttribute("aria-pressed", textMode ? "false" : "true");
+  $("modeTextBtn").classList.toggle("active", textMode);
+  $("modeTextBtn").setAttribute("aria-pressed", textMode ? "true" : "false");
+  $("zoomGroup").hidden = textMode;
+  $("zoomFitBtn").hidden = textMode;
+  $("textSizeGroup").hidden = !textMode;
+  $("textSizeLabel").textContent = Math.round(state.textScale * 100) + "%";
   var isBookmarked = docPrefs.bookmarks.some(function(b){ return b.page === page; });
   var toggle = $("bookmarkToggle");
   /* Star-only button beside the page label (compact reader top);
@@ -4637,7 +4765,7 @@ function updateReader(){
     : "";
   $("prevPageBtn").disabled = page <= 1;
   $("nextPageBtn").disabled = page >= state.doc.pageCount;
-  renderReaderPage();
+  if (textMode) renderReaderText(); else renderReaderPage();
   scheduleVisitRecord(page);
 }
 function scheduleVisitRecord(page){
@@ -4738,8 +4866,268 @@ function prefetchNeighbours(page, width){
 function setReaderPage(page){
   view.page = clampPage(page);
   syncEntryInPlace();
-  $("backCur").textContent = viewLabel(Object.assign({}, view, {scrollY:0}));
+  /* Prev/Next from the fixed bar: each new page starts at the top,
+     in Page and Text mode alike (text pages vary in length). */
+  window.scrollTo(0, 0);
+  $("backCur").textContent = viewLabel(Object.assign({}, view,
+    {scrollY:0, readerMode:state.readerMode}));
   updateReader();
+}
+
+/* ---------- reader Text mode (as in the propeller manual) ----------
+   The same page's extracted text, reflowed: item/condition headings
+   (tappable through to the item card / (o) procedure), the repair
+   interval table rebuilt as a table so its columns can't scramble,
+   effectivity boxed (registration lists collapsed to a count, tap to
+   expand), ECAM alert colours kept, "Refer to Item/OpsProc …"
+   tappable inline. Works from the indexed page text, so it reads
+   even when the PDF page itself can't render. Page mode stays the
+   exact-layout check for tables and graphs. */
+function readerInlineHtml(line){
+  var marker = "";
+  var m = /^(\(o\)\s*\(m\)|\(m\)\s*\(o\)|\(o\)|\(m\))\s+(.*)$/.exec(line);
+  if (m){
+    marker = '<span class="rt-marker">' + esc(m[1].replace(/\s+/g, " ")) + "</span> ";
+    line = m[2];
+  }
+  if (leaderParts(line)) return marker + inlineTextHtml(line);
+  var re = /\b(Refer to (?:Item|OpsProc)\s+|Item\s+)(\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z]?(?:\([A-Z]\))*)/g;
+  var out = marker, last = 0, match;
+  while ((match = re.exec(line)) !== null){
+    out += inlineTextHtml(line.slice(last, match.index + match[1].length));
+    var ref = match[2];
+    if (/OpsProc/.test(match[1]))
+      out += '<button type="button" class="xref" data-act="open-procedure" data-kind="o" data-ref="' +
+        esc(ref) + '" aria-label="Open operational procedure (o) for ' + esc(ref) + '">' +
+        esc(ref) + "</button>";
+    else
+      out += '<button type="button" class="xref" data-act="open-item" data-number="' +
+        esc(expandProcRefs(ref)[0] || ref) + '" aria-label="Open MEL item ' + esc(ref) + '">' +
+        esc(ref) + "</button>";
+    last = match.index + match[0].length;
+  }
+  return out + inlineTextHtml(line.slice(last));
+}
+function isReaderFurnitureTop(line){
+  return /^(MEL ITEMS|MEL OPERATIONAL PROCEDURES|MEL MAINTENANCE PROCEDURES|A320 \/ A321|MINIMUM EQUIPMENT LIST)$/.test(line) ||
+    /^\d{2} - [A-Z][A-Z /&-]*$/.test(line) ||
+    /^\d{2}-\d{2} - \S/.test(line);
+}
+function isReaderFurnitureBottom(line){
+  return /^IGO\b.*\bFLEET\b/.test(line) ||
+    /^MEL\b.*\b\d{2} [A-Z]{3} \d{2}$/.test(line) ||
+    /^\d{2} [A-Z]{3} \d{2}$/.test(line) ||
+    /^M[IO]-[\w-]+ P \d+\/\d+$/.test(line) || line === "MEL";
+}
+function readerTextHtml(page){
+  var raw = String((state.pageTexts || [])[page - 1] || "");
+  var lines = raw.split("\n").map(function(l){
+    return l.trim()
+      .replace(/^\uE113\s*/, "● ")
+      .replace(/^\uE114\s*/, "■ ")
+      .replace(/[\uE000-\uF8FF]\s*/g, "")
+      .trim();
+  }).filter(Boolean);
+  var hadBlankLine = lines.some(isBlankPageLine);
+  /* Printed header/footer furniture, wherever it falls in the top
+     six / bottom four lines (a contents title sits between header
+     lines, so a simple prefix strip would leave half of it). */
+  lines = lines.filter(function(l, idx){
+    return !(idx < 6 && isReaderFurnitureTop(l)) &&
+           !(idx >= lines.length - 4 && isReaderFurnitureBottom(l));
+  });
+  lines = mergeLeaderLines(lines)
+    .map(function(l){ return l.trim(); })
+    .filter(function(l){ return l && !isBlankPageLine(l); });
+  if (!lines.length){
+    return '<div class="reader-blank"><p>' +
+      (hadBlankLine ? "Intentionally left blank."
+                    : "No text was extracted from this page.") +
+      '</p><button type="button" class="btn" data-act="reader-mode" data-mode="page">Show Page</button></div>';
+  }
+  var blocks = [], joinable = null;
+  function push(html){ blocks.push(html); joinable = null; }
+  function paraHtml(text){ return '<p class="rt-para">' + readerInlineHtml(text) + "</p>"; }
+  function provisoHtml(marker, text){
+    return '<p class="proviso"><span class="proviso-n mono">' + esc(marker) +
+      "</span><span>" + readerInlineHtml(text) + "</span></p>";
+  }
+  function bulletHtml(text){
+    return '<p class="proviso"><span class="proviso-n" aria-hidden="true">•</span><span>' +
+      readerInlineHtml(text) + "</span></p>";
+  }
+  function noteHtml(label, text){
+    return '<p class="proc-note' +
+      (/note/i.test(label) ? "" : /warning/i.test(label) ? " warning" : " caution") +
+      '"><strong>' + esc(label) + ":</strong> " + readerInlineHtml(text) + "</p>";
+  }
+  function renderJoinable(j){
+    if (j.kind === "proviso") return provisoHtml(j.marker, j.text);
+    if (j.kind === "bullet") return bulletHtml(j.text);
+    if (j.kind === "note") return noteHtml(j.marker, j.text);
+    return paraHtml(j.text);
+  }
+  function pushJoinable(kind, marker, text){
+    joinable = {idx:blocks.length, kind:kind, marker:marker, text:text};
+    blocks.push(renderJoinable(joinable));
+  }
+  /* A wrapped line rejoins its paragraph/proviso: it starts lowercase,
+     or the line above ends mid-phrase. Never across a full stop, a
+     colon (alert lists follow those), or an all-caps alert line. */
+  function canJoin(prev, line){
+    if (!prev || /[.!?:]$/.test(prev)) return false;
+    if (/[A-Z]/.test(prev) && !/[a-z]/.test(prev)) return false;
+    return /^[a-z]/.test(line) || /(,|;)$/.test(prev) ||
+      /\s(and|or|to|of|the|with|for|in|on|at|by)$/i.test(prev);
+  }
+  function condRefOnly(line){
+    return /^\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z](?:\([A-Z]\))*(?:\s*&\s*\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z](?:\([A-Z]\))*)*$/.test(line || "");
+  }
+  for (var i = 0; i < lines.length; i++){
+    var line = lines[i], next = lines[i + 1] || "", m;
+    if (/^Continued (from the previous|on the following) page/.test(line)){
+      push('<p class="rt-continued">' + esc(line) + "</p>");
+      continue;
+    }
+    if ((m = APPLIC_RE.exec(line))){
+      var full = m[1].trim();
+      while (i + 1 < lines.length &&
+             (/^(?:[A-Z]{2}-[A-Z]{3},?\s*)+$/.test(lines[i + 1]) ||
+              (!/[A-Z]{2}-[A-Z]{3}/.test(full) && full !== "ALL" &&
+               /^[a-z]/.test(lines[i + 1])))){
+        i++;
+        full = (full + " " + lines[i]).trim();
+      }
+      var regs = full.match(/[A-Z]{2}-[A-Z]{3}/g) || [];
+      if (full === "ALL")
+        push('<div class="rt-eff all"><p>Applicable to: ALL aircraft</p></div>');
+      else if (regs.length >= 4)
+        push('<details class="rt-eff"><summary><span>Applicable to: ' +
+          regs.length + ' aircraft listed</span>' +
+          '<span class="rt-chev" aria-hidden="true" style="margin-left:auto">▸</span></summary>' +
+          '<ul class="reg-list" aria-label="Applicable aircraft registrations">' +
+          regs.map(function(reg){
+            return '<li class="reg mono">' + esc(reg) + "</li>";
+          }).join("") + "</ul></details>");
+      else if (full)
+        push('<div class="rt-eff"><p>Applicable to: ' + esc(full) + "</p></div>");
+      else
+        push('<div class="rt-eff"><p>Applicable to: not extracted — check Page</p></div>');
+      continue;
+    }
+    if (IDENT_RE.test(line)){
+      push('<p class="rt-ident mono">' + esc(line) + "</p>");
+      continue;
+    }
+    if (/^Repair interval\s+Nbr installed\s+Nbr required\s+Placard$/.test(line)){
+      var vm = /^([A-D]|–|-)\s+(\S+)\s+(\S+)\s+(Yes|No)$/i.exec(next);
+      if (vm){
+        i++;
+        push('<table class="mel" aria-label="Repair interval ' + esc(vm[1]) + ", " +
+          esc(vm[2]) + " installed, " + esc(vm[3]) + " required, placard " + esc(vm[4]) + '">' +
+          '<colgroup><col style="width:28%"><col style="width:24%"><col style="width:24%"><col style="width:24%"></colgroup>' +
+          "<thead><tr><th scope=\"col\">Repair interval</th><th scope=\"col\">Nbr installed</th>" +
+          "<th scope=\"col\">Nbr required</th><th scope=\"col\">Placard</th></tr></thead>" +
+          '<tbody><tr class="mono"><td class="catcell">' + esc(vm[1]) + "</td>" +
+          '<td class="num">' + esc(vm[2]) + '</td><td class="num">' + esc(vm[3]) + "</td>" +
+          "<td>" + esc(vm[4]) + "</td></tr></tbody></table>");
+        continue;
+      }
+    }
+    if (/^Reference\(s\)$/.test(line)){
+      push('<p class="rt-refs-head">Reference(s)</p>');
+      continue;
+    }
+    if (/^M[IO]-\d{2}(?:-\d{2}){0,2}\s+\S/.test(line) && !leaderParts(line)){
+      push('<p class="rt-phase">' + readerInlineHtml(line) + "</p>");
+      continue;
+    }
+    /* Condition heading (MEL Items, repair table follows) or procedure
+       heading (Ops, Ident. follows; title may sit on the next line). */
+    m = /^(\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z](?:\([A-Z]\))*(?:\s*&\s*\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z](?:\([A-Z]\))*)*)\s*(.*)$/.exec(line);
+    if (m && !leaderParts(line)){
+      var ref = m[1], title = m[2].trim();
+      var after = lines[i + 2] || "";
+      var nextIsRepair = /^Repair interval\b/.test(next);
+      var nextIsIdent = IDENT_RE.test(next);
+      var aloneTitle = !title && next && !nextIsIdent && !nextIsRepair &&
+        !condRefOnly(next) && (IDENT_RE.test(after) || condRefOnly(after));
+      var wrappedTitle = title && next && next.length <= 80 &&
+        /^[A-Z(]/.test(next) &&
+        (/^Repair interval\b/.test(after) || IDENT_RE.test(after));
+      if ((!title || /^[A-Z0-9(]/.test(title)) &&
+          (nextIsRepair || nextIsIdent || aloneTitle || wrappedTitle)){
+        if (aloneTitle || wrappedTitle){
+          title = (title + " " + next).trim();
+          i++;
+          nextIsRepair = /^Repair interval\b/.test(lines[i + 1] || "");
+        }
+        var headBtn = nextIsRepair
+          ? '<button type="button" class="rt-head-btn" data-act="open-item" data-number="' +
+            esc(expandProcRefs(ref)[0] || ref) + '" aria-label="Open MEL item ' + esc(ref) + '">'
+          : '<button type="button" class="rt-head-btn" data-act="open-procedure" data-kind="o" data-ref="' +
+            esc(ref) + '" aria-label="Open operational procedure (o) for ' + esc(ref) + '">';
+        push('<p class="rt-cond">' + headBtn +
+          '<span class="rt-ref mono">' + esc(ref) + "</span>" +
+          (title ? " " + esc(cleanExtractedText(title)) : "") + "</button></p>");
+        continue;
+      }
+    }
+    m = ITEM_RE.exec(line);
+    if (m && !leaderParts(line) && /^[A-Z]/.test(m[2]) && m[2].length <= 90 &&
+        (IDENT_RE.test(next) || APPLIC_RE.test(next) || condRefOnly(next) ||
+         !next || m[2].length <= 55)){
+      push('<p class="rt-item"><button type="button" class="rt-head-btn" data-act="open-item" data-number="' +
+        esc(m[1]) + '" aria-label="Open MEL item ' + esc(m[1]) + " " + esc(m[2]) + '">' +
+        '<span class="rt-ref mono">' + esc(m[1]) + "</span> " +
+        esc(cleanExtractedText(m[2].trim())) + "</button></p>");
+      continue;
+    }
+    if (line.length >= 3 && line.length <= 80 && !/\d/.test(line) &&
+        /[A-Z]/.test(line) && line === line.toUpperCase() &&
+        /^[A-Z][A-Z /&()+\-–—:']+$/.test(line)){
+      push('<p class="rt-phase">' + readerInlineHtml(line) + "</p>");
+      continue;
+    }
+    if ((m = /^([●■])\s+(.*)$/.exec(line))){
+      push('<p class="proc-cond"><span class="cond-mark" aria-hidden="true">' +
+        esc(m[1]) + "</span><span>" + readerInlineHtml(m[2]) + "</span></p>");
+      continue;
+    }
+    if ((m = /^(Note|Caution|Warning)\s*:\s*(.*)$/i.exec(line)) ||
+        (m = /^(CAUTION|WARNING)\s+(.+)$/.exec(line))){
+      pushJoinable("note", m[1], m[2]);
+      continue;
+    }
+    if ((m = /^(\d+[.)]|[a-z][.)])\s+(.*)$/.exec(line))){
+      pushJoinable("proviso", m[1], m[2]);
+      continue;
+    }
+    if ((m = /^[‐\-–•·]\s+(.*)$/.exec(line))){
+      pushJoinable("bullet", "", m[1]);
+      continue;
+    }
+    if (/:$/.test(line) && line.length <= 70 && !/^\(/.test(line)){
+      push('<p class="rt-sub">' + readerInlineHtml(line) + "</p>");
+      continue;
+    }
+    if (joinable && canJoin(joinable.text, line)){
+      joinable.text = /[a-z]-$/.test(joinable.text) && /^[a-z]/.test(line)
+        ? joinable.text.slice(0, -1) + line
+        : joinable.text + " " + line;
+      blocks[joinable.idx] = renderJoinable(joinable);
+      continue;
+    }
+    pushJoinable("para", "", line);
+  }
+  return '<div class="reader-text" style="font-size:' +
+    (1 * (state.textScale || 1)).toFixed(3) + 'rem">' + blocks.join("") + "</div>";
+}
+function renderReaderText(){
+  ++state.renderToken; /* cancel any in-flight Page render */
+  $("readerStage").innerHTML = readerTextHtml(view.page);
+  $("readerStatus").textContent =
+    "Extracted text · Page shows the exact layout, tables and graphs";
 }
 
 /* ---------- PDF loading, parsing, caching ---------- */
@@ -5067,7 +5455,14 @@ function commitDoc(result, opts){
   state.contentsFilter = "";
   state.detailNumber = ""; state.detailVariant = 0;
   state.detailFocusKey = ""; state.pendingCondScroll = "";
+  state.detailOpenConds = {};
   loadDocPrefs(result.doc.fingerprint);
+  /* Reader mode preference for this MEL copy: Page until Text is
+     chosen by hand, then Text sticks (Read tab, paging, next visit).
+     A "PDF p." verify link still opens the printed page — see jumpTo. */
+  state.readerMode = docPrefs.readerMode === "text" ? "text" : "page";
+  state.textScale = docPrefs.textScale > 0
+    ? Math.min(1.5, Math.max(0.9, docPrefs.textScale)) : 1;
   if (opts.enteredName !== undefined){ docPrefs.name = opts.enteredName; docPrefs.revision = opts.enteredRevision || ""; }
   state.doc.name = docPrefs.name != null && docPrefs.name !== "" ? docPrefs.name : result.doc.name;
   /* Unless the user typed a revision themselves, re-derive it from the page
@@ -5364,6 +5759,14 @@ document.addEventListener("pointerdown", function(e){
   var info = $("infoWrap");
   if (info && info.open && !info.contains(e.target)) info.open = false;
 });
+/* Remember dispatch conditions opened/closed by hand, so a re-render
+   (favourite star, variant switch) does not collapse them again.
+   Capture phase: toggle does not bubble in every browser. */
+document.addEventListener("toggle", function(e){
+  var el = e.target;
+  if (el && el.classList && el.classList.contains("cond-card"))
+    state.detailOpenConds[el.getAttribute("data-cond-ref")] = el.open;
+}, true);
 document.addEventListener("keydown", function(e){
   if (e.key !== "Escape") return;
   Array.prototype.forEach.call(document.querySelectorAll(".eff-note.on"), function(note){
@@ -5412,6 +5815,9 @@ document.addEventListener("click", function(e){
         renderAll();
         window.scrollTo(0, 0);
       }
+      else if (tab === "read")
+        navigate({tab:tab, detailStack:[],
+                  readerMode:docPrefs.readerMode === "text" ? "text" : "page"});
       else navigate({tab:tab, detailStack:[]});
       break;
     }
@@ -5489,12 +5895,18 @@ document.addEventListener("click", function(e){
          one records an explicit 0 (deleting the key would fall back
          to expanded). Unfiltered, closing just deletes the key, so a
          later filter still opens the branch to show its matches. */
-      var toggleFiltering = toggleScope === "items" &&
-        scopedFilterContext("items").filtering;
-      var toggleOpen = toggleMap[toggleKey] !== undefined
-        ? !!toggleMap[toggleKey] : toggleFiltering;
+      var toggleFiltering = scopedFilterContext(toggleScope).filtering;
+      /* data-open is what is on screen (a forced-open Ops chapter has
+         no map entry yet); fall back to the map/filter default. */
+      var toggleOpen = el.hasAttribute("data-open")
+        ? el.getAttribute("data-open") === "1"
+        : toggleMap[toggleKey] !== undefined
+          ? !!toggleMap[toggleKey] : toggleFiltering;
       if (toggleOpen){
-        if (toggleFiltering) toggleMap[toggleKey] = 0;
+        /* Explicit 0 under a filter (branches start expanded there)
+           and in Ops (a forced-open chapter would reopen on delete);
+           MEL Items unfiltered just drops the key. */
+        if (toggleFiltering || toggleScope === "ops") toggleMap[toggleKey] = 0;
         else delete toggleMap[toggleKey];
       } else toggleMap[toggleKey] = 1;
       rerenderPreservingScroll();
@@ -5509,7 +5921,7 @@ document.addEventListener("click", function(e){
         /* Under a MEL Items filter, Expand all opens the matching
            branches only — clearing the filter must not reveal a
            whole tree expanded behind it. */
-        if (expandCtx.isItems && expandCtx.filtering &&
+        if (expandCtx.filtering &&
             !scopedEntryMatches(expandCtx, entry)) return;
         expandMap[entry.ata] = 1;
         /* Expand all opens every level, sections included, like Home. */
@@ -5521,19 +5933,28 @@ document.addEventListener("click", function(e){
     case "scoped-contents-collapse-all": {
       var collapseScope = el.getAttribute("data-scope");
       var collapseCtx = scopedFilterContext(collapseScope);
-      if (collapseCtx.isItems && collapseCtx.filtering){
+      if (collapseCtx.filtering){
         /* Collapse the matching branches (explicit 0s); branches the
            filter hides keep whatever state they had. */
+        var collapseMap = collapseScope === "items"
+          ? state.itemsContentsExpanded : state.opsContentsExpanded;
         scopedContentsEntries(collapseScope).forEach(function(entry){
           if (!scopedEntryMatches(collapseCtx, entry)) return;
-          state.itemsContentsExpanded[entry.ata] = 0;
-          state.itemsContentsExpanded[scopedSectionKey(entry)] = 0;
+          collapseMap[entry.ata] = 0;
+          if (collapseScope === "items")
+            collapseMap[scopedSectionKey(entry)] = 0;
         });
       } else if (collapseScope === "items") state.itemsContentsExpanded = {};
       else state.opsContentsExpanded = {};
       rerenderPreservingScroll();
       break;
     }
+    case "detail-mode":
+      /* Text is the detail already on screen; Page opens the PDF
+         page (the old Verify jump) in Page mode. */
+      if (el.getAttribute("data-mode") === "page")
+        jumpTo(+el.getAttribute("data-page"), "page");
+      break;
     case "variant": state.detailVariant = +el.getAttribute("data-index"); rerenderPreservingScroll(); break;
     case "proc-variant": state.procVariant = +el.getAttribute("data-index"); rerenderPreservingScroll(); break;
     case "eff-toggle": {
@@ -5573,32 +5994,70 @@ document.addEventListener("click", function(e){
     }
     case "contents-toggle": {
       var id = +el.getAttribute("data-id");
-      var expanded = docPrefs.contentsExpanded || [];
-      var at = expanded.indexOf(id);
-      if (at === -1) expanded.push(id); else expanded.splice(at, 1);
-      docPrefs.contentsExpanded = expanded;
-      saveDocPrefs();
+      if (el.hasAttribute("data-filtered")){
+        /* Filtered branches start expanded; remember hand-collapsed
+           ones for this filter instead of touching the tree state. */
+        if (state.contentsFilterCollapsed[id])
+          delete state.contentsFilterCollapsed[id];
+        else state.contentsFilterCollapsed[id] = 1;
+      } else {
+        var expanded = docPrefs.contentsExpanded || [];
+        var at = expanded.indexOf(id);
+        if (at === -1) expanded.push(id); else expanded.splice(at, 1);
+        docPrefs.contentsExpanded = expanded;
+        saveDocPrefs();
+      }
       rerenderPreservingScroll();
       break;
     }
     case "contents-expand-all": {
-      var all = [];
-      (function walk(nodes){
-        nodes.forEach(function(n){ if (n.children.length){ all.push(n.id); walk(n.children); } });
-      })(buildContentsTree(state.outline));
-      docPrefs.contentsExpanded = all; saveDocPrefs(); rerenderPreservingScroll();
+      var filterBox = $("contentsFilter");
+      if (filterBox && filterBox.value.trim()){
+        state.contentsFilterCollapsed = {};
+      } else {
+        var all = [];
+        (function walk(nodes){
+          nodes.forEach(function(n){ if (n.children.length){ all.push(n.id); walk(n.children); } });
+        })(buildContentsTree(state.outline));
+        docPrefs.contentsExpanded = all; saveDocPrefs();
+      }
+      rerenderPreservingScroll();
       break;
     }
-    case "contents-collapse-all":
-      docPrefs.contentsExpanded = []; saveDocPrefs(); rerenderPreservingScroll();
+    case "contents-collapse-all": {
+      var collapseBox = $("contentsFilter");
+      if (collapseBox && collapseBox.value.trim()){
+        (function walk(nodes){
+          nodes.forEach(function(n){
+            if (n.children.length){
+              state.contentsFilterCollapsed[n.id] = 1; walk(n.children);
+            }
+          });
+        })(buildContentsTree(state.outline));
+      } else {
+        docPrefs.contentsExpanded = []; saveDocPrefs();
+      }
+      rerenderPreservingScroll();
       break;
+    }
     case "contents-leaf": {
       var node = findContentsNode(+el.getAttribute("data-id"));
       if (!node) break;
       var proc = procedureIndex().byOutlineIdx[node.id];
       if (proc && proc.kind === "o"){ openProcedure(proc.kind, proc.ref, proc.page); break; }
       if (proc){ jumpTo(node.page); break; }
-      if (node.children.length){ jumpTo(node.page); break; }
+      /* A branch heading never opens its page — toggle it instead.
+         Only the p. number beside it jumps. */
+      if (node.children.length){
+        var branchExpanded = docPrefs.contentsExpanded || [];
+        var branchAt = branchExpanded.indexOf(node.id);
+        if (branchAt === -1) branchExpanded.push(node.id);
+        else branchExpanded.splice(branchAt, 1);
+        docPrefs.contentsExpanded = branchExpanded;
+        saveDocPrefs();
+        rerenderPreservingScroll();
+        break;
+      }
       var m = node.inMelItems ? node.title.match(/^(\d{2}-\d{2}-\d{2}(?:-\d{2})?)\b/) : null;
       if (m) openItem(m[1]); else jumpTo(node.page);
       break;
@@ -5608,6 +6067,30 @@ document.addEventListener("click", function(e){
     case "zoom-out": state.zoom = Math.max(0.6, +(state.zoom - 0.25).toFixed(2)); updateReader(); break;
     case "zoom-in": state.zoom = Math.min(3, +(state.zoom + 0.25).toFixed(2)); updateReader(); break;
     case "zoom-fit": state.zoom = 1; updateReader(); break;
+    case "reader-mode": {
+      var mode = el.getAttribute("data-mode") === "text" ? "text" : "page";
+      if (mode !== state.readerMode){
+        state.readerMode = mode;
+        docPrefs.readerMode = mode;
+        saveDocPrefs();
+        syncEntryInPlace();
+        updateReader();
+        window.scrollTo(0, 0);
+      }
+      break;
+    }
+    case "text-smaller":
+    case "text-bigger": {
+      var delta = act === "text-bigger" ? 0.1 : -0.1;
+      state.textScale = Math.min(1.5, Math.max(0.9,
+        +(state.textScale + delta).toFixed(2)));
+      docPrefs.textScale = state.textScale;
+      saveDocPrefs();
+      var keepY = window.scrollY || 0;
+      updateReader();
+      window.scrollTo(0, keepY);
+      break;
+    }
     case "bookmark-toggle":
       state.bookmarkFormOpen = !state.bookmarkFormOpen;
       if (state.bookmarkFormOpen){
@@ -5748,7 +6231,8 @@ document.addEventListener("submit", function(e){
   } else if (kind === "go-page"){
     var n = parseInt($("goPage").value, 10);
     $("goPage").value = "";
-    if (isFinite(n)) jumpTo(Math.min(Math.max(1, n), state.doc.pageCount || n));
+    if (isFinite(n)) jumpTo(Math.min(Math.max(1, n), state.doc.pageCount || n),
+                            state.readerMode);
   } else if (kind === "saved-meta"){
     var name = $("docNameInput").value.trim();
     if (!name){ state.savedError = "Name can't be empty."; rerenderPreservingScroll(); return; }
@@ -5805,6 +6289,7 @@ document.addEventListener("change", function(e){
 document.addEventListener("input", function(e){
   if (e.target.id === "contentsFilter"){
     state.contentsFilter = e.target.value;
+    state.contentsFilterCollapsed = {};
     var rows = $("contentsRows");
     if (rows) rows.innerHTML = contentsRowsHtml();
   } else if (e.target.id === "itemsContentsFilter"){
@@ -5845,7 +6330,8 @@ var resizeTimer = null;
 window.addEventListener("resize", function(){
   if (resizeTimer) clearTimeout(resizeTimer);
   resizeTimer = setTimeout(function(){
-    if (state.doc && view.tab === "read" && !view.detailStack.length && !$("readerView").hidden){
+    if (state.doc && view.tab === "read" && !view.detailStack.length &&
+        state.readerMode === "page" && !$("readerView").hidden){
       renderReaderPage();
     }
   }, 250);
@@ -5854,7 +6340,7 @@ window.addEventListener("resize", function(){
 /* Exposed for testing/debugging; carries no MEL data of its own. */
 window.MELApp = {parseMelPages:parseMelPages, listItems:listItems, searchEcam:searchEcam,
                  searchPages:searchPages, buildColourPhrases:buildColourPhrases,
-                 colourTextHtml:colourTextHtml,
+                 colourTextHtml:colourTextHtml, readerTextHtml:readerTextHtml,
                  expandAbbreviations:expandAbbreviations,
                  fuzzySuggestions:fuzzySuggestions, state:state};
 
