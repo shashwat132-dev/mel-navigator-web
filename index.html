@@ -1959,9 +1959,13 @@ var PHRASE_EXPANSIONS = {
   "eng anti ice":"eng a ice",
   "maint msg":"maintenance message",
   "maintenance msg":"maintenance message",
-  "maint message":"maintenance message"
+  "maint message":"maintenance message",
+  /* FAK = first aid kit (tech-log shorthand; the MEL item is titled
+     in full, so SEARCH_SYNONYMS below carries the reverse). */
+  "first aid kit":"fak", "first aid kits":"fak"
 };
 var SEARCH_SYNONYMS = Object.assign({}, ABBREV_EXPANSIONS, {
+  fak:"first aid kit",
   maint:"maintenance", msg:"message",
   flt:"flight", ldg:"landing", pwr:"power",
   windscreen:"windshield", windshield:"windscreen"
@@ -2535,11 +2539,14 @@ function techLogHtml(reference, category){
     '" aria-label="Copy tech log line ' + esc(line) + '">Copy</button></div>';
 }
 /* Repair-interval validity, counted from the date the page is opened
-   (the assumed day of discovery/logging, which is excluded):
-   Cat B = 3, Cat C = 10, Cat D = 120 consecutive calendar days, so the
-   last valid day is today + that many days. Cat A has no standard
-   interval — its limit is specified in each condition's remarks, so
-   it is read from that condition's own text (see catALimit below). */
+   (the assumed day of discovery/logging). For Cat B = 3, Cat C = 10
+   and Cat D = 120 consecutive calendar days the day of discovery is
+   excluded, so the last valid day is today + that many days. Cat A
+   has no standard interval — its limit is specified in each
+   condition's remarks, so it is read from that condition's own text
+   (see catALimit below) — and where a Cat A validity in days is
+   mentioned, the day of discovery is included in the count, so the
+   last valid day is today + days - 1. */
 var VALIDITY_DAYS = {B:3, C:10, D:120};
 function fmtDay(d){
   var days = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
@@ -2555,14 +2562,15 @@ function fmtDayShort(d){
    optionally a second "<number> <unit>" after "or" — whichever occurs
    first); numbers inside provisos (EDTO 120 min, ISA+35, a 2-hour
    flight limit…) come after "provided that" and are never taken as
-   the limit. Counting follows preamble MI-00-05 (PDF p. 449): a
-   period in calendar days starts at 00:01 on the day after discovery
-   (so the last valid day is today + N, as for Cat B/C/D), and a
-   period in flights or flight hours starts at the beginning of the
-   first flight after discovery — that has no fixed calendar date,
-   so none is shown for it. A plain "N days" in the remarks (e.g.
-   "maximum of 3 days, or 30 flight hours") is counted the same
-   calendar way and quoted as written, not relabelled. Landing
+   the limit. Unlike Cat B/C/D, a Cat A validity mentioned in days
+   includes the day of discovery in the count (discovery day is
+   day 1, so the last valid day is today + N - 1; a 1-day validity
+   expires today). A period in flights or flight hours starts at
+   the beginning of the first flight after discovery — that has no
+   fixed calendar date, so none is shown for it. A plain "N days"
+   in the remarks (e.g. "maximum of 3 days, or 30 flight hours")
+   is counted the same inclusive calendar way and quoted as
+   written, not relabelled. Landing
    limits are a unit too ("for 5 landings", "for 7 flights or
    1 landing", "for 7 flights + 1 landing") and, like flights,
    have no fixed calendar date. Only that grammar counts: a
@@ -2621,18 +2629,20 @@ function validityHtml(category, body){
       var dayPart = null;
       limit.forEach(function(p){ if (p.days) dayPart = p; });
       if (dayPart){
+        /* Day of discovery included: it counts as day 1. */
         var tillA = new Date(todayA.getFullYear(), todayA.getMonth(),
-          todayA.getDate() + dayPart.days);
+          todayA.getDate() + dayPart.days - 1);
         head = "Cat A · " + limitText + " · till " + fmtDay(tillA) +
           (limit.length > 1 ? " at latest" : "");
         note = "If logged today, " + fmtDay(todayA) +
-          " · starts 00:01 tomorrow, day of discovery excluded" +
+          " · day of discovery included (today is day 1)" +
           (whicheverFirst
             ? " · whichever occurs first — the other limit may expire before this date"
             : limit.length > 1
               ? " · the other limit may expire before this date"
               : "");
         copyLine = "Validity till " + fmtDay(tillA) + " (Cat A · " + limitText +
+          ", day of discovery included" +
           (whicheverFirst ? ", whichever occurs first" : "") + ")";
       } else {
         head = "Cat A · " + limitText;
@@ -2686,7 +2696,7 @@ function catListHtml(){
     var title, sub, shortTitle, shortSub;
     if (cat === "A"){
       title = "Cat A · as specified in remarks";
-      sub = "No standard interval — each condition's remarks limit, with its validity date where calendar-based";
+      sub = "No standard interval — each condition's remarks limit, with its validity date where calendar-based, day of discovery included";
       shortTitle = "remarks";
       shortSub = "per condition";
     } else if (cat === "–"){
@@ -2715,7 +2725,8 @@ function catListHtml(){
   }).join("");
   return '<h2 class="sec">Cat list</h2>' +
     '<p class="dim sm" style="margin-top:.3rem">Repair-interval validity if logged today, ' +
-    esc(fmtDay(today)) + " · day of discovery excluded. Tap a Cat to see its items.</p>" +
+    esc(fmtDay(today)) + " · day of discovery excluded for Cat B/C/D, included for " +
+    "Cat A validity in remarks. Tap a Cat to see its items.</p>" +
     '<ul class="cat-list">' + rows + "</ul>";
 }
 function ecamCardHtml(e, matchedQuery){
