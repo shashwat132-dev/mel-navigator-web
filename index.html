@@ -63,10 +63,35 @@ h1,h2,h3,h4,p{margin:0}
   padding:.5rem .9rem;font-weight:700}
 .home-btn{flex:none;border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
   padding:.5rem .9rem;font-weight:700}
-.all-ops-btn{flex:none;max-width:5.75rem;border:1px solid var(--border);background:var(--surface);
-  border-radius:.5rem;padding:.3rem .55rem;font-size:.8125rem;font-weight:600;line-height:1.15;
-  text-align:center;color:var(--accent)}
-.backbar[hidden],.home-btn[hidden],.all-ops-btn[hidden],.banner[hidden]{display:none}
+.all-ops-btn{flex:none;border:1px solid var(--border);background:var(--surface);
+  border-radius:.5rem;padding:.5rem .65rem;font-weight:600;line-height:1.15;
+  text-align:center;color:var(--accent);white-space:nowrap}
+.backbar[hidden],.home-btn[hidden],.all-ops-btn[hidden],.doc-head[hidden],
+.bar-mode-toggle[hidden]{display:none}
+/* Text | Page toggle fixed at the top right of the Back/Home bar
+   (the bar is sticky, so the toggle stays put while the detail or
+   page scrolls under it). One toggle serves the MEL item detail,
+   the selected (o) procedure and the reader, so it never moves or
+   disappears between Text and Page. On a phone the "to …" hint
+   gives up its space to it — Back's label still names the
+   destination — and the bar's buttons slim down so Back, Home,
+   All ops and Text | Page · n all fit one row. */
+.reader-mode-toggle.bar-mode-toggle{flex:none;margin-left:auto}
+.reader-mode-toggle.bar-mode-toggle button{min-height:2.25rem;padding:.3rem .55rem;
+  font-size:.875rem;white-space:nowrap}
+@media (max-width:639px){
+  .backbar.has-toggle{gap:.35rem}
+  .backbar.has-toggle .back-to{display:none}
+  .backbar.has-toggle .back-btn,.backbar.has-toggle .home-btn{padding:.45rem .65rem}
+  .backbar.has-toggle .all-ops-btn{padding:.45rem .5rem;font-size:.875rem}
+  .reader-mode-toggle.bar-mode-toggle button{padding:.3rem .45rem;font-size:.8125rem}
+}
+@media (max-width:359px){
+  .backbar.has-toggle{padding:.5rem .6rem;gap:.25rem}
+  .backbar.has-toggle .back-btn,.backbar.has-toggle .home-btn,
+  .backbar.has-toggle .all-ops-btn{padding:.4rem .45rem;font-size:.8125rem}
+  .reader-mode-toggle.bar-mode-toggle button{padding:.3rem .35rem;font-size:.75rem}
+}
 .back-to{flex:1;min-width:0;font-size:.875rem;color:var(--dim)}
 .back-cur{display:none;flex:none;font-size:.875rem;font-weight:600;color:var(--dim)}
 @media (min-width:640px){.back-cur{display:block}}
@@ -81,9 +106,6 @@ h1,h2,h3,h4,p{margin:0}
   border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);
   padding:.6rem .75rem;font-size:.875rem;box-shadow:0 10px 28px rgba(0,0,0,.22)}
 .info-pop .catline{display:flex;align-items:center;gap:.5rem;white-space:nowrap;font-size:13px;margin-top:.25rem}
-.banner{margin-top:.5rem;border:1px solid var(--indigo);background:var(--indigo-bg);border-radius:.5rem;
-  padding:.4rem .6rem;font-size:13px;line-height:1.35}
-.home-banner{margin-top:1.25rem}
 .notice{margin-top:.75rem;font-size:.875rem;color:var(--dim);display:flex;gap:.5rem;align-items:baseline}
 .notice .x{color:var(--dim);font-weight:700;padding:0 .3rem}
 /* bottom tabs */
@@ -208,13 +230,6 @@ details.ata-filter>summary::-webkit-details-marker{display:none}
 .detail-head{display:flex;align-items:center;gap:.5rem}
 .verify-btn{flex:none;border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
   padding:.25rem .6rem;font-size:.875rem;font-weight:600}
-/* Text | Page selection where the Verify · PDF button used to sit, in
-   the item detail head (and the procedure actions): Text is the
-   extracted detail already on screen, Page · n jumps to that PDF
-   page to verify. Same segmented control as the reader head. */
-.reader-mode-toggle.detail-mode-toggle{flex:none}
-.reader-mode-toggle.detail-mode-toggle button{min-height:2rem;padding:.25rem .55rem;
-  font-size:.8125rem;white-space:nowrap}
 .detail-num{display:block;margin-top:.5rem;font-size:1.5rem;font-weight:700;line-height:1.2;color:var(--accent)}
 .detail-title{display:block;margin-top:.1rem;font-size:1.125rem;font-weight:700;line-height:1.25}
 /* effectivity variants: picking the wrong one means reading the wrong
@@ -455,18 +470,12 @@ details.show-rest[open]>summary::after{transform:rotate(180deg)}
 .tree-num{font-weight:700;color:var(--accent)}
 .tree-count{margin-left:.5rem;font-size:.75rem;color:var(--dim)}
 .tree-page{flex:none;border-radius:.5rem;padding:.4rem .5rem;font-size:.875rem;color:var(--dim)}
-/* reader — compact top: while reading, the shared header (Back/Home
-   bar, document title, verify banner) slims down and every reader
-   control fits one toolbar row, so the PDF page itself gets the
-   screen. Other views keep the roomier header. Nothing is removed:
-   the revision line and verify warning stay, just smaller. */
+/* reader — compact top: while reading, the Back/Home bar slims down
+   and every reader control fits one toolbar row, so the PDF page
+   itself gets the screen. (The MEL name/revision header is Home
+   only, so it never takes reader space.) */
 #docView.reader-mode .backbar{padding:.35rem 1rem}
 #docView.reader-mode .back-btn,#docView.reader-mode .home-btn{padding:.3rem .7rem}
-#docView.reader-mode .doc-head{padding-top:.4rem;align-items:center}
-#docView.reader-mode .doc-head h1{font-size:.875rem}
-#docView.reader-mode .doc-head .rev{font-size:.8125rem}
-#docView.reader-mode .info-wrap>summary{min-height:2rem;padding:.15rem .55rem;font-size:.8125rem}
-#docView.reader-mode .banner{margin-top:.35rem;padding:.25rem .55rem;font-size:12px;line-height:1.3}
 #readerView{padding-top:.45rem}
 .reader-head{display:flex;flex-wrap:nowrap;align-items:center;gap:.5rem}
 .reader-head h2{flex:none;font-size:.9375rem;font-weight:700}
@@ -502,17 +511,20 @@ details.show-rest[open]>summary::after{transform:rotate(180deg)}
 .canvas-wrap{margin-top:.5rem;overflow:auto}
 canvas.page{display:block;background:#fff;border:1px solid var(--border);border-radius:.5rem}
 .reader-status{margin-top:.4rem;font-size:.75rem;color:var(--dim)}
-/* Page | Text switch, as in the propeller manual: it sits in the
-   reader head row so the compact top stays one toolbar row. Page is
-   the printed PDF page; Text is the same page's extracted text,
-   reflowed for the phone (alert colours and effectivity kept). */
+/* Text | Page switch, as in the propeller manual, fixed at the top
+   right of the Back/Home bar (see .bar-mode-toggle above) — the
+   same toggle the item/procedure detail shows, so flipping to Page
+   and back never moves it. Text is the page's extracted text,
+   reflowed for the phone (alert colours and effectivity kept),
+   Page the printed PDF page — except when Page was opened from a
+   detail, where Text returns to that formatted detail (see
+   textReturnsToDetail). */
 .reader-mode-toggle{display:flex;flex:none;border:1px solid var(--border);
   border-radius:.55rem;overflow:hidden;background:var(--surface)}
 .reader-mode-toggle button{flex:1;min-height:2rem;padding:.25rem .55rem;
   font-size:.875rem;font-weight:700;color:var(--dim);
   touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .reader-mode-toggle button.active{background:var(--accent);color:var(--on-accent)}
-@media (max-width:370px){#readerSection{display:none}}
 #zoomGroup[hidden],#zoomFitBtn[hidden],#textSizeGroup[hidden]{display:none}
 #textSizeLabel{min-width:2.45rem;text-align:center;font-size:.8125rem}
 .reader-text{margin-top:.5rem;border:1px solid var(--border);background:var(--surface);
@@ -601,7 +613,6 @@ canvas.page{display:block;background:#fff;border:1px solid var(--border);border-
 .upload{padding-top:2rem}
 .upload h1{font-size:1.5rem;font-weight:700;line-height:1.25}
 .upload .lede{margin-top:.5rem;color:var(--dim)}
-.upload .banner{margin-top:1rem;border-radius:var(--radius);padding:.6rem .75rem;font-size:.875rem}
 .file-input{width:100%;border:1px solid var(--border);background:var(--surface);
   border-radius:var(--radius);padding:.75rem}
 .upload.drag .file-input{border-color:var(--accent);background:var(--indigo-bg)}
@@ -640,26 +651,30 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
       <span class="back-to truncate" id="backTo">Home</span>
       <span class="back-cur mono" id="backCur"></span>
       <button type="button" class="all-ops-btn" id="allOpsBtn" data-act="all-ops"
-        aria-label="Show all ops procedures" hidden>All ops procedures</button>
+        aria-label="Show all ops procedures" title="All ops procedures" hidden>All ops</button>
+      <div class="reader-mode-toggle bar-mode-toggle" id="barModeToggle" role="group"
+        aria-label="Text or PDF page" hidden>
+        <button type="button" id="barModeTextBtn" data-act="bar-mode" data-mode="text"
+          aria-pressed="false">Text</button>
+        <button type="button" id="barModePageBtn" data-act="bar-mode" data-mode="page"
+          aria-pressed="false">Page</button>
+      </div>
     </div>
-    <header class="doc-head">
+    <!-- MEL name / revision / Info: Home only (renderAll hides it on
+         every other view). -->
+    <header class="doc-head" id="docHead">
       <h1 class="truncate"><span id="docName"></span><span class="rev mono" id="docRev"></span></h1>
       <details class="info-wrap" id="infoWrap">
         <summary aria-label="About this MEL copy">ⓘ Info</summary>
         <div class="info-pop" id="infoPop"></div>
       </details>
     </header>
-    <p role="alert" class="banner" id="verifyBanner"><strong>Verify revision</strong> in airnavX before dispatch decisions.</p>
     <div id="noticeBox"></div>
     <div id="view"></div>
     <section id="readerView" class="view" hidden>
       <div class="reader-head">
         <h2 class="mono" id="readerPageLabel"></h2>
         <p class="dim truncate" id="readerSection" style="flex:1;min-width:0"></p>
-        <div class="reader-mode-toggle" role="group" aria-label="Reader mode">
-          <button type="button" id="modePageBtn" class="active" data-act="reader-mode" data-mode="page" aria-pressed="true">Page</button>
-          <button type="button" id="modeTextBtn" data-act="reader-mode" data-mode="text" aria-pressed="false">Text</button>
-        </div>
         <button type="button" class="bookmark-btn" id="bookmarkToggle" data-act="bookmark-toggle"
           aria-label="Bookmark page" aria-pressed="false" title="Bookmark page">☆</button>
       </div>
@@ -754,6 +769,7 @@ var state = {
   notice:"", uploadError:"", loading:false, cancelLoad:false, abortDownload:null,
   contentsFilter:"", contentsFilterCollapsed:{}, itemsBrowseOpen:false, detailNumber:"", detailVariant:0, detailFocusKey:"", pendingCondScroll:"",
   detailOpenConds:{}, /* condition ref -> opened/closed by hand on the open item */
+  detailToggle:null, /* {page, what, returnFrom, returnTo} for the top-bar Text | Page toggle on the open detail/procedure */
   /* Scoped contents lists: session-only mode/filter/expansion, like the
      Home contents tree — both start as a collapsed chapter list. In
      MEL Items the expansion map is tri-state: 1 = opened by hand,
@@ -771,7 +787,8 @@ var state = {
   readerCache:{}, readerCacheOrder:[], renderToken:0, readerStatus:"", visitTimer:null
 };
 var view = {tab:"home", detailStack:[], itemsFilter:Object.assign({}, EMPTY_FILTER),
-            itemsLimit:60, searchQuery:"", page:1, procKind:"o", procRef:"", procPage:0};
+            itemsLimit:60, searchQuery:"", page:1, procKind:"o", procRef:"", procPage:0,
+            textReturnFrom:0, textReturnTo:0};
 
 /* ---------- device-local preferences (favourites, recents, bookmarks) ---------- */
 var globalPrefs = {favs:[], itemRecents:[]};
@@ -2310,17 +2327,62 @@ function categoryBadge(cat){
   var cls = ["A","B","C","D"].indexOf(cat) !== -1 ? "cat-" + cat : "cat-none";
   return '<span class="badge mono ' + cls + '" title="Category ' + esc(cat || "?") + '">' + esc(cat || "?") + "</span>";
 }
-/* Text | Page selection for a detail view, in place of the old
-   "Verify · PDF p. n" button: Text (active) is the extracted detail
-   on screen; Page · n opens that PDF page to verify against. */
-function textPageToggleHtml(page, what){
-  return '<div class="reader-mode-toggle detail-mode-toggle" role="group" ' +
-    'aria-label="Text or PDF page for ' + esc(what) + '">' +
-    '<button type="button" class="active" data-act="detail-mode" data-mode="text" ' +
-      'aria-pressed="true" aria-label="Text view of ' + esc(what) + ' (current)">Text</button>' +
-    '<button type="button" data-act="detail-mode" data-mode="page" data-page="' + page +
-      '" aria-pressed="false" aria-label="Verify ' + esc(what) + " on PDF page " + page +
-      '">Page · ' + num(page) + "</button></div>";
+/* Text | Page toggle, fixed at the top right of the sticky
+   Back/Home bar. On a detail (MEL item or selected (o) procedure)
+   Text is the extracted detail on screen and Page · n opens that
+   PDF page to verify against, carrying the detail's page range so
+   Text in the reader comes back to this formatted detail while the
+   reader is still on one of its pages — the pair toggles between
+   two views of the same item/procedure, not into the raw per-page
+   reader text. In the reader the same toggle flips the page
+   between its printed layout and its extracted text. Lists, search
+   and Home have no Text/Page pair, so the toggle hides there. */
+function setDetailToggle(page, what, returnFrom, returnTo){
+  state.detailToggle = {page:page, what:what,
+                        returnFrom:returnFrom || page,
+                        returnTo:returnTo || page};
+}
+function syncBarToggle(){
+  var toggle = $("barModeToggle");
+  if (!toggle) return;
+  var detail = view.detailStack.length > 0;
+  var procSelected = !detail && view.tab === "procedures" && !!view.procRef;
+  var reader = !detail && view.tab === "read";
+  var cfg = (detail || procSelected) ? state.detailToggle : null;
+  var show = !!(reader || cfg);
+  toggle.hidden = !show;
+  $("backbar").classList.toggle("has-toggle", show);
+  if (!show) return;
+  var textBtn = $("barModeTextBtn"), pageBtn = $("barModePageBtn");
+  if (reader){
+    var textMode = state.readerMode === "text";
+    toggle.setAttribute("aria-label", "Text or PDF page");
+    textBtn.textContent = "Text";
+    pageBtn.textContent = "Page";
+    textBtn.classList.toggle("active", textMode);
+    pageBtn.classList.toggle("active", !textMode);
+    textBtn.setAttribute("aria-pressed", textMode ? "true" : "false");
+    pageBtn.setAttribute("aria-pressed", textMode ? "false" : "true");
+    /* When Page came from a detail, Text returns to that detail;
+       say so, since the button alone just reads "Text". */
+    textBtn.setAttribute("aria-label", textReturnsToDetail()
+      ? "Text view \u2014 back to " + viewLabel(navEntries[navIndex - 1])
+      : "Text view of this page" + (textMode ? " (current)" : ""));
+    pageBtn.setAttribute("aria-label",
+      "PDF page view" + (!textMode ? " (current)" : ""));
+  } else {
+    toggle.setAttribute("aria-label", "Text or PDF page for " + cfg.what);
+    textBtn.textContent = "Text";
+    pageBtn.textContent = "Page \u00b7 " + num(cfg.page);
+    textBtn.classList.add("active");
+    pageBtn.classList.remove("active");
+    textBtn.setAttribute("aria-pressed", "true");
+    pageBtn.setAttribute("aria-pressed", "false");
+    textBtn.setAttribute("aria-label",
+      "Text view of " + cfg.what + " (current)");
+    pageBtn.setAttribute("aria-label",
+      "Verify " + cfg.what + " on PDF page " + cfg.page);
+  }
 }
 function favButton(number, favourite){
   return '<button type="button" class="fav-btn" data-act="fav" data-number="' + esc(number) +
@@ -2519,20 +2581,15 @@ function homeHtml(){
         '<button type="submit" class="btn-primary">Search</button></form>' +
     "</div>" +
     '<p class="error-text" id="quickError" role="alert" hidden></p>';
-  /* On Home the verify-revision banner sits last, at the very bottom
-     (the top copy is hidden for Home in renderAll); other views keep
-     it up top under the document title. */
-  var verifyBanner = '<p role="alert" class="banner home-banner"><strong>Verify revision</strong> ' +
-    "in airnavX before dispatch decisions.</p>";
   if (submitted){
     /* Search lives on Home — no separate Search tab. Results replace the
        contents list until cleared (Clear search, or tap Home). */
     html += '<button type="button" class="clear-filters" data-act="clear-search">Clear search</button>' +
       searchResultsHtml(submitted);
-    return html + verifyBanner + "</section>";
+    return html + "</section>";
   }
   /* Home order: search, favourites, contents, recent, then the
-     Continue / Operational Procedures selection, banner last. */
+     Continue / Operational Procedures selection. */
   if (!stats.distinctItems){
     html += '<p class="empty-note" role="status">No MEL items were extracted from this PDF. ' +
       "Check it is the MEL document — home search and Read still work on the page text.</p>";
@@ -2544,7 +2601,7 @@ function homeHtml(){
       '<button type="button" class="btn" data-act="jump" data-page="' + (docPrefs.lastPage || 1) +
         '">Continue · p. ' + num(docPrefs.lastPage || 1) + "</button>" +
       '<button type="button" class="btn" data-act="open-procedure" data-kind="o" data-ref="">Operational Procedures</button></div>';
-  return html + verifyBanner + "</section>";
+  return html + "</section>";
 }
 
 /* ---------- items ---------- */
@@ -2896,6 +2953,7 @@ function ecamCardHtml(e, matchedQuery){
     "</li>";
 }
 function detailHtml(number){
+  state.detailToggle = null;
   var data = itemDetail(number);
   if (!data){
     return '<section class="view"><p class="error-text" role="alert">Item ' + esc(number) +
@@ -2943,10 +3001,11 @@ function detailHtml(number){
   var crossByRef = {};
   data.crossRefItems.forEach(function(c){ crossByRef[c.ref] = c; });
 
+  setDetailToggle(verifyPage, focusRef || data.number,
+                  variant.page, variant.endPage);
   var html = '<section class="view"><div class="detail-head">' +
     '<span class="mono dim sm">ATA ' + esc(data.ata) + " · " + esc(ATA_LABEL[data.ata] || "") + "</span>" +
     '<span style="flex:1"></span>' +
-    textPageToggleHtml(verifyPage, focusRef || data.number) +
     favButton(data.number, data.favourite) + "</div>" +
     '<h2><span class="detail-num mono">' + esc(focusRef || data.number) + "</span>" +
     '<span class="detail-title">' + esc(data.title) + "</span></h2>";
@@ -3529,13 +3588,15 @@ function procedureStepsHtml(text){
   return '<div class="body-lines">' + html + "</div>";
 }
 function proceduresHtml(){
+  state.detailToggle = null;
   var index = procedureIndex();
   var list = index.o;
   var selected = view.procRef ? findProcedure("o", view.procRef, view.procPage) : null;
   /* Jumped to a particular procedure (e.g. tapped from a MEL item):
      show just that one, not the whole sorted list around it. The
-     full list stays one tap away via "All ops procedures" at the
-     top right, with Home beside Back. Only a reference with no
+     full list stays one tap away via "All ops" in the top bar,
+     beside the Text | Page toggle at its right end. Only a
+     reference with no
      extracted procedure falls back to the list (nearest entry). */
   var html;
   if (selected){
@@ -3631,9 +3692,20 @@ function proceduresHtml(){
                 "</span></button>";
             }).join("") + "</div></div>";
         }
+        /* Text | Page toggle lives in the top bar (see
+           syncBarToggle), pointed at the variant picked here. */
+        setDetailToggle(procVariant.page,
+          "procedure " + proc.ref +
+          (procVariants.length > 1 ? " variant " + (procVariantIndex + 1) : ""),
+          procVariant.page, procVariant.endPage);
+        var procAta = /^(\d{2})/.exec(proc.ref);
         return '<li class="proc-open"><article class="proc-card" id="selectedProc" ' +
           'aria-label="Operational procedure ' + esc(proc.ref) + " " + esc(proc.title) + '">' +
-          '<h3><span class="proc-ref mono">' + esc(proc.ref) + "</span> " +
+          (procAta
+            ? '<div class="detail-head"><span class="mono dim sm">ATA ' + procAta[1] + " · " +
+              esc(ATA_LABEL[procAta[1]] || "") + "</span></div>"
+            : "") +
+          '<h3 style="margin-top:.5rem"><span class="proc-ref mono">' + esc(proc.ref) + "</span> " +
           esc(proc.title) + ' <span class="tag mono">(o)</span></h3>' +
           variantPicker +
           (procVariant.title && procVariant.title !== proc.title
@@ -3652,17 +3724,16 @@ function proceduresHtml(){
                   "read the rest on the PDF page.</p>" : "")
             : '<p class="empty-note">No step text was extracted for this procedure — ' +
               "read it on the PDF page.</p>") +
-          '<div class="proc-actions">' +
-          itemLinks.map(function(link){
-            return '<button type="button" class="cross-chip" data-act="open-item" data-number="' +
-              esc(link.ref) +
-              '" aria-label="Open MEL item ' + esc(link.base) +
-              '">→ <span class="mono">' + esc(link.base) + "</span></button>";
-          }).join("") +
-          textPageToggleHtml(procVariant.page,
-            "procedure " + proc.ref +
-            (procVariants.length > 1 ? " variant " + (procVariantIndex + 1) : "")) +
-          "</div></article></li>";
+          (itemLinks.length
+            ? '<div class="proc-actions">' +
+              itemLinks.map(function(link){
+                return '<button type="button" class="cross-chip" data-act="open-item" data-number="' +
+                  esc(link.ref) +
+                  '" aria-label="Open MEL item ' + esc(link.base) +
+                  '">→ <span class="mono">' + esc(link.base) + "</span></button>";
+              }).join("") + "</div>"
+            : "") +
+          "</article></li>";
       }
       var isNearest = proc.ref === nearestRef;
       return "<li" + (isNearest ? ' id="selectedProc" class="proc-nearest"' : "") + ">" +
@@ -4293,8 +4364,6 @@ function uploadPanelHtml(prefix, heading, intro){
   return '<section class="upload" data-upload-prefix="' + prefix + '">' +
     "<h1>" + esc(heading) + "</h1>" +
     (intro ? '<p class="lede">' + intro + "</p>" : "") +
-    '<div role="alert" class="banner"><strong>Verify current revision</strong> in airnavX / the official ' +
-    "source before using this copy for maintenance decisions. This navigator never updates the manual for you.</div>" +
     '<form data-form="upload" data-prefix="' + prefix + '">' +
     '<div class="field"><label for="' + prefix + '-file">MEL PDF</label>' +
     '<input id="' + prefix + '-file" class="file-input" type="file" accept="application/pdf,.pdf" ' +
@@ -4306,7 +4375,7 @@ function uploadPanelHtml(prefix, heading, intro){
     esc(state.uploadNames && state.uploadNames[prefix] || "") + '"></div>' +
     '<div class="field"><label for="' + prefix + '-revision">Issue / revision</label>' +
     '<input id="' + prefix + '-revision" class="input" placeholder="e.g. Issue 19 Rev 02 TR 12 · Feb 2026">' +
-    '<p class="hint">Shown on every screen so you always know which copy you\'re reading.</p></div>' +
+    '<p class="hint">Shown on Home so you know which MEL copy you\'re reading.</p></div>' +
     (state.uploadError ? '<p class="error-text" role="alert">' + esc(state.uploadError) + "</p>" : "") +
     '<div class="field"><button type="submit" class="btn-primary btn-block"' + (file ? "" : " disabled") +
     ">Upload &amp; build reference</button></div></form>" +
@@ -4400,7 +4469,7 @@ var navEntries = [], navIndex = 0, browserSynced = true;
 function defaultEntry(){
   return {tab:"home", detailStack:[], itemsFilter:Object.assign({}, EMPTY_FILTER),
           itemsLimit:60, searchQuery:"", page:1, procKind:"o", procRef:"", procPage:0,
-          readerMode:null, scrollY:0};
+          readerMode:null, scrollY:0, textReturnFrom:0, textReturnTo:0};
 }
 function loadNav(){
   var fallback = {entries:[defaultEntry()], index:0};
@@ -4427,7 +4496,13 @@ function loadNav(){
         procRef:typeof e.procRef === "string" ? e.procRef : "",
         procPage:typeof e.procPage === "number" && e.procPage >= 1 ? e.procPage : 0,
         readerMode:e.readerMode === "text" || e.readerMode === "page" ? e.readerMode : null,
-        scrollY:typeof e.scrollY === "number" && e.scrollY >= 0 ? e.scrollY : 0
+        scrollY:typeof e.scrollY === "number" && e.scrollY >= 0 ? e.scrollY : 0,
+        textReturnFrom:typeof e.textReturnFrom === "number" && e.textReturnFrom >= 1 &&
+          typeof e.textReturnTo === "number" && e.textReturnTo >= e.textReturnFrom
+          ? e.textReturnFrom : 0,
+        textReturnTo:typeof e.textReturnFrom === "number" && e.textReturnFrom >= 1 &&
+          typeof e.textReturnTo === "number" && e.textReturnTo >= e.textReturnFrom
+          ? e.textReturnTo : 0
       });
     }
     var index = typeof parsed.index === "number"
@@ -4463,7 +4538,9 @@ function applyEntry(entry, restoreScroll){
           itemsFilter:Object.assign({}, entry.itemsFilter), itemsLimit:entry.itemsLimit,
           searchQuery:entry.searchQuery, page:entry.page,
           procKind:"o", procRef:entry.procRef || "",
-          procPage:entry.procPage || 0};
+          procPage:entry.procPage || 0,
+          textReturnFrom:entry.textReturnFrom || 0,
+          textReturnTo:entry.textReturnTo || 0};
   if (entry.tab === "read" && entry.readerMode)
     state.readerMode = entry.readerMode;
   renderAll();
@@ -4485,8 +4562,18 @@ function navigate(next){
               itemsFilter:Object.assign({}, view.itemsFilter), itemsLimit:view.itemsLimit,
               searchQuery:view.searchQuery, page:view.page,
               procKind:view.procKind, procRef:view.procRef, procPage:view.procPage,
-              readerMode:state.readerMode, scrollY:0};
+              readerMode:state.readerMode, scrollY:0,
+              textReturnFrom:view.textReturnFrom || 0,
+              textReturnTo:view.textReturnTo || 0};
   var dest = Object.assign({}, base, next, {scrollY:0});
+  /* The Text-returns-to-detail range belongs only to the reader entry
+     a detail's Page toggle created; any other navigation clears it,
+     so a later reader visit never inherits a stale return. */
+  if (!next.textReturnFrom || !next.textReturnTo ||
+      next.textReturnTo < next.textReturnFrom){
+    dest.textReturnFrom = 0;
+    dest.textReturnTo = 0;
+  }
   var same = dest.tab === base.tab &&
     dest.detailStack.join("/") === base.detailStack.join("/") &&
     dest.searchQuery === base.searchQuery &&
@@ -4530,6 +4617,8 @@ function syncEntryInPlace(){
   entry.itemsFilter = Object.assign({}, view.itemsFilter);
   entry.itemsLimit = view.itemsLimit;
   entry.page = view.page;
+  entry.textReturnFrom = view.textReturnFrom || 0;
+  entry.textReturnTo = view.textReturnTo || 0;
   if (entry.tab === "read") entry.readerMode = state.readerMode;
   persistNav();
 }
@@ -4538,7 +4627,7 @@ function resetNav(){
   navIndex = 0;
   view = {tab:"home", detailStack:[], itemsFilter:Object.assign({}, EMPTY_FILTER),
           itemsLimit:60, searchQuery:"", page:docPrefs.lastPage || 1,
-          procKind:"o", procRef:"", procPage:0};
+          procKind:"o", procRef:"", procPage:0, textReturnFrom:0, textReturnTo:0};
   navEntries[0].page = view.page;
   if (browserSynced){
     try { window.history.replaceState({melNavIndex:0}, ""); } catch(e){ browserSynced = false; }
@@ -4572,11 +4661,43 @@ function openItem(number){
 }
 /* Every "PDF p." / verify / bookmark / contents jump lands on the
    printed page, whatever mode was last chosen for reading; the
-   Page | Text switch in the reader head flips it from there, and
-   paging (Prev/Next, Go to page) keeps the chosen mode. */
-function jumpTo(page, mode){
-  navigate({tab:"read", detailStack:[], page:clampPage(page),
-            readerMode:mode === "text" ? "text" : "page"});
+   Text | Page toggle in the top bar flips it from there, and
+   paging (Prev/Next, Go to page) keeps the chosen mode. The one
+   exception is the toggle on a detail: it passes the
+   detail's page range, and while the reader stays on those pages
+   Text returns to the formatted detail instead of showing the raw
+   per-page reader text. Paging beyond the range hands Text back to
+   the reader, as does arriving by any other jump. */
+function jumpTo(page, mode, textReturnFrom, textReturnTo){
+  var target = clampPage(page);
+  navigate({tab:"read", detailStack:[], page:target,
+            readerMode:mode === "text" ? "text" : "page",
+            textReturnFrom:textReturnFrom ? Math.min(textReturnFrom, target) : 0,
+            textReturnTo:textReturnTo ? Math.max(textReturnTo, target) : 0});
+}
+function textReturnsToDetail(){
+  if (view.tab !== "read" || navIndex <= 0) return false;
+  if (!view.textReturnFrom || !view.textReturnTo) return false;
+  if (view.page < view.textReturnFrom || view.page > view.textReturnTo)
+    return false;
+  var prev = navEntries[navIndex - 1];
+  return !!(prev && (prev.detailStack.length ||
+                     (prev.tab === "procedures" && prev.procRef)));
+}
+function chooseReaderMode(mode){
+  /* Came here from a detail's Page toggle and still on its pages:
+     Text is that detail's formatted view, so go back to it (the
+     same place Back leads) rather than dropping to the raw
+     per-page reader text. The reader's saved mode stays Page. */
+  if (mode === "text" && textReturnsToDetail()){ goBack(); return; }
+  if (mode !== state.readerMode){
+    state.readerMode = mode;
+    docPrefs.readerMode = mode;
+    saveDocPrefs();
+    syncEntryInPlace();
+    updateReader();
+    window.scrollTo(0, 0);
+  }
 }
 function openProcedure(kind, ref, page){
   /* (o) only: land in the Ops tab on this procedure, expanded — not on
@@ -4649,15 +4770,18 @@ function renderAll(){
      Home itself — MEL item details, search results, lists, reader and
      saved alike — so both are always one tap away there. On plain Home
      there is nowhere to go back to, so no bar at all. On a single
-     selected ops procedure a smaller "All ops procedures" also sits at
-     the right of the top bar. */
+     selected ops procedure "All ops" also sits in the top bar,
+     just left of the Text | Page toggle fixed at its right end
+     (syncBarToggle shows that toggle on details and in the reader
+     only). */
   var opsSelected = view.tab === "procedures" && !view.detailStack.length && !!view.procRef;
   var onHome = view.tab === "home" && !view.detailStack.length && !view.searchQuery;
   $("backbar").hidden = onHome;
   $("homeBtn").hidden = onHome;
-  /* Home renders its own verify-revision banner last, at the bottom;
-     every other view (item details included) keeps the top one. */
-  $("verifyBanner").hidden = view.tab === "home" && !view.detailStack.length;
+  /* MEL name / revision / Info live on Home only (home search
+     included); item details, procedures, reader, saved and lists
+     get the space back. */
+  $("docHead").hidden = !(view.tab === "home" && !view.detailStack.length);
   $("allOpsBtn").hidden = !opsSelected;
   $("backCur").style.display = opsSelected ? "none" : "";
   $("noticeBox").innerHTML = state.notice
@@ -4672,6 +4796,7 @@ function renderAll(){
     btn.setAttribute("aria-pressed", active ? "true" : "false");
   });
   renderView();
+  syncBarToggle();
 }
 function renderView(){
   var detail = view.detailStack[view.detailStack.length - 1];
@@ -4740,10 +4865,7 @@ function updateReader(){
     : "";
   $("zoomLabel").textContent = Math.round(state.zoom * 100) + "%";
   var textMode = state.readerMode === "text";
-  $("modePageBtn").classList.toggle("active", !textMode);
-  $("modePageBtn").setAttribute("aria-pressed", textMode ? "false" : "true");
-  $("modeTextBtn").classList.toggle("active", textMode);
-  $("modeTextBtn").setAttribute("aria-pressed", textMode ? "true" : "false");
+  syncBarToggle();
   $("zoomGroup").hidden = textMode;
   $("zoomFitBtn").hidden = textMode;
   $("textSizeGroup").hidden = !textMode;
@@ -5681,7 +5803,9 @@ function init(){
           itemsFilter:Object.assign({}, entry.itemsFilter), itemsLimit:entry.itemsLimit,
           searchQuery:entry.searchQuery, page:entry.page,
           procKind:"o", procRef:entry.procRef || "",
-          procPage:entry.procPage || 0};
+          procPage:entry.procPage || 0,
+          textReturnFrom:entry.textReturnFrom || 0,
+          textReturnTo:entry.textReturnTo || 0};
   if (browserSynced){
     try { window.history.replaceState({melNavIndex:navIndex}, ""); }
     catch(e){ browserSynced = false; }
@@ -5949,12 +6073,20 @@ document.addEventListener("click", function(e){
       rerenderPreservingScroll();
       break;
     }
-    case "detail-mode":
-      /* Text is the detail already on screen; Page opens the PDF
-         page (the old Verify jump) in Page mode. */
-      if (el.getAttribute("data-mode") === "page")
-        jumpTo(+el.getAttribute("data-page"), "page");
+    case "bar-mode": {
+      /* The top-bar Text | Page toggle. In the reader it flips the
+         page between Text and Page; on a detail Text is already on
+         screen and Page opens the PDF page (the old Verify jump)
+         in Page mode, carrying the detail's page range so Text
+         there returns here. */
+      var barMode = el.getAttribute("data-mode") === "text" ? "text" : "page";
+      if (view.tab === "read" && !view.detailStack.length)
+        chooseReaderMode(barMode);
+      else if (barMode === "page" && state.detailToggle)
+        jumpTo(state.detailToggle.page, "page",
+               state.detailToggle.returnFrom, state.detailToggle.returnTo);
       break;
+    }
     case "variant": state.detailVariant = +el.getAttribute("data-index"); rerenderPreservingScroll(); break;
     case "proc-variant": state.procVariant = +el.getAttribute("data-index"); rerenderPreservingScroll(); break;
     case "eff-toggle": {
@@ -6067,18 +6199,9 @@ document.addEventListener("click", function(e){
     case "zoom-out": state.zoom = Math.max(0.6, +(state.zoom - 0.25).toFixed(2)); updateReader(); break;
     case "zoom-in": state.zoom = Math.min(3, +(state.zoom + 0.25).toFixed(2)); updateReader(); break;
     case "zoom-fit": state.zoom = 1; updateReader(); break;
-    case "reader-mode": {
-      var mode = el.getAttribute("data-mode") === "text" ? "text" : "page";
-      if (mode !== state.readerMode){
-        state.readerMode = mode;
-        docPrefs.readerMode = mode;
-        saveDocPrefs();
-        syncEntryInPlace();
-        updateReader();
-        window.scrollTo(0, 0);
-      }
+    case "reader-mode":
+      chooseReaderMode(el.getAttribute("data-mode") === "text" ? "text" : "page");
       break;
-    }
     case "text-smaller":
     case "text-bigger": {
       var delta = act === "text-bigger" ? 0.1 : -0.1;
