@@ -2765,8 +2765,9 @@ function itemsHtml(){
 /* Aircraft selection for applicability. The registration picked once
    (typed, then tapped in the dropdown) is remembered on this device:
    multi-variant items/procedures open on the variant that lists it,
-   and every effectivity bar shows ✓/✗ for it, so nobody has to scan
-   a 397-aircraft list by eye to find their tail. */
+   and every effectivity bar — and the reader Text "Applicable to"
+   box — shows ✓/✗ for it, so nobody has to scan a 397-aircraft
+   list by eye to find their tail. */
 function myReg(){ return globalPrefs.aircraftReg || ""; }
 function setMyReg(reg){ globalPrefs.aircraftReg = reg || ""; saveGlobalPrefs(); }
 /* "vt-iab", "VTIAB" and "iab" all match VT-IAB */
@@ -2801,7 +2802,8 @@ function variantIndexForReg(variants, reg){
 }
 /* Type-a-registration box with its dropdown (filled by
    updateRegDropdown as the user types). scope: "detail" | "proc"
-   for the variant window, "eff" inside an effectivity note. */
+   for the variant window, "eff" inside an effectivity note,
+   "reader" in the reader Text "Applicable to" box. */
 function regComboHtml(scope, label){
   return '<div class="reg-combo"><input class="reg-input mono" type="text" ' +
     'data-reg-scope="' + scope + '" value="' + esc(myReg()) + '" ' +
@@ -5262,7 +5264,9 @@ function setReaderPage(page){
    (tappable through to the item card / (o) procedure), the repair
    interval table rebuilt as a table so its columns can't scramble,
    effectivity boxed (registration lists collapsed to a count, tap to
-   expand), ECAM alert colours kept, "Refer to Item/OpsProc …"
+   expand to the same type-a-registration dropdown the detail
+   effectivity bars have, picked aircraft ✓/✗ in the summary),
+   ECAM alert colours kept, "Refer to Item/OpsProc …"
    tappable inline. Works from the indexed page text, so it reads
    even when the PDF page itself can't render. Page mode stays the
    exact-layout check for tables and graphs. */
@@ -5382,18 +5386,38 @@ function readerTextHtml(page){
         full = (full + " " + lines[i]).trim();
       }
       var regs = full.match(/[A-Z]{2}-[A-Z]{3}/g) || [];
+      /* Registration selection, same as the item/procedure
+         effectivity bars: the summary leads with the picked
+         aircraft ✓/✗, and opening the box gives the typing
+         dropdown (scope "reader") with the full list tucked
+         under it — switching Page -> Text must not lose it.
+         An "except" applicability is left as printed: ✓/✗ read
+         from the list alone would invert its meaning. */
+      var picked = myReg();
+      var pickedListed = !!picked && regs.indexOf(picked) !== -1;
+      var plainList = !/\bexcept\b/i.test(full);
+      var pickedStatus = picked && regs.length && plainList
+        ? '<p class="reg-status ' + (pickedListed ? "ok" : "bad") + '">' +
+          esc(picked) +
+          (pickedListed ? " ✓ listed." : " ✗ not listed on this page.") + "</p>"
+        : "";
       if (full === "ALL")
-        push('<div class="rt-eff all"><p>Applicable to: ALL aircraft</p></div>');
-      else if (regs.length >= 4)
+        push('<div class="rt-eff all"><p>Applicable to: ' +
+          (picked ? esc(picked) + " ✓ · " : "") + "ALL aircraft</p></div>");
+      else if (regs.length >= 4 && plainList)
         push('<details class="rt-eff"><summary><span>Applicable to: ' +
+          (picked ? esc(picked) + (pickedListed ? " ✓" : " ✗") + " · " : "") +
           regs.length + ' aircraft listed</span>' +
           '<span class="rt-chev" aria-hidden="true" style="margin-left:auto">▸</span></summary>' +
-          '<ul class="reg-list" aria-label="Applicable aircraft registrations">' +
-          regs.map(function(reg){
-            return '<li class="reg mono">' + esc(reg) + "</li>";
-          }).join("") + "</ul></details>");
+          regComboHtml("reader",
+            "Type aircraft registration to check applicability on this page") +
+          pickedStatus +
+          allRegsHtml(regs, "All " + regs.length + " registrations", 24,
+                      "Applicable aircraft registrations") +
+          "</details>");
       else if (full)
-        push('<div class="rt-eff"><p>Applicable to: ' + esc(full) + "</p></div>");
+        push('<div class="rt-eff"><p>Applicable to: ' + esc(full) + "</p>" +
+          pickedStatus + "</div>");
       else
         push('<div class="rt-eff"><p>Applicable to: not extracted — check Page</p></div>');
       continue;
@@ -6170,8 +6194,11 @@ function updateRegDropdown(input){
   var key = regKey(input.value);
   var exact = typedReg(key);
   var rows = []; /* {reg, variant, tag, note} */
-  if (scope === "eff"){
-    var note = input.closest(".eff-note");
+  if (scope === "eff" || scope === "reader"){
+    /* The list being checked is the one in the box around the
+       input: an effectivity note, or the reader Text
+       "Applicable to" box for this page. */
+    var note = input.closest(scope === "reader" ? ".rt-eff" : ".eff-note");
     var regs = note ? Array.prototype.map.call(
       note.querySelectorAll(".reg"), function(li){ return li.textContent.trim(); }) : [];
     regs.forEach(function(r){
@@ -6180,7 +6207,8 @@ function updateRegDropdown(input){
         rows.push({reg:r, variant:-1, tag:"✓ listed", note:""});
     });
     if (exact && regs.indexOf(exact) === -1)
-      rows.unshift({reg:exact, variant:-1, tag:"✗ not listed",
+      rows.unshift({reg:exact, variant:-1,
+                    tag:scope === "reader" ? "✗ not on this page" : "✗ not listed",
                     note:"Tap to use as my aircraft"});
   } else {
     if (!pickerRegData || pickerRegData.scope !== scope) return;
@@ -6208,7 +6236,7 @@ function updateRegDropdown(input){
       '" data-act="reg-pick" data-reg="' + esc(r.reg) + '" data-scope="' + scope +
       '" data-variant="' + r.variant + '" role="option" aria-selected="' +
       (i === activeAt) + '" aria-label="Select aircraft ' + esc(r.reg) +
-      (scope === "eff" ? "" : ", variant " + (r.variant + 1)) + '">' +
+      (r.variant >= 0 ? ", variant " + (r.variant + 1) : "") + '">' +
       '<span class="reg-opt-reg mono">' + esc(r.reg) + "</span>" +
       (r.note ? '<span class="reg-opt-note">' + esc(r.note) + "</span>" : "") +
       '<span class="reg-opt-tag">' + esc(r.tag) + "</span></button>";
@@ -6243,6 +6271,20 @@ function effNoteIndex(el){
   if (!wrap) return -1;
   return Array.prototype.indexOf.call(
     document.querySelectorAll(".eff-wrap"), wrap);
+}
+/* Same, for the reader Text "Applicable to" box (a <details>):
+   picking/clearing re-renders the page text, so reopen the box
+   that was open, by its position among those on the page. */
+function readerEffIndex(el){
+  var box = el.closest ? el.closest("details.rt-eff") : null;
+  if (!box) return -1;
+  return Array.prototype.indexOf.call(
+    document.querySelectorAll("details.rt-eff"), box);
+}
+function reopenReaderEff(index){
+  if (index < 0) return;
+  var box = document.querySelectorAll("details.rt-eff")[index];
+  if (box) box.open = true;
 }
 document.addEventListener("pointerdown", function(e){
   Array.prototype.forEach.call(document.querySelectorAll(".eff-note.on"), function(note){
@@ -6514,6 +6556,7 @@ document.addEventListener("click", function(e){
     case "reg-pick": {
       var pickScope = el.getAttribute("data-scope");
       var pickEffAt = pickScope === "eff" ? effNoteIndex(el) : -1;
+      var pickReaderAt = pickScope === "reader" ? readerEffIndex(el) : -1;
       var pickVariant = +el.getAttribute("data-variant");
       setMyReg(el.getAttribute("data-reg"));
       if (pickScope === "detail"){
@@ -6525,16 +6568,19 @@ document.addEventListener("click", function(e){
       }
       rerenderPreservingScroll();
       reopenEffNote(pickEffAt);
+      reopenReaderEff(pickReaderAt);
       break;
     }
     case "reg-clear": {
       var clearScope = el.getAttribute("data-scope");
       var clearEffAt = clearScope === "eff" ? effNoteIndex(el) : -1;
+      var clearReaderAt = clearScope === "reader" ? readerEffIndex(el) : -1;
       setMyReg("");
       if (clearScope === "detail") state.detailVariantOpen = true;
       else if (clearScope === "proc") state.procVariantOpen = true;
       rerenderPreservingScroll();
       reopenEffNote(clearEffAt);
+      reopenReaderEff(clearReaderAt);
       break;
     }
     case "eff-toggle": {
