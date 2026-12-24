@@ -464,9 +464,28 @@ details.show-rest[open]>summary::after{transform:rotate(180deg)}
 .canvas-wrap{margin-top:.75rem;overflow:auto}
 canvas.page{display:block;background:#fff;border:1px solid var(--border);border-radius:.5rem}
 .reader-status{margin-top:.4rem;font-size:.75rem;color:var(--dim)}
-.prevnext{display:flex;gap:.5rem;margin-top:.75rem}
-.prevnext button{flex:1;border:1px solid var(--border);background:var(--surface);
-  border-radius:var(--radius);padding:.75rem;font-weight:700}
+/* Prev/Next stays pinned just above the bottom tab bar in Reader, so
+   Next can be tapped repeatedly in the same thumb position without
+   scrolling to the foot of each page (as in the propeller app).
+   Space is reserved at the reader foot so the bar never covers the
+   last lines. The offset is a little larger on narrow screens,
+   where the Operational Procedures tab wraps to two lines and the
+   tab bar is taller. */
+#readerView{padding-bottom:4.25rem}
+.prevnext{position:fixed;left:50%;transform:translateX(-50%);z-index:35;
+  width:min(48rem,100%);display:flex;gap:.5rem;
+  bottom:calc(3.85rem + max(env(safe-area-inset-bottom,0px),
+                           var(--bottom-padding,0px)));
+  padding:.4rem 1rem;border-top:1px solid var(--border);background:var(--bg);
+  background:color-mix(in srgb,var(--bg) 95%,transparent);
+  backdrop-filter:blur(6px)}
+@media (min-width:600px){
+  .prevnext{bottom:calc(3.6rem + max(env(safe-area-inset-bottom,0px),
+                                     var(--bottom-padding,0px)))}
+}
+.prevnext button{flex:1;min-height:2.4rem;border:1px solid var(--border);
+  background:var(--surface);border-radius:.7rem;padding:.45rem;font-weight:700;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .reader-error{margin-top:.75rem;border:1px solid var(--border);background:var(--surface);
   border-radius:var(--radius);padding:1rem;text-align:center}
 /* saved */
