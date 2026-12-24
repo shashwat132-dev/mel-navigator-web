@@ -233,12 +233,76 @@ details.ata-filter>summary::-webkit-details-marker{display:none}
 .detail-num{display:block;margin-top:.5rem;font-size:1.5rem;font-weight:700;line-height:1.2;color:var(--accent)}
 .detail-title{display:block;margin-top:.1rem;font-size:1.125rem;font-weight:700;line-height:1.25}
 /* effectivity variants: picking the wrong one means reading the wrong
-   conditions, so the picker stays an amber panel — but a compact one:
-   a one-line heading and slim buttons, so it no longer pushes the
-   dispatch conditions half a screen down */
-.variant-box{margin-top:.55rem;border:1.5px solid var(--eff-border);background:var(--eff-bg);
-  border-radius:.75rem;padding:.4rem .5rem}
-.variant-box>p{font-size:.8125rem;font-weight:800;line-height:1.25;color:var(--eff)}
+   conditions, so the selection stays an amber bar at the top naming
+   the aircraft picked (or "Select registration") and the variant in
+   use — collapsed to one line. Tapping it opens a floating window
+   over the content below (like the Info popover): type a few letters
+   of the registration, tap it in the dropdown, and the variant that
+   lists it opens — no scanning a 397-aircraft list by eye. The
+   registration is remembered on this device, so the next item or
+   procedure opens on the right variant and every effectivity bar
+   shows ✓/✗ for that aircraft. Picking a registration or a variant
+   does not collapse anything: the window stays open showing the
+   result, closed by hand with the ×, the bar again, a tap outside,
+   or Escape. The full aircraft list stays tucked in a collapsed
+   "All aircraft" row, so it cannot push the window off the screen */
+.variant-box{position:relative;margin-top:.55rem;border:1.5px solid var(--eff-border);
+  background:var(--eff-bg);border-radius:.75rem;padding:.15rem .5rem}
+.variant-toggle{display:flex;width:100%;align-items:center;gap:.5rem;min-height:2.5rem;
+  padding:.3rem .1rem;text-align:left}
+.variant-toggle-label{flex:none;font-size:.8125rem;font-weight:800;letter-spacing:.02em;
+  text-transform:uppercase;color:var(--eff)}
+.variant-toggle-main{flex:1;min-width:0;font-size:.9375rem;font-weight:800;line-height:1.3}
+.variant-toggle-chev{flex:none;font-size:1.05rem;font-weight:800;color:var(--eff)}
+.variant-pop{position:absolute;left:0;right:0;top:calc(100% + .4rem);z-index:45;
+  border:1.5px solid var(--eff-border);background:var(--surface);
+  border-radius:var(--radius);padding:.6rem .75rem .75rem;
+  box-shadow:0 10px 28px rgba(0,0,0,.22);
+  max-height:min(74dvh,38rem);overflow:auto;overscroll-behavior:contain}
+.variant-pop-head{display:flex;align-items:flex-start;gap:.5rem}
+.variant-pop-head p{flex:1;font-size:.9375rem;font-weight:800;line-height:1.25;color:var(--eff)}
+.variant-close{flex:none;margin:-.25rem -.25rem 0 0;border-radius:.4rem;padding:0 .5rem;
+  font-size:1rem;font-weight:700;line-height:1.4;color:var(--dim)}
+/* registration combobox: type a few letters, tap the registration in
+   the dropdown under the box. The dropdown sits in the flow (not
+   floating over the variant buttons) and scrolls inside itself */
+.reg-combo{position:relative;margin-top:.55rem}
+.reg-input{width:100%;border:1.5px solid var(--eff-border);background:var(--surface);
+  border-radius:.6rem;padding:.6rem 4.4rem .6rem .7rem;font-size:1rem;font-weight:700;
+  letter-spacing:.04em;text-transform:uppercase}
+.reg-input::placeholder{font-weight:600;letter-spacing:0;text-transform:none;color:var(--dim)}
+.reg-clear{position:absolute;right:.35rem;top:1.35rem;transform:translateY(-50%);
+  border:1px solid var(--border);background:var(--panel);border-radius:.45rem;
+  padding:.1rem .55rem;font-size:.8125rem;font-weight:700;color:var(--dim)}
+.reg-drop{margin-top:.4rem;border:1.5px solid var(--eff-border);border-radius:.6rem;
+  overflow:auto;max-height:36dvh;overscroll-behavior:contain;background:var(--surface)}
+.reg-drop[hidden]{display:none}
+.reg-opt{display:flex;width:100%;align-items:center;gap:.5rem;min-height:2.75rem;
+  padding:.5rem .7rem;text-align:left;border-top:1px solid var(--border)}
+.reg-opt:first-child{border-top:0}
+.reg-opt.active,.reg-opt:hover{background:var(--eff-bg)}
+.reg-opt-reg{font-weight:800;font-size:.9375rem}
+.reg-opt-note{font-size:.8125rem;color:var(--dim);font-weight:600}
+.reg-opt-tag{margin-left:auto;flex:none;font-size:.75rem;font-weight:800;color:var(--eff);
+  background:var(--eff-bg);border:1px solid var(--eff-border);border-radius:999px;
+  padding:.05rem .5rem;white-space:nowrap}
+.reg-drop-foot{padding:.5rem .7rem;font-size:.8125rem;color:var(--dim);
+  border-top:1px solid var(--border)}
+.reg-drop-foot:first-child{border-top:0}
+.reg-status{margin-top:.55rem;font-size:.875rem;font-weight:700;line-height:1.4}
+.reg-status.ok{color:var(--eff-all)}
+.reg-status.bad{color:var(--eff-unknown)}
+.reg-switch{margin-left:.35rem;border:1.5px solid var(--eff-border);background:var(--eff-bg);
+  border-radius:.45rem;padding:.1rem .55rem;font-size:.8125rem;font-weight:800;color:var(--eff)}
+.variant-or{margin-top:.75rem;font-size:.8125rem;font-weight:800;color:var(--dim)}
+.all-regs{margin-top:.75rem;border-top:1px solid var(--border);padding-top:.55rem}
+.all-regs>summary{cursor:pointer;list-style:none;font-size:.875rem;font-weight:800}
+.all-regs>summary::-webkit-details-marker{display:none}
+.all-regs>summary::after{content:" ▾";color:var(--eff)}
+.all-regs[open]>summary::after{content:" ▴"}
+.variant-regs{max-height:38vh;overflow:auto;overscroll-behavior:contain;
+  margin-top:.45rem;padding:.1rem}
+.variant-regs .reg-list{margin-top:0}
 .variant-grid{display:grid;grid-template-columns:1fr 1fr;gap:.35rem;margin-top:.35rem}
 .variant-btn{min-height:2rem;border:1.5px solid var(--eff-border);background:var(--surface);
   border-radius:.5rem;padding:.3rem .5rem;text-align:left;font-size:.8125rem;
@@ -298,6 +362,7 @@ table.mel td.num{font-size:1.125rem}
 .reg-list{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.5rem}
 .reg{border:1.5px solid var(--eff-border);background:var(--surface);border-radius:.4rem;
   padding:.25rem .5rem;font-size:13px;font-weight:800}
+.reg.mine{background:var(--eff-all-bg);border-color:var(--eff-all-border);color:var(--eff-all)}
 .eff-foot{margin-top:.6rem;border-top:1px solid var(--eff-border);padding-top:.5rem;
   font-size:.75rem;line-height:1.4;color:var(--dim)}
 .eff-foot span{display:block;overflow-wrap:anywhere}
@@ -767,7 +832,7 @@ var state = {
   items:[], ecam:[], outline:[], pageTexts:[], pageAta:[], colourPhrases:[],
   itemsByNumber:{}, stats:null,
   notice:"", uploadError:"", loading:false, cancelLoad:false, abortDownload:null,
-  contentsFilter:"", contentsFilterCollapsed:{}, itemsBrowseOpen:false, detailNumber:"", detailVariant:0, detailFocusKey:"", pendingCondScroll:"",
+  contentsFilter:"", contentsFilterCollapsed:{}, itemsBrowseOpen:false, detailNumber:"", detailVariant:0, detailVariantOpen:false, detailFocusKey:"", pendingCondScroll:"",
   detailOpenConds:{}, /* condition ref -> opened/closed by hand on the open item */
   detailToggle:null, /* {page, what, returnFrom, returnTo} for the top-bar Text | Page toggle on the open detail/procedure */
   /* Scoped contents lists: session-only mode/filter/expansion, like the
@@ -779,7 +844,7 @@ var state = {
   itemsContentsFilter:"", opsContentsFilter:"",
   itemsContentsExpanded:{}, opsContentsExpanded:{},
   itemsContentsFilterSig:null,
-  pendingProcScroll:false, procVariant:0, procVariantKey:"",
+  pendingProcScroll:false, procVariant:0, procVariantOpen:false, procVariantKey:"",
   zoom:1, readerMode:"page", textScale:1,
   bookmarkFormOpen:false, bookmarkLabel:"", bookmarkNote:"",
   replaceOpen:false, confirmDelete:false, savedError:"",
@@ -791,7 +856,9 @@ var view = {tab:"home", detailStack:[], itemsFilter:Object.assign({}, EMPTY_FILT
             textReturnFrom:0, textReturnTo:0};
 
 /* ---------- device-local preferences (favourites, recents, bookmarks) ---------- */
-var globalPrefs = {favs:[], itemRecents:[]};
+/* aircraftReg: the registration picked in an applicability dropdown,
+   remembered on this device so items open on its variant */
+var globalPrefs = {favs:[], itemRecents:[], aircraftReg:""};
 /* contentsExpanded is session-only: Home contents start collapsed on
    every open, so it is never restored from saved preferences. */
 var docPrefs = {bookmarks:[], pageRecents:[], lastPage:1, name:null, revision:null, contentsExpanded:[],
@@ -803,7 +870,10 @@ function lsGet(key, fallback){
 function lsSet(key, value){ try { localStorage.setItem(key, JSON.stringify(value)); } catch(e){} }
 function loadGlobalPrefs(){
   var p = lsGet("mel-web-global-v1", null);
-  if (p && Array.isArray(p.favs) && Array.isArray(p.itemRecents)) globalPrefs = p;
+  if (p && Array.isArray(p.favs) && Array.isArray(p.itemRecents)){
+    globalPrefs = p;
+    if (typeof globalPrefs.aircraftReg !== "string") globalPrefs.aircraftReg = "";
+  }
 }
 function saveGlobalPrefs(){ lsSet("mel-web-global-v1", globalPrefs); }
 function loadDocPrefs(fp){
@@ -2692,30 +2762,228 @@ function itemsHtml(){
 }
 
 /* ---------- item detail ---------- */
+/* Aircraft selection for applicability. The registration picked once
+   (typed, then tapped in the dropdown) is remembered on this device:
+   multi-variant items/procedures open on the variant that lists it,
+   and every effectivity bar shows ✓/✗ for it, so nobody has to scan
+   a 397-aircraft list by eye to find their tail. */
+function myReg(){ return globalPrefs.aircraftReg || ""; }
+function setMyReg(reg){ globalPrefs.aircraftReg = reg || ""; saveGlobalPrefs(); }
+/* "vt-iab", "VTIAB" and "iab" all match VT-IAB */
+function regKey(s){ return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+/* A fully typed registration, from "VT-IAB", "VTIAB" or just "IAB" */
+function typedReg(key){
+  if (/^VT[A-Z]{3}$/.test(key)) return "VT-" + key.slice(2);
+  if (/^[A-Z]{3}$/.test(key)) return "VT-" + key;
+  return "";
+}
+function variantApplicability(variant){
+  var text = ((variant && variant.applicability) || "").trim();
+  return {text:text, all:text === "ALL", regs:text.match(/VT-[A-Z]{3}/g) || []};
+}
+/* "listed" | "all" | "not" | "unknown" (applicability not extracted) */
+function regInVariant(reg, variant){
+  var a = variantApplicability(variant);
+  if (a.all) return "all";
+  if (!a.text) return "unknown";
+  return a.regs.indexOf(reg) !== -1 ? "listed" : "not";
+}
+/* The variant that applies to a registration: one listing it wins
+   over an ALL variant; -1 when no variant covers it. */
+function variantIndexForReg(variants, reg){
+  var allIdx = -1;
+  for (var i = 0; i < variants.length; i++){
+    var status = regInVariant(reg, variants[i]);
+    if (status === "listed") return i;
+    if (status === "all" && allIdx === -1) allIdx = i;
+  }
+  return allIdx;
+}
+/* Type-a-registration box with its dropdown (filled by
+   updateRegDropdown as the user types). scope: "detail" | "proc"
+   for the variant window, "eff" inside an effectivity note. */
+function regComboHtml(scope, label){
+  return '<div class="reg-combo"><input class="reg-input mono" type="text" ' +
+    'data-reg-scope="' + scope + '" value="' + esc(myReg()) + '" ' +
+    'placeholder="Type registration — e.g. VT-IAB" autocomplete="off" ' +
+    'autocapitalize="characters" autocorrect="off" spellcheck="false" ' +
+    'enterkeyhint="search" aria-label="' + esc(label) + '" aria-expanded="false">' +
+    (myReg()
+      ? '<button type="button" class="reg-clear" data-act="reg-clear" data-scope="' +
+        scope + '" aria-label="Clear selected aircraft ' + esc(myReg()) + '">Clear</button>'
+      : "") +
+    '<div class="reg-drop" hidden role="listbox" aria-label="Matching registrations"></div></div>';
+}
+function regChipsHtml(regs, ariaLabel){
+  var reg = myReg();
+  return '<ul class="reg-list" aria-label="' + esc(ariaLabel) + '">' +
+    regs.map(function(r){
+      return '<li class="reg mono' + (r === reg ? " mine" : "") + '">' + esc(r) + "</li>";
+    }).join("") + "</ul>";
+}
+/* The full registration list, tucked behind one neat row when long —
+   the typing dropdown above it is the way to check one aircraft. */
+function allRegsHtml(regs, title, directMax, ariaLabel){
+  if (regs.length <= directMax) return regChipsHtml(regs, ariaLabel);
+  return '<details class="all-regs"><summary>' + esc(title) + '</summary>' +
+    '<div class="variant-regs">' + regChipsHtml(regs, ariaLabel) + "</div></details>";
+}
+/* Registrations of the variant window currently open, for its
+   dropdown: [{reg, variant}] plus which variants are ALL. Only one
+   such window is ever on screen, so one slot is enough. */
+var pickerRegData = null;
+/* Effectivity variant selection, collapsed to a one-line bar at the
+   top naming the aircraft picked and the variant in use. Tapping
+   the bar opens a floating window (like the Info popover) with the
+   registration dropdown first, the variant buttons under it for
+   picking by hand, and the full aircraft list tucked away at the
+   bottom. Picking a registration or a variant keeps the window
+   open showing the result — it is closed by hand (×, the bar again,
+   a tap outside, or Escape), never by picking. Shared by the MEL
+   item detail and the (o) procedure view so both behave the same. */
+function variantPickerHtml(variants, selected, summaries, act, toggleAct, open, ariaLabel){
+  var current = variants[selected];
+  var currentSummary = summaries[selected] || "see page";
+  var scope = act === "proc-variant" ? "proc" : "detail";
+  var reg = myReg();
+  var status = reg ? regInVariant(reg, current) : "";
+  var varTag = "Var " + (selected + 1) + "/" + variants.length +
+    " · p. " + num(current.page);
+  var barMain = !reg ? "Select registration · " + varTag
+    : status === "listed" || status === "all" ? reg + " ✓ · " + varTag
+    : status === "not" ? reg + " ✗ not in " + varTag
+    : reg + " · " + varTag + " · check page";
+  var html = '<div class="variant-box' + (open ? " open" : "") + '">' +
+    '<button type="button" class="variant-toggle" data-act="' + toggleAct +
+      '" aria-expanded="' + !!open + '" aria-label="' +
+      (open ? "Hide" : "Show") + " aircraft selection and effectivity variants. Currently variant " +
+      (selected + 1) + " of " + variants.length + ", page " + current.page +
+      ", " + esc(currentSummary) + ". " +
+      (reg ? "Aircraft " + reg + (status === "not" ? " is not in this variant."
+              : status === "unknown" ? ", applicability not extracted."
+              : " applies to this variant.")
+           : "No aircraft selected.") + '">' +
+      '<span class="variant-toggle-label">Aircraft</span>' +
+      '<span class="variant-toggle-main mono truncate">' + esc(barMain) + "</span>" +
+      '<span class="variant-toggle-chev" aria-hidden="true">' +
+        (open ? "▴" : "▾") + "</span></button>";
+  if (open){
+    var a = variantApplicability(current);
+    var entries = [], allVariants = [], seenEntry = {};
+    variants.forEach(function(v, i){
+      var va = variantApplicability(v);
+      if (va.all) allVariants.push(i);
+      va.regs.forEach(function(r){
+        if (seenEntry[r + "|" + i]) return;
+        seenEntry[r + "|" + i] = 1;
+        entries.push({reg:r, variant:i});
+      });
+    });
+    pickerRegData = {scope:scope, entries:entries, allVariants:allVariants};
+    var statusHtml;
+    if (!reg)
+      statusHtml = '<p class="dim sm" style="margin-top:.55rem">Type a few letters, ' +
+        "tap your registration — the right variant opens. " +
+        "It is remembered for the next item.</p>";
+    else if (status === "listed")
+      statusHtml = '<p class="reg-status ok">' + esc(reg) + " ✓ — Variant " +
+        (selected + 1) + " applies to this aircraft.</p>";
+    else if (status === "all")
+      statusHtml = '<p class="reg-status ok">' + esc(reg) + " ✓ — Variant " +
+        (selected + 1) + " is for ALL aircraft.</p>";
+    else if (status === "unknown")
+      statusHtml = '<p class="reg-status bad">Applicability for Variant ' +
+        (selected + 1) + " was not extracted — verify on the PDF page.</p>";
+    else {
+      var other = variantIndexForReg(variants, reg);
+      statusHtml = other >= 0
+        ? '<p class="reg-status bad">' + esc(reg) + " ✗ not in Variant " +
+          (selected + 1) + " — it is in Variant " + (other + 1) + "." +
+          '<button type="button" class="reg-switch" data-act="' + act +
+          '" data-index="' + other + '">Switch to Variant ' + (other + 1) +
+          "</button></p>"
+        : '<p class="reg-status bad">' + esc(reg) +
+          " ✗ not listed in any variant — verify on the PDF page.</p>";
+    }
+    var listHtml = "";
+    if (a.regs.length)
+      listHtml = allRegsHtml(a.regs,
+        "All aircraft in Variant " + (selected + 1) + " · " + a.regs.length + " listed",
+        12, "Aircraft applicable to variant " + (selected + 1));
+    else if (a.all && !reg)
+      listHtml = '<p class="reg-status ok">Variant ' + (selected + 1) +
+        " · ALL aircraft</p>";
+    else if (!a.text && !reg)
+      listHtml = '<p class="dim sm" style="margin-top:.55rem">Applicability was ' +
+        "not extracted — verify on the PDF page.</p>";
+    else if (a.text && !a.all)
+      listHtml = '<details class="all-regs"><summary>Applicability as printed</summary>' +
+        '<p class="mono" style="margin-top:.45rem;font-size:13px;overflow-wrap:anywhere">' +
+        esc(a.text) + "</p></details>";
+    html += '<div class="variant-pop" role="group" aria-label="' + esc(ariaLabel) +
+      ' and applicable aircraft">' +
+      '<div class="variant-pop-head"><p>Select your aircraft</p>' +
+        '<button type="button" class="variant-close" data-act="' + toggleAct +
+        '" aria-label="Close aircraft selection">×</button></div>' +
+      regComboHtml(scope, "Type aircraft registration to select its variant") +
+      statusHtml +
+      '<p class="variant-or">Or pick a variant (' + variants.length + "):</p>" +
+      '<div class="variant-grid" role="group" aria-label="' + esc(ariaLabel) + '">' +
+      variants.map(function(v, i){
+        return '<button type="button" class="variant-btn' +
+          (i === selected ? " active" : "") + '" data-act="' + act +
+          '" data-index="' + i + '" aria-pressed="' + (i === selected) +
+          '" aria-label="Variant ' + (i + 1) + ", page " + v.page + ", " +
+          esc(summaries[i] || "see page") +
+          '. Show this variant">Variant ' + (i + 1) +
+          " · p. " + num(v.page) + '<span class="variant-sub truncate">' +
+          esc(summaries[i] || "see page") + "</span></button>";
+      }).join("") + "</div>" + listHtml + "</div>";
+  }
+  return html + "</div>";
+}
 function effectivityHtml(reference, variant, label){
   label = label || "Effectivity";
-  var text = (variant.applicability || "").trim();
-  var regs = text.match(/VT-[A-Z]{3}/g) || [];
+  var a = variantApplicability(variant);
+  var text = a.text, regs = a.regs;
+  var reg = myReg();
+  var status = reg ? regInVariant(reg, variant) : "";
   var summary = label === "Applicability" && regs.length
     ? regs.length + " aircraft listed" : applicabilitySummary(text);
-  if (text === "ALL") summary = "ALL aircraft";
-  var stateCls = text === "ALL" ? " eff-all" : (!text ? " eff-unknown" : "");
+  if (a.all) summary = "ALL aircraft";
+  /* The picked aircraft leads the bar, so ✓/✗ reads at a glance
+     without opening the note at all. */
+  if (reg && (regs.length || a.all))
+    summary = reg + (status === "not" ? " ✗" : " ✓") + " · " + summary;
+  var stateCls = a.all ? " eff-all" : (!text ? " eff-unknown" : "");
   var body;
-  if (text === "ALL") body = '<p class="mono" style="margin-top:.4rem;font-size:.875rem;font-weight:700">ALL aircraft</p>';
-  else if (!text) body = '<p class="dim sm" style="margin-top:.4rem">' + label +
-    ' was not extracted — verify on the PDF page.</p>';
+  if (a.all)
+    body = '<p class="mono" style="margin-top:.4rem;font-size:.875rem;font-weight:700">ALL aircraft</p>' +
+      (reg ? '<p class="reg-status ok">' + esc(reg) +
+        " ✓ — applies to all aircraft.</p>" : "");
+  else if (!text)
+    body = '<p class="dim sm" style="margin-top:.4rem">' + label +
+      ' was not extracted — verify on the PDF page.</p>';
   else if (regs.length){
-    body = '<ul class="reg-list" aria-label="Applicable aircraft registrations">' +
-      regs.map(function(reg){ return '<li class="reg mono">' + esc(reg) + "</li>"; }).join("") + "</ul>";
+    body = (regs.length >= 2
+        ? regComboHtml("eff", "Type aircraft registration to check applicability")
+        : "") +
+      (reg
+        ? '<p class="reg-status ' + (status === "listed" ? "ok" : "bad") + '">' +
+          esc(reg) + (status === "listed" ? " ✓ listed." : " ✗ not listed.") + "</p>"
+        : "") +
+      allRegsHtml(regs, "All " + regs.length + " registrations", 24,
+                  "Applicable aircraft registrations");
   } else {
-    body = '<p class="mono" style="margin-top:.4rem;font-size:13px;overflow-wrap:anywhere">' + esc(text) + "</p>";
+    body = '<p class="mono" style="margin-top:.4rem;font-size:13px;overflow-wrap:anywhere">' +
+      esc(text) + "</p>";
   }
   var foot = (variant.section || variant.ident)
     ? '<p class="eff-foot">' +
       (variant.section ? "<span>" + esc(variant.section) + " " + esc(variant.sectionTitle) + "</span>" : "") +
       (variant.ident ? '<span class="mono">Ident.: ' + esc(variant.ident) + "</span>" : "") + "</p>"
     : "";
-  return '<div class="eff-wrap' + stateCls + '">' +
+  return '<div class="eff-wrap' + stateCls + '" data-eff-key="' + esc(reference) + '">' +
     '<button type="button" class="eff-btn" data-act="eff-toggle" aria-expanded="false" aria-pressed="false" ' +
       'aria-label="Show ' + label.toLowerCase() + ' for ' + esc(reference) + (summary ? ": " + esc(summary) : "") + '">' +
       '<span class="eff-label">' + label + '</span>' +
@@ -2970,8 +3238,11 @@ function detailHtml(number){
   var focusRef = /\d[A-Z]$/.test(number) ? number : "";
   var focusSuffix = focusRef ? focusRef.slice(-1) : "";
   if (state.detailNumber !== data.number){
-    state.detailNumber = data.number; state.detailVariant = 0; state.detailFocusKey = "";
+    state.detailNumber = data.number; state.detailVariant = 0; state.detailVariantOpen = false; state.detailFocusKey = "";
     state.detailOpenConds = {};
+    /* Open on the picked aircraft's variant, when one covers it */
+    var regVariant = myReg() ? variantIndexForReg(data.variants, myReg()) : -1;
+    if (regVariant >= 0) state.detailVariant = regVariant;
   }
   var focusKey = data.number + "|" + focusRef;
   if (state.detailFocusKey && state.detailFocusKey !== focusKey)
@@ -3021,17 +3292,13 @@ function detailHtml(number){
   }
 
   if (data.variants.length > 1){
-    html += '<div class="variant-box"><p>' +
-      data.variants.length + " effectivity variants — pick yours:</p>" +
-      '<div class="variant-grid" role="group" aria-label="Effectivity variant">' +
-      data.variants.map(function(v, i){
-        return '<button type="button" class="variant-btn' + (i === state.detailVariant ? " active" : "") +
-          '" data-act="variant" data-index="' + i + '" aria-pressed="' + (i === state.detailVariant) +
-          '" aria-label="Variant ' + (i + 1) + ", page " + v.page + ", " +
-          esc(applicabilitySummary(v.applicability) || "see page") + '">Variant ' + (i + 1) +
-          " · p. " + num(v.page) + '<span class="variant-sub truncate">' +
-          esc(applicabilitySummary(v.applicability) || "see page") + "</span></button>";
-      }).join("") + "</div></div>";
+    html += variantPickerHtml(data.variants,
+      Math.min(Math.max(state.detailVariant, 0), data.variants.length - 1),
+      data.variants.map(function(v){
+        return applicabilitySummary(v.applicability) || "see page";
+      }),
+      "variant", "variant-toggle", state.detailVariantOpen,
+      "Effectivity variant");
   }
 
   html += '<h3 style="margin-top:1rem;font-size:1rem;font-weight:700">Dispatch conditions (' +
@@ -3656,7 +3923,10 @@ function proceduresHtml(){
         var procVariants = extracted.variants;
         var procKey = proc.ref + "|" + proc.page;
         if (state.procVariantKey !== procKey){
-          state.procVariantKey = procKey; state.procVariant = 0;
+          state.procVariantKey = procKey; state.procVariant = 0; state.procVariantOpen = false;
+          /* Open on the picked aircraft's variant, when one covers it */
+          var procRegVariant = myReg() ? variantIndexForReg(procVariants, myReg()) : -1;
+          if (procRegVariant >= 0) state.procVariant = procRegVariant;
         }
         var procVariantIndex = Math.min(Math.max(state.procVariant, 0),
                                         procVariants.length - 1);
@@ -3674,23 +3944,14 @@ function proceduresHtml(){
         });
         var variantPicker = "";
         if (procVariants.length > 1){
-          variantPicker = '<div class="variant-box"><p>' +
-            procVariants.length +
-            " effectivity variants — pick yours:</p>" +
-            '<div class="variant-grid" role="group" aria-label="Effectivity variant for ' +
-            esc(proc.ref) + '">' +
-            procVariants.map(function(v, i){
+          variantPicker = variantPickerHtml(procVariants, procVariantIndex,
+            procVariants.map(function(v){
               var summary = applicabilitySummary(v.applicability) || "see page";
               if (v.title && v.title !== proc.title) summary += " · " + v.title;
-              return '<button type="button" class="variant-btn' +
-                (i === procVariantIndex ? " active" : "") +
-                '" data-act="proc-variant" data-index="' + i +
-                '" aria-pressed="' + (i === procVariantIndex) +
-                '" aria-label="Variant ' + (i + 1) + ", page " + v.page + ", " +
-                esc(summary) + '">Variant ' + (i + 1) + " · p. " + num(v.page) +
-                '<span class="variant-sub truncate">' + esc(summary) +
-                "</span></button>";
-            }).join("") + "</div></div>";
+              return summary;
+            }),
+            "proc-variant", "proc-variant-toggle", state.procVariantOpen,
+            "Effectivity variant for " + proc.ref);
         }
         /* Text | Page toggle lives in the top bar (see
            syncBarToggle), pointed at the variant picked here. */
@@ -5575,7 +5836,8 @@ function commitDoc(result, opts){
   state.replaceOpen = false;
   state.confirmDelete = false;
   state.contentsFilter = "";
-  state.detailNumber = ""; state.detailVariant = 0;
+  state.detailNumber = ""; state.detailVariant = 0; state.detailVariantOpen = false;
+  state.procVariant = 0; state.procVariantOpen = false; state.procVariantKey = "";
   state.detailFocusKey = ""; state.pendingCondScroll = "";
   state.detailOpenConds = {};
   loadDocPrefs(result.doc.fingerprint);
@@ -5875,11 +6137,121 @@ function closeEff(wrap){
   btn.setAttribute("aria-label", btn.getAttribute("aria-label").replace(/^Hide/, "Show"));
   btn.querySelector(".eff-chev").textContent = "▾";
 }
+/* Close the floating variant window without a re-render, so a tap
+   outside it still lands on whatever was tapped underneath. */
+function closeVariantPops(){
+  state.detailVariantOpen = false;
+  state.procVariantOpen = false;
+  Array.prototype.forEach.call(document.querySelectorAll(".variant-box.open"), function(box){
+    box.classList.remove("open");
+    var pop = box.querySelector(".variant-pop");
+    if (pop) pop.remove();
+    var toggle = box.querySelector(".variant-toggle");
+    if (toggle){
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.setAttribute("aria-label",
+        toggle.getAttribute("aria-label").replace(/^Hide/, "Show"));
+      toggle.querySelector(".variant-toggle-chev").textContent = "▾";
+    }
+  });
+}
+/* Registration dropdown: filled in place as the user types (no
+   re-render, so the box keeps focus and the keyboard stays up).
+   Rows are buttons handled by the reg-pick click case. */
+function hideRegDropdown(input){
+  var drop = input.parentNode.querySelector(".reg-drop");
+  if (drop) drop.hidden = true;
+  input.setAttribute("aria-expanded", "false");
+}
+function updateRegDropdown(input){
+  var scope = input.getAttribute("data-reg-scope");
+  var drop = input.parentNode.querySelector(".reg-drop");
+  if (!drop) return;
+  var key = regKey(input.value);
+  var exact = typedReg(key);
+  var rows = []; /* {reg, variant, tag, note} */
+  if (scope === "eff"){
+    var note = input.closest(".eff-note");
+    var regs = note ? Array.prototype.map.call(
+      note.querySelectorAll(".reg"), function(li){ return li.textContent.trim(); }) : [];
+    regs.forEach(function(r){
+      if ((!key || regKey(r).indexOf(key) !== -1) &&
+          !rows.some(function(row){ return row.reg === r; }))
+        rows.push({reg:r, variant:-1, tag:"✓ listed", note:""});
+    });
+    if (exact && regs.indexOf(exact) === -1)
+      rows.unshift({reg:exact, variant:-1, tag:"✗ not listed",
+                    note:"Tap to use as my aircraft"});
+  } else {
+    if (!pickerRegData || pickerRegData.scope !== scope) return;
+    pickerRegData.entries.forEach(function(entry){
+      if (!key || regKey(entry.reg).indexOf(key) !== -1)
+        rows.push({reg:entry.reg, variant:entry.variant,
+                   tag:"Variant " + (entry.variant + 1), note:""});
+    });
+    if (exact && !rows.some(function(r){ return r.reg === exact; })){
+      if (pickerRegData.allVariants.length)
+        pickerRegData.allVariants.forEach(function(i){
+          rows.unshift({reg:exact, variant:i,
+                        tag:"Variant " + (i + 1) + " · ALL", note:""});
+        });
+      else
+        rows.unshift({reg:exact, variant:-1, tag:"✗ not listed",
+                      note:"Tap to use as my aircraft"});
+    }
+  }
+  var shown = rows.slice(0, 40);
+  var activeAt = 0;
+  shown.forEach(function(r, i){ if (exact && r.reg === exact) activeAt = i; });
+  drop.innerHTML = shown.map(function(r, i){
+    return '<button type="button" class="reg-opt' + (i === activeAt ? " active" : "") +
+      '" data-act="reg-pick" data-reg="' + esc(r.reg) + '" data-scope="' + scope +
+      '" data-variant="' + r.variant + '" role="option" aria-selected="' +
+      (i === activeAt) + '" aria-label="Select aircraft ' + esc(r.reg) +
+      (scope === "eff" ? "" : ", variant " + (r.variant + 1)) + '">' +
+      '<span class="reg-opt-reg mono">' + esc(r.reg) + "</span>" +
+      (r.note ? '<span class="reg-opt-note">' + esc(r.note) + "</span>" : "") +
+      '<span class="reg-opt-tag">' + esc(r.tag) + "</span></button>";
+  }).join("") +
+  (rows.length > shown.length
+    ? '<p class="reg-drop-foot">+' + num(rows.length - shown.length) +
+      " more — keep typing to narrow</p>"
+    : shown.length ? ""
+    : '<p class="reg-drop-foot">No registration matches — keep typing, ' +
+      "or check the letters.</p>");
+  drop.hidden = false;
+  input.setAttribute("aria-expanded", "true");
+}
+/* Reopen the effectivity note that was open before a re-render
+   (picking/clearing the aircraft inside it), by its position among
+   the notes on screen. */
+function reopenEffNote(index){
+  if (index < 0) return;
+  var wrap = document.querySelectorAll(".eff-wrap")[index];
+  if (!wrap) return;
+  var note = wrap.querySelector(".eff-note");
+  var btn = wrap.querySelector(".eff-btn");
+  note.classList.add("on");
+  btn.classList.add("open");
+  btn.setAttribute("aria-expanded", "true");
+  btn.setAttribute("aria-pressed", "true");
+  btn.setAttribute("aria-label", btn.getAttribute("aria-label").replace(/^Show/, "Hide"));
+  btn.querySelector(".eff-chev").textContent = "▴";
+}
+function effNoteIndex(el){
+  var wrap = el.closest ? el.closest(".eff-wrap") : null;
+  if (!wrap) return -1;
+  return Array.prototype.indexOf.call(
+    document.querySelectorAll(".eff-wrap"), wrap);
+}
 document.addEventListener("pointerdown", function(e){
   Array.prototype.forEach.call(document.querySelectorAll(".eff-note.on"), function(note){
     var wrap = note.closest(".eff-wrap");
     if (wrap && !wrap.contains(e.target)) closeEff(wrap);
   });
+  if (!(e.target.closest && e.target.closest(".variant-box")) &&
+      document.querySelector(".variant-pop"))
+    closeVariantPops();
   var info = $("infoWrap");
   if (info && info.open && !info.contains(e.target)) info.open = false;
 });
@@ -5892,10 +6264,53 @@ document.addEventListener("toggle", function(e){
     state.detailOpenConds[el.getAttribute("data-cond-ref")] = el.open;
 }, true);
 document.addEventListener("keydown", function(e){
+  var input = e.target && e.target.classList &&
+    e.target.classList.contains("reg-input") ? e.target : null;
+  if (input && (e.key === "ArrowDown" || e.key === "ArrowUp" ||
+                e.key === "Enter" || e.key === "Escape")){
+    var drop = input.parentNode.querySelector(".reg-drop");
+    var opts = drop && !drop.hidden
+      ? Array.prototype.slice.call(drop.querySelectorAll(".reg-opt")) : [];
+    if (e.key === "Escape" && opts.length){
+      /* First Escape closes just the dropdown, not the whole window */
+      hideRegDropdown(input);
+      return;
+    }
+    if (e.key === "Enter"){
+      e.preventDefault();
+      if (!opts.length){ updateRegDropdown(input); return; }
+      var active = drop.querySelector(".reg-opt.active") || opts[0];
+      if (active) active.click();
+      return;
+    }
+    if (e.key === "ArrowDown" || e.key === "ArrowUp"){
+      e.preventDefault();
+      if (!opts.length){ updateRegDropdown(input); return; }
+      var at = opts.indexOf(drop.querySelector(".reg-opt.active"));
+      at = e.key === "ArrowDown"
+        ? Math.min(at + 1, opts.length - 1) : Math.max(at - 1, 0);
+      opts.forEach(function(opt, i){
+        opt.classList.toggle("active", i === at);
+        opt.setAttribute("aria-selected", i === at);
+      });
+      opts[at].scrollIntoView({block:"nearest"});
+      return;
+    }
+  }
   if (e.key !== "Escape") return;
   Array.prototype.forEach.call(document.querySelectorAll(".eff-note.on"), function(note){
     closeEff(note.closest(".eff-wrap"));
   });
+  closeVariantPops();
+});
+/* Tapping the registration box opens its dropdown straight away;
+   a remembered registration is selected so typing replaces it. */
+document.addEventListener("focusin", function(e){
+  if (e.target && e.target.classList &&
+      e.target.classList.contains("reg-input")){
+    if (e.target.value) e.target.select();
+    updateRegDropdown(e.target);
+  }
 });
 /* When the MEL Items tab was last tapped, for its double-tap shortcut
    to the contents list (see the "tab" case below). */
@@ -6087,8 +6502,41 @@ document.addEventListener("click", function(e){
                state.detailToggle.returnFrom, state.detailToggle.returnTo);
       break;
     }
-    case "variant": state.detailVariant = +el.getAttribute("data-index"); rerenderPreservingScroll(); break;
-    case "proc-variant": state.procVariant = +el.getAttribute("data-index"); rerenderPreservingScroll(); break;
+    case "variant-toggle": state.detailVariantOpen = !state.detailVariantOpen; rerenderPreservingScroll(); break;
+    case "proc-variant-toggle": state.procVariantOpen = !state.procVariantOpen; rerenderPreservingScroll(); break;
+    /* Picking a variant keeps the floating window open — its aircraft
+       list swaps to the variant picked; closing is by hand only. */
+    case "variant": state.detailVariant = +el.getAttribute("data-index"); state.detailVariantOpen = true; rerenderPreservingScroll(); break;
+    case "proc-variant": state.procVariant = +el.getAttribute("data-index"); state.procVariantOpen = true; rerenderPreservingScroll(); break;
+    /* Picking a registration in the dropdown: remember the aircraft,
+       open the variant that lists it, keep the window/note open
+       showing the ✓ result. */
+    case "reg-pick": {
+      var pickScope = el.getAttribute("data-scope");
+      var pickEffAt = pickScope === "eff" ? effNoteIndex(el) : -1;
+      var pickVariant = +el.getAttribute("data-variant");
+      setMyReg(el.getAttribute("data-reg"));
+      if (pickScope === "detail"){
+        if (pickVariant >= 0) state.detailVariant = pickVariant;
+        state.detailVariantOpen = true;
+      } else if (pickScope === "proc"){
+        if (pickVariant >= 0) state.procVariant = pickVariant;
+        state.procVariantOpen = true;
+      }
+      rerenderPreservingScroll();
+      reopenEffNote(pickEffAt);
+      break;
+    }
+    case "reg-clear": {
+      var clearScope = el.getAttribute("data-scope");
+      var clearEffAt = clearScope === "eff" ? effNoteIndex(el) : -1;
+      setMyReg("");
+      if (clearScope === "detail") state.detailVariantOpen = true;
+      else if (clearScope === "proc") state.procVariantOpen = true;
+      rerenderPreservingScroll();
+      reopenEffNote(clearEffAt);
+      break;
+    }
     case "eff-toggle": {
       var wrap = el.closest(".eff-wrap");
       var note = wrap.querySelector(".eff-note");
@@ -6410,7 +6858,9 @@ document.addEventListener("change", function(e){
   if (prefix) noteChosenFile(prefix, e.target.files && e.target.files[0]);
 });
 document.addEventListener("input", function(e){
-  if (e.target.id === "contentsFilter"){
+  if (e.target.classList && e.target.classList.contains("reg-input")){
+    updateRegDropdown(e.target);
+  } else if (e.target.id === "contentsFilter"){
     state.contentsFilter = e.target.value;
     state.contentsFilterCollapsed = {};
     var rows = $("contentsRows");
