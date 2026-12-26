@@ -3029,9 +3029,13 @@ function fuzzySuggestions(query){
   return scored.slice(0, 3);
 }
 /* ---------- home search autosuggestions ----------
-   As the user types in Search MEL, matching MEL items and their
-   conditions (27-93 → 27-93-01A), ECAM alerts and (o) procedures
-   are offered under the box; tapping one opens it directly, while
+   As the user types in Search MEL, matching MEL items, ECAM alerts
+   and (o) procedures are offered under the box; a dispatch
+   condition (25-65-03A) is offered only when its parent item
+   (25-65-03) does not itself match — e.g. its exact reference or
+   its own title typed — never as a second "Item" row beside the
+   parent, which already shows the condition inside it. Tapping
+   one opens it directly, while
    Search / Enter still runs the full search (items, ECAM,
    contents and page text) exactly as before. Suggestions come
    from references and titles only — a word that occurs only in a
@@ -3160,6 +3164,24 @@ function searchSuggestions(query, limit){
       if (alt !== -1) score = alt + 0.5;
     }
     if (score !== -1) scored.push({entry:entry, score:score});
+  });
+  /* One row per item: a letter-suffixed dispatch condition is part
+     of its parent item, not a second item — "Crow" matched both
+     25-65-03 Crash Axe/Crowbar and its sole condition 25-65-03A
+     (whose title falls back to the item's), listing the same item
+     twice and inflating the "+N more" count. When the parent item
+     itself matches, drop its conditions here, before ranking,
+     capping and counting, so the item shows once and tapping it
+     opens it with the condition inside. A condition whose parent
+     does not match (exact 25-65-03A typed, or a word only in the
+     condition's own title) stays, and still opens the item
+     focused on that condition. */
+  var matchedItemBases = {};
+  scored.forEach(function(s){
+    if (s.entry.kind === "item") matchedItemBases[s.entry.base] = 1;
+  });
+  scored = scored.filter(function(s){
+    return !(s.entry.kind === "cond" && matchedItemBases[s.entry.base]);
   });
   /* Number typed: the item/condition itself first. Word typed:
      ECAM first, mirroring the full search results order. */
