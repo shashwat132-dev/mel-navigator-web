@@ -3074,20 +3074,25 @@ function suggestionIndex(){
            "cond|" + c.ref);
     });
   });
-  state.ecam.forEach(function(e){
+  state.ecam.forEach(function(e, ecamIndex){
     if (reg && regInVariant(reg, e) === "not") return;
     /* Same referred-item filtering as the ECAM result cards: a ref
-       whose item has no variant for this aircraft is not offered
-       as the way in. */
+       whose item has no variant for this aircraft is not shown
+       among the entry's referred items. The suggestion itself
+       opens this ECAM entry (by index + alert + page, so duplicate
+       alert names keep their own variant), never a referred item;
+       ref stays the first referred item only so typing that item
+       number still finds the alert. */
     var refs = (e.itemRefs || []).filter(function(ref){
       if (!reg) return true;
       var base = ref.replace(/[A-Z]$/, "");
       return !(state.itemsByNumber[base] || []).length ||
         itemApplicable(base, reg);
     });
-    push({kind:"ecam", ref:refs[0] || "", number:refs[0] || "",
+    push({kind:"ecam", ref:refs[0] || "", number:"",
           base:(refs[0] || "").replace(/[A-Z]$/, ""),
-          title:e.alert || "", page:e.page, refs:refs, extra:refs.join(" ")},
+          title:e.alert || "", page:e.page, refs:refs, extra:refs.join(" "),
+          ecamIndex:ecamIndex, alert:e.alert || ""},
          "ecam|" + (e.alert || "") + "|" + refs.join(" "));
   });
   procedureIndex().o.forEach(function(proc){
@@ -4471,7 +4476,41 @@ function catListHtml(){
     "Cat A validity in remarks. Tap a Cat to see its items.</p>" +
     '<ul class="cat-list">' + rows + "</ul>";
 }
-function ecamCardHtml(e, matchedQuery){
+/* An ECAM entry opened as a detail rides in detailStack beside MEL
+   item numbers, encoded with its index in state.ecam plus alert and
+   page: Back, the Text | Page toggle and tapping a referred-item
+   pill from the entry (which pushes that item) then all behave as
+   they do from an item detail, and a restored nav entry can still
+   find its entry by alert + page if the index has moved. */
+function ecamDetailKey(index, alert, page){
+  return "ecam:" + index + ":" + page + ":" +
+    encodeURIComponent(alert || "");
+}
+function isEcamDetailKey(key){
+  return typeof key === "string" && key.indexOf("ecam:") === 0;
+}
+function ecamAlertFromKey(key){
+  var m = /^ecam:\d+:\d+:(.*)$/.exec(key || "");
+  if (!m) return "";
+  try { return decodeURIComponent(m[1]); } catch(e){ return m[1]; }
+}
+function ecamEntryForKey(key){
+  var m = /^ecam:(\d+):(\d+):(.*)$/.exec(key || "");
+  if (!m) return null;
+  var alert = ecamAlertFromKey(key), page = +m[2];
+  var atIndex = state.ecam[+m[1]];
+  if (atIndex && atIndex.alert === alert && atIndex.page === page)
+    return atIndex;
+  var sameAlert = null;
+  for (var i = 0; i < state.ecam.length; i++){
+    var e = state.ecam[i];
+    if (e.alert !== alert) continue;
+    if (e.page === page) return e;
+    if (!sameAlert) sameAlert = e;
+  }
+  return sameAlert;
+}
+function ecamCardHtml(e, matchedQuery, isDetail){
   var reg = myReg();
   var visibleRefs = (e.itemRefs || []).filter(function(ref){
     if (!reg) return true;
@@ -4487,7 +4526,9 @@ function ecamCardHtml(e, matchedQuery){
                   : "MEL item " + esc(ref)) +
       (matched ? " (matches your search)" : "") + '">→ <span class="mono">' + esc(ref) + "</span></button>";
   }).join("");
-  var firstRef = visibleRefs[0];
+  var openEcamAttrs = 'data-act="open-ecam" data-ecam-index="' +
+    state.ecam.indexOf(e) + '" data-alert="' + esc(e.alert) +
+    '" data-page="' + e.page + '"';
   var effBadge = "";
   if (reg){
     var status = regInVariant(reg, e);
@@ -4523,11 +4564,13 @@ function ecamCardHtml(e, matchedQuery){
   var main;
   if (tableFound){
     /* The table carries its own tappable references, so it cannot
-       sit inside the whole-card button: the alert title is the
-       button that opens the first referred item instead. */
-    main = (firstRef
-      ? '<button type="button" class="ecam-alert-btn" data-act="open-item" data-number="' +
-        esc(firstRef) + '" aria-label="Open MEL item ' + esc(firstRef) + '">' +
+       sit inside a whole-card button: the alert title is the button
+       that opens this ECAM entry. Only a specific referred-item
+       reference — in a table cell or a pill below — opens that
+       MEL item. On the entry's own detail the title is plain. */
+    main = (!isDetail
+      ? '<button type="button" class="ecam-alert-btn" ' + openEcamAttrs +
+        ' aria-label="Open ECAM entry ' + esc(e.alert) + '">' +
         alertHtml + "</button>"
       : '<p style="font-weight:600;line-height:1.35">' + alertHtml + "</p>") +
       dispatchTextHtml(dispatchLines.slice(0, tableAt)) +
@@ -4537,19 +4580,62 @@ function ecamCardHtml(e, matchedQuery){
   } else {
     main = '<p style="font-weight:600;line-height:1.35">' + alertHtml + "</p>" +
       dispatchTextHtml(dispatchLines);
-    /* Whole card body opens the referred item — only the PDF button
-       (and any extra ref chips) do something else. */
-    if (firstRef)
-      main = '<button type="button" class="ecam-main" data-act="open-item" data-number="' +
-        esc(firstRef) + '" aria-label="Open MEL item ' + esc(firstRef) + '">' + main + "</button>";
+    /* Whole card body opens this ECAM entry — only the PDF button
+       and the referred-item pills below do something else. On the
+       entry's own detail the body is plain, not a button to itself. */
+    if (!isDetail)
+      main = '<button type="button" class="ecam-main" ' + openEcamAttrs +
+        ' aria-label="Open ECAM entry ' + esc(e.alert) + '">' + main + "</button>";
   }
   return '<li class="ecam-card">' + main +
-    (refs || matchedQuery !== undefined
+    (refs || matchedQuery !== undefined || isDetail
       ? '<div class="ecam-actions">' + refs +
         '<button type="button" class="ecam-page mono" data-act="jump" data-page="' + e.page + '">PDF p. ' + num(e.page) + "</button></div>"
       : '<button type="button" class="source-link mono" data-act="jump" data-page="' + e.page +
         '">ECAM entry: PDF p. ' + num(e.page) + "</button>") +
     "</li>";
+}
+/* The ECAM / MEL Entry itself: its AIRCRAFT STATUS | CONDITION OF
+   DISPATCH table (or dispatch text) with the referred MEL items as
+   pills, plus its applicability. Reached by tapping the alert in
+   autosuggestions, search results or an item's "ECAM alerts
+   referring here" — never by way of a referred item. */
+function ecamDetailHtml(key){
+  state.detailToggle = null;
+  var e = ecamEntryForKey(key);
+  if (!e){
+    return '<section class="view"><p class="error-text" role="alert">ECAM entry ' +
+      esc(ecamAlertFromKey(key)) +
+      " was not found in the extracted entries. It may not be in this MEL.</p></section>";
+  }
+  setDetailToggle(e.page, "ECAM entry " + e.alert, e.page, e.page);
+  var head = '<div class="detail-head"><span class="mono dim sm">ATA ' +
+    esc(e.ata) + (ATA_LABEL[e.ata] ? " · " + esc(ATA_LABEL[e.ata]) : "") +
+    '</span><span style="flex:1"></span>' +
+    '<span class="tag">MEL Entry · ECAM</span></div>';
+  var reg = myReg();
+  if (reg && regInVariant(reg, e) === "not"){
+    /* Reached directly (Back, a restored view) while an aircraft
+       filter is on: say plainly that this entry does not apply to
+       the tail, as the item detail does, instead of showing another
+       tail's dispatch conditions. */
+    return '<section class="view">' + head +
+      '<h2><span class="detail-title">' + colourTextHtml(e.alert) + "</span></h2>" +
+      '<p class="focus-note" role="status"><strong class="mono">' + esc(reg) +
+      " ✗</strong> — this ECAM entry is not applicable to the selected aircraft, " +
+      "so its dispatch conditions are hidden while the aircraft filter is on.</p>" +
+      '<div class="proc-actions">' +
+      '<button type="button" class="btn" data-act="aircraft-clear" ' +
+        'aria-label="All aircraft — clear the ' + esc(reg) +
+        ' filter and show this ECAM entry">All aircraft</button>' +
+      '<button type="button" class="verify-btn mono" data-act="jump" data-page="' +
+        e.page + '" aria-label="Verify ECAM entry ' + esc(e.alert) +
+        " on PDF page " + e.page + '">PDF p. ' + num(e.page) +
+        "</button></div></section>";
+  }
+  return '<section class="view">' + head +
+    '<ul class="cards">' + ecamCardHtml(e, undefined, true) + "</ul>" +
+    effectivityHtml(e.alert, e, "Applicability") + "</section>";
 }
 function detailHtml(number){
   state.detailToggle = null;
@@ -6276,6 +6362,10 @@ function persistNav(){
 }
 function viewLabel(v){
   var detail = v.detailStack[v.detailStack.length - 1];
+  if (isEcamDetailKey(detail)){
+    var alert = ecamAlertFromKey(detail);
+    return "ECAM " + (alert.length > 42 ? alert.slice(0, 42) + "…" : alert);
+  }
   if (detail) return "item " + detail;
   switch (v.tab){
     case "home": return v.searchQuery ? "search “" + v.searchQuery + "”" : "Home";
@@ -6400,8 +6490,9 @@ function scrollToFocusedCond(){
 }
 function openItem(number){
   if (!number) return;
-  /* Selecting a MEL item anywhere (Home search, contents, ECAM alert,
-     Ops, Read, Saved) moves to the MEL Items tab beside Home, with the
+  /* Selecting a MEL item anywhere (Home search, contents, an ECAM
+     entry's referred-item pill, Ops, Read, Saved) moves to the MEL
+     Items tab beside Home, with the
      item open there. Keep the condition letter (21-52-01H) in the stack
      so the detail page can focus that condition; a plain number shows
      them all collapsed. From inside another item (cross-reference) the stack
@@ -6417,6 +6508,18 @@ function openItem(number){
   navigate({tab:"items",
             detailStack:view.detailStack.length
               ? view.detailStack.concat([number]) : [number]});
+}
+function openEcam(index, alert, page){
+  /* Tapping an ECAM alert anywhere (autosuggestions, search results,
+     an item's referring alerts) opens that ECAM / MEL Entry itself.
+     Only tapping a specific referred-item reference or pill opens
+     that MEL item (openItem). From inside an item or another entry
+     the stack grows, so Back returns there. */
+  var key = ecamDetailKey(index, alert, page);
+  if (view.detailStack[view.detailStack.length - 1] === key) return;
+  navigate({tab:"items",
+            detailStack:view.detailStack.length
+              ? view.detailStack.concat([key]) : [key]});
 }
 /* Every "PDF p." / verify / bookmark / contents jump lands on the
    printed page, whatever mode was last chosen for reading; the
@@ -6573,7 +6676,10 @@ function renderView(){
   $("view").hidden = showReader;
   if (showReader){ updateReader(); return; }
   var html;
-  if (detail){
+  if (detail && isEcamDetailKey(detail)){
+    html = ecamDetailHtml(detail);
+  }
+  else if (detail){
     html = detailHtml(detail);
     var data = itemDetail(detail);
     if (data && data.applicableVariants.length)
@@ -7865,7 +7971,7 @@ function updateRegDropdown(input){
 }
 /* Search autosuggestion dropdown: filled in place as the user
    types, like the registration dropdown above. Rows reuse the
-   existing open-item / open-procedure / search-suggestion actions,
+   open-item / open-ecam / open-procedure / search-suggestion actions,
    so a tap lands exactly where the same tap in the full search
    results would. No row is active until ArrowDown/ArrowUp picks
    one, so Enter keeps submitting the full search as before. */
@@ -7894,17 +8000,21 @@ function updateQuickSuggestions(){
     var act = s.kind === "proc"
       ? 'data-act="open-procedure" data-kind="o" data-ref="' + esc(s.ref) +
         '" data-page="' + s.page + '"'
-      : s.number
-        ? 'data-act="open-item" data-number="' + esc(s.number) + '"'
-        : 'data-act="search-suggestion" data-query="' + esc(s.title) + '"';
-    var extraRefs = s.kind === "ecam" && s.refs && s.refs.length > 1
+      : s.kind === "ecam"
+        ? 'data-act="open-ecam" data-ecam-index="' + s.ecamIndex +
+          '" data-alert="' + esc(s.alert) + '" data-page="' + s.page + '"'
+        : s.number
+          ? 'data-act="open-item" data-number="' + esc(s.number) + '"'
+          : 'data-act="search-suggestion" data-query="' + esc(s.title) + '"';
+    var extraRefs = s.kind === "ecam" && s.refs && s.refs.length
       ? '<span class="suggest-sub mono">→ ' +
-        esc(s.refs.slice(1).join(" · ")) + "</span>" : "";
+        esc(s.refs.join(" · ")) + "</span>" : "";
     return '<button type="button" class="suggest-opt" tabindex="-1" ' +
       'id="quickSuggestOpt' + i + '" role="option" aria-selected="false" ' +
       act + ' aria-label="Open ' + labels[s.kind] + " " +
-      esc(s.ref ? s.ref + " " : "") + esc(s.title) + '">' +
-      (s.ref ? '<span class="suggest-ref mono">' + esc(s.ref) + "</span>" : "") +
+      esc(s.kind !== "ecam" && s.ref ? s.ref + " " : "") + esc(s.title) + '">' +
+      (s.kind !== "ecam" && s.ref
+        ? '<span class="suggest-ref mono">' + esc(s.ref) + "</span>" : "") +
       '<span class="suggest-title">' +
         (s.kind === "ecam" ? colourTextHtml(s.title) : esc(s.title)) +
         extraRefs + "</span>" +
@@ -8133,6 +8243,11 @@ document.addEventListener("click", function(e){
                 searchQuery:el.getAttribute("data-query") || ""});
       break;
     case "open-item": openItem(el.getAttribute("data-number")); break;
+    case "open-ecam":
+      openEcam(+el.getAttribute("data-ecam-index"),
+               el.getAttribute("data-alert") || "",
+               +el.getAttribute("data-page") || 0);
+      break;
     case "open-procedure":
       openProcedure(el.getAttribute("data-kind"), el.getAttribute("data-ref"),
                     +el.getAttribute("data-page") || 0);
