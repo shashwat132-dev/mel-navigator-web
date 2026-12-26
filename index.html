@@ -701,6 +701,25 @@ canvas.page{display:block;background:#fff;border:1px solid var(--border);border-
 .rt-eff[open] .rt-chev{transform:rotate(90deg)}
 .reader-text .proc-cond>span:last-child{flex:1;min-width:0}
 .reader-text table.mel{margin-top:.55rem;font-size:.92em}
+/* Headed MEL tables rebuilt from the printed columns (AIRCRAFT
+   STATUS | CONDITION OF DISPATCH and the like): fixed layout so the
+   columns share the phone width instead of scrolling sideways, each
+   status kept in the same row as its dispatch condition. */
+.mel-table-wrap{margin:.55rem 0 .75rem}
+table.mel-table{width:100%;table-layout:fixed;border-collapse:collapse;
+  text-align:left;line-height:1.4}
+table.mel-table th{border:1px solid var(--border);background:var(--panel);
+  padding:.45rem .5rem;font-size:.78em;font-weight:800;letter-spacing:.02em;
+  overflow-wrap:break-word}
+table.mel-table td{border:1px solid var(--border);padding:.5rem;
+  vertical-align:top;overflow-wrap:break-word}
+table.mel-table td.nodispatch-cell{color:var(--red);font-weight:800}
+.ecam-card table.mel-table{font-size:.92rem}
+.ecam-card .mel-table-wrap{margin:.5rem 0 .25rem}
+.ecam-alert-btn{display:block;width:100%;text-align:left;padding:0;min-height:0;
+  font:inherit;font-weight:600;line-height:1.35;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.ecam-alert-btn:active{opacity:.75}
 .rt-eff{margin-top:.55rem;border:1.5px solid var(--eff-border);background:var(--eff-bg);
   border-radius:.6rem;padding:.45rem .65rem}
 .rt-eff.all{border-color:var(--eff-all-border);background:var(--eff-all-bg)}
@@ -1142,9 +1161,11 @@ function parseMelPages(pages){
   }
   function finishEntry(){
     if (!entry) return;
+    /* Keep the AIRCRAFT STATUS | CONDITION OF DISPATCH heading and
+       the dotted row separators: they are the table structure the
+       ECAM card rebuilds (see detectHeadedTable), not furniture. */
     var dispatchLines = entry.lines.filter(function(l){
       return l && !isBlankPageLine(l) && !IDENT_RE.test(l) && !APPLIC_RE.test(l) &&
-        l.indexOf("AIRCRAFT STATUS") !== 0 && !/^\.+$/.test(l.replace(/\s/g, "")) &&
         !isHeaderFooter(l);
     });
     entry.dispatch = dispatchLines.join("\n").trim();
@@ -2002,7 +2023,9 @@ function procedureText(proc){
       var line = lines[i].trim();
       if (!line || isHeaderFooter(line)) continue;
       if (/^(operational|maintenance) procedures$/i.test(line)) continue;
-      entries.push({line:line, page:p});
+      /* Leading tabs mark a table line that starts in a later
+         printed column; keep them for detectHeadedTable. */
+      entries.push({line:/^\t*/.exec(lines[i])[0] + line, page:p});
     }
     if (entries.length > 4000) break;
   }
@@ -3353,7 +3376,7 @@ function leaderParts(line){
    printed page spaces them. Re-space only a closed list of function
    words, so plurals like PACKs/ACTs and camel-case names stay intact. */
 function cleanExtractedText(line){
-  return String(line || "").replace(
+  return String(line || "").replace(/\t/g, " ").replace(
     /\b([A-Z]{2,})(and|or|is|are|displayed|auxiliary|when|with|must|not|the|will|after|before|during|without|within|between)\b/g,
     "$1 $2")
     /* "(If Installed)is required" and French-style spacing the text
@@ -3450,7 +3473,9 @@ function ammLinkedTextHtml(text){
   return out + colourTextHtml(text.slice(last));
 }
 function inlineTextHtml(line){
-  line = cleanExtractedText(line);
+  /* Tabs are printed column breaks; in running text they read as
+     the space they replaced. */
+  line = cleanExtractedText(String(line == null ? "" : line).replace(/\t/g, " "));
   var parts = leaderParts(line);
   if (!parts) return ammLinkedTextHtml(line);
   if (!parts.value) return ammLinkedTextHtml(parts.label);
@@ -3470,26 +3495,294 @@ function mergeLeaderLines(lines){
     var dotsFirst = /^(?:\.\s*){4,}/.test(t) || /^(?:…\s*){2,}/.test(t);
     var valueAlone = /(?:\.\s*){4,}$/.test(prev) && t.length <= 40 &&
       /^[A-Z0-9][A-Z0-9 /()+\-]*$/.test(t);
-    if (t && prev && (dotsFirst || valueAlone))
+    /* Never merge across a table column break (tab), and never absorb
+       a table's dotted row separator into the row above it: both are
+       structure detectHeadedTable rebuilds, not leader lines. */
+    var tableLine = /\t/.test(line || "") || /\t/.test(prev) ||
+      isDottedSeparator(t) || isDottedSeparator(prev);
+    if (t && prev && !tableLine && (dotsFirst || valueAlone))
       out[out.length - 1] = prev + " " + t;
     else out.push(line);
   });
   return out;
 }
+/* ---------- headed MEL tables ----------
+   The printed MEL tables (above all the ECAM entries' AIRCRAFT
+   STATUS | CONDITION OF DISPATCH, 609 of them in this MEL) flatten
+   into running text if the columns are simply joined: the status in
+   the left column and its dispatch condition in the right read as
+   one sentence, and the row pairing is lost. Extraction therefore
+   keeps the printed columns: a wide gap between text runs on one
+   line becomes a tab (see linesFromText), a line that starts in a
+   later column of a headed table gets leading tabs, and the dotted
+   rule between rows stays as its own line. The detector below
+   rebuilds those lines as a real table wherever extracted text is
+   shown — ECAM cards, item detail, procedures and Reader Text.
+   Tables whose row boundaries cannot be separated with confidence
+   (the SYSTEMS | CONSEQUENCES | PROCEDURE consequences tables,
+   where the system name is centred beside its consequence text,
+   and the INOP EXIT capacity tables) still render as headed
+   tables, but conservatively: each printed line is a row and each
+   fragment stays in its printed column, under a verify-pairing
+   note, rather than inventing which lines group into one row. */
+function isDottedSeparator(line){
+  var t = String(line == null ? "" : line).trim();
+  return t.length > 20 && /^(\.+\s*)+$/.test(t);
+}
+function tableHeaderCells(line){
+  var t = String(line == null ? "" : line);
+  if (t.indexOf("\t") === -1 || /^\t/.test(t)) return null;
+  var cells = t.split("\t").map(function(c){ return c.trim(); });
+  if (cells.length < 2 || cells.length > 4) return null;
+  for (var i = 0; i < cells.length; i++){
+    var c = cells[i];
+    if (c.length < 4 || c.length > 45) return null;
+    if (!/^[A-Z][A-Z0-9 /&()+\-–—:°±%']*$/.test(c)) return null;
+    if (!/[A-Z]{2}/.test(c)) return null;
+  }
+  /* A data row that happens to be all caps ("NIL \t NO DISPATCH")
+     and page furniture are not headings. */
+  if (/^(NIL|NO DISPATCH|IGO|MEL)\b/.test(cells[0])) return null;
+  if (cells.indexOf("NO DISPATCH") !== -1) return null;
+  if (!cells.some(function(c){ return c.length >= 6 || c.indexOf(" ") !== -1; }))
+    return null;
+  return cells;
+}
+function isLineRowTable(head){
+  var joined = head.join(" ");
+  return /^SYSTEMS CONSEQUENCES PROCEDURES?$/.test(joined) ||
+    /^INOP EXIT MAX PAX CAPACITY INOP SEATS$/.test(joined);
+}
+function isTableStopLine(line){
+  var t = String(line == null ? "" : line).trim();
+  if (!t) return true;
+  if (/^ECAM Alert:/.test(t)) return true;
+  if (IDENT_RE.test(t) || APPLIC_RE.test(t)) return true;
+  if (/^Continued (from the previous|on the following) page/.test(t)) return true;
+  if (/^(IGO\b|MEL\b|A320 \/ A321$|MINIMUM EQUIPMENT LIST$)/.test(t)) return true;
+  if (/^VT-[A-Z]{3}\b/.test(t)) return true;
+  if (/^[●■]\s/.test(t)) return true;
+  if (/^(Note|Caution|Warning)\s*:/i.test(t)) return true;
+  if (/^\(\d+\)\s/.test(t)) return true; /* table footnote */
+  /* Item / condition / procedure heading: a reference, then a title
+     (a bare reference line inside a cell is not a heading). */
+  if (/^\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z]?(?:\([A-Z]\))*\s+\S/.test(t) &&
+      !/^Refer to\b/.test(t)) return true;
+  /* Phase headings that follow a table (OVERWATER FLIGHT between the
+     capacity tables, FLIGHT PREPARATION after one). Named phases
+     only: an all-caps cell fragment must not end the table. */
+  if (/^(FLIGHT PREPARATION|GENERAL INFORMATION|DURING |BEFORE |AFTER |IN FLIGHT$|ON GROUND$|OVERWATER|NON-OVERWATER|CALCULATION OF|COCKPIT PREPARATION|EMERGENCY PROCEDURE|NORMAL PROCEDURE|REJECTED TAKEOFF|APPROACH$|PARKING$|TAXI$|LIMITATIONS$)/.test(t))
+    return true;
+  return false;
+}
+/* Right-column text that extraction glued onto the left column
+   because the left cell filled its column almost to the right one
+   (7 rows in this MEL, e.g. "If hand microphone PTT pb is jammed in
+   the transmitting Refer to Item 23-51-03 …"). Split at the printed
+   dispatch starter so the pairing survives. */
+var DISPATCH_STARTER_RE = /\s+(Refer to (?:Item|OpsProc|FCOM)\b.*|NO DISPATCH\.?|Not related to MEL\.?|Apply ECAM procedure\.?)$/;
+/* A mixed-case column heading ("Airport Elevation (ft) \t Minimum
+   Engine Shutdown Time (h) (1)", 80-11-01A) is only trusted when
+   the next two lines are full tabbed rows of the same width: a
+   tabbed sentence whose halves happen to be capitalised must not
+   become a table. All-caps headings (tableHeaderCells) need no
+   such proof, and only they end a table block, so a capitalised
+   cell fragment inside a table cannot split it. */
+function mixedTableHeaderCells(lines, i){
+  var t = String(lines[i] == null ? "" : lines[i]);
+  if (t.indexOf("\t") === -1 || /^\t/.test(t)) return null;
+  var cells = t.split("\t").map(function(c){ return c.trim(); });
+  if (cells.length < 2 || cells.length > 4) return null;
+  for (var k = 0; k < cells.length; k++){
+    var c = cells[k];
+    if (c.length < 8 || c.length > 55 || c.indexOf(" ") === -1) return null;
+    if (!/^[A-Z]/.test(c) || /\.$/.test(c)) return null;
+    var words = c.split(/\s+/);
+    var titled = words.filter(function(w){
+      return /^\(?[A-Z0-9]/.test(w) || /^\([a-z°%]+\)$/.test(w) ||
+        /^(of|the|and|to)$/.test(w);
+    }).length;
+    if (titled < words.length * 0.75) return null;
+  }
+  for (var r = 1; r <= 2; r++){
+    var rowLine = lines[i + r];
+    if (!rowLine || rowLine.indexOf("\t") === -1) return null;
+    var rowCells = rowLine.split("\t");
+    if (rowCells.length !== cells.length) return null;
+    if (rowCells.some(function(c){ return c.trim().length > 50; })) return null;
+  }
+  return cells;
+}
+function detectHeadedTable(lines, i){
+  var head = tableHeaderCells(lines[i]) || mixedTableHeaderCells(lines, i);
+  if (!head) return null;
+  var n = head.length, block = [], j = i + 1;
+  for (; j < lines.length; j++){
+    var line = lines[j];
+    var cells = tableHeaderCells(line);
+    if ((cells && cells.join("\t") === head.join("\t")) ||
+        line.trim() === String(lines[i]).trim()){
+      block.push(null); /* repeated heading across a page break */
+      continue;
+    }
+    if (cells || isTableStopLine(line)) break;
+    block.push(line);
+  }
+  var content = block.filter(function(l){ return l !== null; });
+  if (!content.length)
+    return {head:head, rows:[], consumed:j - i};
+  if (isLineRowTable(head)){
+    /* One row per printed line, fragments in their printed
+       columns: the pairing within a line is as printed, and no
+       grouping of lines into taller rows is guessed at. A bullet
+       standing in its own column fragment belongs to the text
+       after it. */
+    var lineRows = [];
+    content.forEach(function(l){
+      if (isDottedSeparator(l)) return;
+      var cells = l.split("\t").map(function(c){ return c.trim(); });
+      var merged = [];
+      cells.forEach(function(cell){
+        if (merged.length && /^[•‐\-–]$/.test(merged[merged.length - 1]))
+          merged[merged.length - 1] += " " + cell;
+        else merged.push(cell);
+      });
+      var rowCells = head.map(function(){ return ""; });
+      merged.forEach(function(cell, col){
+        var at = Math.min(col, n - 1);
+        rowCells[at] = rowCells[at] ? rowCells[at] + " " + cell : cell;
+      });
+      if (rowCells.some(function(c){ return c; })) lineRows.push(rowCells);
+    });
+    if (!lineRows.length) return null;
+    return {head:head, rows:lineRows, consumed:j - i,
+            note:"Rows follow the printed lines — verify row pairing on the PDF page."};
+  }
+  /* A row line with far more columns than the heading (the brake
+     cooling matrix under its ENERGY | OAT heading) is not this
+     table: leave it to the recognisers that know its shape. */
+  var structured = false;
+  for (var k = 0; k < content.length; k++){
+    var parts = content[k].split("\t");
+    if (parts.length > n + 1) return null;
+    if (parts.length > 1 || isDottedSeparator(content[k]) ||
+        DISPATCH_STARTER_RE.test(content[k].trim())) structured = true;
+  }
+  if (!structured) return null;
+  var hasSeparators = content.some(isDottedSeparator);
+  var rows = [], row = null;
+  function newRow(){
+    row = head.map(function(){ return ""; });
+    rows.push(row);
+    return row;
+  }
+  function append(col, text){
+    text = String(text || "").trim();
+    if (!text || col < 0 || col >= n) return;
+    if (!row) newRow();
+    if (!row[col]) row[col] = text;
+    else if (/[a-z]-$/.test(row[col]) && /^[a-z]/.test(text))
+      row[col] = row[col].slice(0, -1) + text;
+    else row[col] += " " + text;
+  }
+  block.forEach(function(line){
+    if (line === null) return; /* repeated heading: same row continues */
+    if (isDottedSeparator(line)){ row = null; return; }
+    var lead = /^\t*/.exec(line)[0].length;
+    var cells = line.split("\t").map(function(c){ return c.trim(); });
+    if (lead === 0 && cells.length === 1){
+      var m = DISPATCH_STARTER_RE.exec(cells[0]);
+      if (m && n === 2 && cells[0].length > m[0].length){
+        append(0, cells[0].slice(0, cells[0].length - m[0].length));
+        append(1, m[1]);
+      } else append(0, cells[0]);
+      return;
+    }
+    /* Without dotted separators each full tabbed line is its own row
+       (ISSUE | REVISION | DATE); with them, a tabbed line is the
+       next visual line of the current row, both columns wrapping. */
+    if (!hasSeparators && lead === 0 && cells.length === n &&
+        cells.every(function(c){ return c; }) &&
+        row && row.some(function(c){ return c; }))
+      row = null;
+    cells.forEach(function(cell, col){
+      append(Math.min(col, n - 1), cell);
+    });
+  });
+  rows = rows.filter(function(r){
+    return r.some(function(c){ return c; });
+  });
+  if (!rows.length) return null;
+  return {head:head, rows:rows, consumed:j - i};
+}
+function melTableHtml(table, inlineFn, ariaLabel){
+  var n = table.head.length;
+  var widths = n === 2 ? [44, 56]
+    : n === 3 ? [26, 37, 37]
+    : table.head.map(function(){ return 100 / n; });
+  var colgroup = "<colgroup>" + widths.map(function(w){
+    return '<col style="width:' + w + '%">';
+  }).join("") + "</colgroup>";
+  return '<div class="mel-table-wrap"><table class="mel-table"' +
+    (ariaLabel ? ' aria-label="' + esc(ariaLabel) + '"' : "") + ">" +
+    colgroup + "<thead><tr>" + table.head.map(function(h){
+      return '<th scope="col">' + esc(h) + "</th>";
+    }).join("") + "</tr></thead><tbody>" +
+    table.rows.map(function(row){
+      return "<tr>" + row.map(function(cell){
+        return "<td" + (cell === "NO DISPATCH" ? ' class="nodispatch-cell"' : "") +
+          ">" + inlineFn(cell) + "</td>";
+      }).join("") + "</tr>";
+    }).join("") + "</tbody></table>" +
+    (table.note ? '<p class="proc-table-note">' + esc(table.note) + "</p>" : "") +
+    "</div>";
+}
+function headedTableHtml(found, inlineFn, ariaLabel){
+  if (found.raw)
+    return '<div class="proc-raw-table"><p class="proc-table-note">' +
+      "Table extracted as text — verify values on the PDF page.</p>" +
+      found.raw.map(function(rawLine){
+        return '<p class="proc-raw-line mono">' + esc(rawLine) + "</p>";
+      }).join("") + "</div>";
+  return melTableHtml(found, inlineFn, ariaLabel);
+}
+/* A recognised ops table shape (detectProcTable), rendered the
+   same wherever it is met: procedure steps, item text, Reader. */
+function procTableFoundHtml(found){
+  if (found.tables) return found.tables.map(procTableHtml).join("");
+  if (found.table) return procTableHtml(found.table);
+  return headedTableHtml(found, readerInlineHtml);
+}
 function extractedLinesHtml(text){
   if (!text || !text.trim()) return "";
   /* Belt-and-braces for a cache parsed before blank filler pages
-     were stripped at parse time (the v3 reparse normally removes
+     were stripped at parse time (the reparse normally removes
      them, source range included). */
   var lines = text.split("\n").filter(function(line){
     return !isBlankPageLine(line);
   });
   if (!lines.length) return "";
-  return '<div class="body-lines">' + mergeLeaderLines(lines).map(function(line){
+  lines = mergeLeaderLines(lines);
+  var html = "";
+  for (var i = 0; i < lines.length; i++){
+    var procFound = detectProcTable(lines, i);
+    if (procFound){
+      html += procTableFoundHtml(procFound);
+      i += procFound.consumed - 1;
+      continue;
+    }
+    var found = detectHeadedTable(lines, i);
+    if (found){
+      html += headedTableHtml(found, readerInlineHtml);
+      i += found.consumed - 1;
+      continue;
+    }
+    var line = lines[i];
     var m = /^(\d+[.)]|[a-z][.)])\s+(.*)$/.exec(line);
-    if (m) return '<p class="proviso"><span class="proviso-n mono">' + esc(m[1]) + "</span><span>" + inlineTextHtml(m[2]) + "</span></p>";
-    return "<p>" + inlineTextHtml(line) + "</p>";
-  }).join("") + "</div>";
+    if (m) html += '<p class="proviso"><span class="proviso-n mono">' + esc(m[1]) + "</span><span>" + inlineTextHtml(m[2]) + "</span></p>";
+    else html += "<p>" + inlineTextHtml(line.replace(/\t/g, " ")) + "</p>";
+  }
+  return '<div class="body-lines">' + html + "</div>";
 }
 function simpleRowsHtml(rows){
   return '<ul class="rows">' + rows.map(function(r){
@@ -4206,15 +4499,50 @@ function ecamCardHtml(e, matchedQuery){
           ? '<span class="tag eff-unknown-tag" style="margin-left:.5rem">Effectivity not extracted — check page</span>'
           : "";
   }
-  var main = '<p style="font-weight:600;line-height:1.35">' + colourTextHtml(e.alert) +
+  /* The dispatch condition is the printed AIRCRAFT STATUS |
+     CONDITION OF DISPATCH table: rebuild it as a table so each
+     status stays paired with its condition, with the referred
+     items tappable in their cells as well as in the pills below.
+     Lines outside the table (a wrapped alert title fragment) stay
+     as text above/below it. */
+  var dispatchLines = String(e.dispatch || "").split("\n");
+  var tableAt = -1, tableFound = null;
+  for (var di = 0; di < dispatchLines.length; di++){
+    tableFound = detectHeadedTable(dispatchLines, di);
+    if (tableFound){ tableAt = di; break; }
+  }
+  function dispatchTextHtml(slice){
+    var text = slice.filter(function(l){
+      return l.trim() && !isDottedSeparator(l) && !tableHeaderCells(l);
+    }).map(function(l){ return l.replace(/\t/g, " ").trim(); }).join("\n");
+    return text ? '<p class="ecam-dispatch">' + colourTextHtml(text) + "</p>" : "";
+  }
+  var alertHtml = colourTextHtml(e.alert) +
     (e.noDispatch ? '<span class="nodispatch">NO DISPATCH (see status)</span>' : "") +
-    effBadge + "</p>" +
-    '<p class="ecam-dispatch">' + colourTextHtml(e.dispatch) + "</p>";
-  /* Whole card body opens the referred item — only the PDF button
-     (and any extra ref chips) do something else. */
-  if (firstRef)
-    main = '<button type="button" class="ecam-main" data-act="open-item" data-number="' +
-      esc(firstRef) + '" aria-label="Open MEL item ' + esc(firstRef) + '">' + main + "</button>";
+    effBadge;
+  var main;
+  if (tableFound){
+    /* The table carries its own tappable references, so it cannot
+       sit inside the whole-card button: the alert title is the
+       button that opens the first referred item instead. */
+    main = (firstRef
+      ? '<button type="button" class="ecam-alert-btn" data-act="open-item" data-number="' +
+        esc(firstRef) + '" aria-label="Open MEL item ' + esc(firstRef) + '">' +
+        alertHtml + "</button>"
+      : '<p style="font-weight:600;line-height:1.35">' + alertHtml + "</p>") +
+      dispatchTextHtml(dispatchLines.slice(0, tableAt)) +
+      headedTableHtml(tableFound, readerInlineHtml,
+        "Aircraft status and condition of dispatch for " + e.alert) +
+      dispatchTextHtml(dispatchLines.slice(tableAt + tableFound.consumed));
+  } else {
+    main = '<p style="font-weight:600;line-height:1.35">' + alertHtml + "</p>" +
+      dispatchTextHtml(dispatchLines);
+    /* Whole card body opens the referred item — only the PDF button
+       (and any extra ref chips) do something else. */
+    if (firstRef)
+      main = '<button type="button" class="ecam-main" data-act="open-item" data-number="' +
+        esc(firstRef) + '" aria-label="Open MEL item ' + esc(firstRef) + '">' + main + "</button>";
+  }
   return '<li class="ecam-card">' + main +
     (refs || matchedQuery !== undefined
       ? '<div class="ecam-actions">' + refs +
@@ -4494,11 +4822,11 @@ function detectProcTable(lines, i){
   }
   /* Zp vertical: "Zp (ft) <col2> <col3>" [wrapped header line] rows of
      "5 000 2.2 % 1.1 %". */
-  if ((m = /^Zp \(ft\)\s+(\S.*)$/.exec(line)) && !/^[\d ]+$/.test(m[1])){
-    var rest = m[1], wrap = "", start = i + 1;
+  if ((m = /^Zp \(ft\)\s+(\S.*)$/.exec(line)) && !/^[\d\s]+$/.test(m[1])){
+    var rest = m[1].replace(/\t/g, " "), wrap = "", start = i + 1;
     if (start < lines.length && !pctRow(lines[start]) &&
         start + 1 < lines.length && pctRow(lines[start + 1])){
-      wrap = lines[start]; start++;
+      wrap = lines[start].replace(/\t/g, " "); start++;
     }
     rows = [];
     for (j = start; j < lines.length && (vals = pctRow(lines[j])); j++)
@@ -4550,7 +4878,7 @@ function detectProcTable(lines, i){
   }
   /* APU consumption: "FL GND 200 250 …" / "KG/H 100 63 …" / "LB/H …". */
   if ((m = /^FL\s+(GND(?:\s+\d+)+)$/.exec(line)) && i + 2 < lines.length &&
-      /^KG\/H\s+[\d ]+$/.test(lines[i + 1]) && /^LB\/H\s+[\d ]+$/.test(lines[i + 2])){
+      /^KG\/H\s+[\d\s]+$/.test(lines[i + 1]) && /^LB\/H\s+[\d\s]+$/.test(lines[i + 2])){
     var fls = m[1].trim().split(/\s+/);
     var kg = lines[i + 1].replace(/^KG\/H\s+/, "").trim().split(/\s+/);
     var lb = lines[i + 2].replace(/^LB\/H\s+/, "").trim().split(/\s+/);
@@ -4563,10 +4891,10 @@ function detectProcTable(lines, i){
      with the wrapped label word "failed" on the next line. */
   var caption = "", headAt = i;
   if (/^Number of refuelled ACTs at dispatch$/.test(line) &&
-      i + 1 < lines.length && /^1 2 3$/.test(lines[i + 1])){
+      i + 1 < lines.length && /^1\s+2\s+3$/.test(lines[i + 1])){
     caption = line; headAt = i + 1;
   }
-  if (/^1 2 3$/.test(lines[headAt])){
+  if (/^1\s+2\s+3$/.test(lines[headAt])){
     rows = []; j = headAt + 1;
     while (j < lines.length &&
            (vals = /^(.+?)\s+(-|\d+ min)\s+(-|\d+ min)\s+(-|\d+ min)$/.exec(lines[j]))){
@@ -4597,7 +4925,7 @@ function detectProcTable(lines, i){
       return n !== "1" && n !== "000";
     });
     j = i + 1;
-    if (!weights.length && j < lines.length && /^[\d ]+$/.test(lines[j]))
+    if (!weights.length && j < lines.length && /^[\d\s]+$/.test(lines[j]))
       weights = lines[j++].trim().split(/\s+/);
     if (j < lines.length && /^\(1 000 kg ?\)$/.test(lines[j])) j++;
     if (weights.length >= 3 && j < lines.length &&
@@ -4632,16 +4960,17 @@ function detectProcTable(lines, i){
      of tables. Energies step by 5 MJ — a row that breaks the step
      ends the table rather than being guessed at. */
   function brakeNums(s){
+    s = String(s || "").trim();
     return /^[-\u2212]?\d+(?:\s+[-\u2212]?\d+)*$/.test(s)
       ? s.split(/\s+/) : null;
   }
-  var brakeExample = /^([\d ]+?) ====>\s*TIME \(min\) WITHOUT BRAKE COOLING FAN$/.exec(line);
+  var brakeExample = /^([\d\s]+?)\s*====>\s*TIME \(min\) WITHOUT BRAKE COOLING FAN$/.exec(line);
   if (brakeExample && i + 2 < lines.length){
     var withoutVals = brakeExample[1].trim().split(/\s+/);
     var energy = "", withVals = null, consumedExample = 0;
-    var withMatch = /^([\d ]+?) ====>\s*TIME \(min\) WITH BRAKE COOLING FAN$/;
-    if (/^\d+$/.test(lines[i + 1]) && (vals = withMatch.exec(lines[i + 2]))){
-      energy = lines[i + 1];
+    var withMatch = /^([\d\s]+?)\s*====>\s*TIME \(min\) WITH BRAKE COOLING FAN$/;
+    if (/^\d+$/.test(lines[i + 1].trim()) && (vals = withMatch.exec(lines[i + 2]))){
+      energy = lines[i + 1].trim();
       withVals = vals[1].trim().split(/\s+/);
       consumedExample = 3;
     } else if ((vals = withMatch.exec(lines[i + 1]))){
@@ -4667,10 +4996,10 @@ function detectProcTable(lines, i){
         consumed:consumedExample};
     }
   }
-  if (line === "GROUND BRAKE COOLING TIME (min)"){
+  if (/^GROUND BRAKE COOLING TIME \(min\)$/.test(line)){
     var brakeOats = null, brakeRows = [], brakeAt = i, lastEnergy = null;
-    while (lines[brakeAt] === "GROUND BRAKE COOLING TIME (min)" &&
-           lines[brakeAt + 1] === "ENERGY OAT (\u00b0C)" &&
+    while (/^GROUND BRAKE COOLING TIME \(min\)$/.test(lines[brakeAt] || "") &&
+           /^ENERGY\s+OAT \(\u00b0C\)$/.test(lines[brakeAt + 1] || "") &&
            (vals = /^\(MJ\)\s+(.+)$/.exec(lines[brakeAt + 2] || ""))){
       brakeOats = vals[1].trim().split(/\s+/);
       brakeAt += 3;
@@ -4679,11 +5008,11 @@ function detectProcTable(lines, i){
         var firstRow = brakeNums(lines[brakeAt]);
         if (!firstRow) break;
         if (firstRow.length === brakeOats.length &&
-            /^\d+$/.test(lines[brakeAt + 1] || "") &&
+            /^\d+$/.test((lines[brakeAt + 1] || "").trim()) &&
             (rowWith = brakeNums(lines[brakeAt + 2] || "")) &&
             rowWith.length === brakeOats.length){
           rowWithout = firstRow;
-          rowEnergy = lines[brakeAt + 1];
+          rowEnergy = lines[brakeAt + 1].trim();
           rowLines = 3;
         } else if (firstRow.length === brakeOats.length + 1 &&
                    (rowWith = brakeNums(lines[brakeAt + 1] || "")) &&
@@ -4712,57 +5041,28 @@ function detectProcTable(lines, i){
       ], consumed:brakeAt - i};
     }
   }
-  /* Maximum passenger capacity tables (52-10-01A/02A): three columns
-     (inop exit / max pax capacity / inop seats) flatten into lines
-     whose reading order sometimes interleaves the columns, so the
-     rows cannot be rebuilt with confidence. Keep them as mono lines
-     under the verify warning instead of prose/bullets. */
-  if (line === "INOP EXIT MAX PAX CAPACITY INOP SEATS"){
-    var mpc = ["INOP EXIT | MAX PAX CAPACITY | INOP SEATS"];
-    for (j = i + 1; j < lines.length; j++){
-      var row = lines[j];
-      if (/SEATS?\b|\bROW\b|EXIT/.test(row) || /^\d+$/.test(row) ||
-          /^- ANY\b/.test(row) ||
-          /^(FWD|MID|AFT)( OVERWING| EXIT)?$/.test(row) ||
-          /^(BOTH OVERWING|OVERWING|EXITS?)$/.test(row))
-        mpc.push(row);
-      else break;
-    }
-    if (mpc.length >= 3) return {raw:mpc, consumed:j - i};
-  }
-  /* Consequences tables (32-31/32-32 LGCIU): SYSTEMS / CONSEQUENCES /
-     PROCEDURE columns flatten interleaved ("(in flight and" /
-     "on ground) \u2022 The L/G LGCIU 2 FAULT alert\u2026"), so keep the
-     lines as extracted under the verify warning rather than joining
-     column fragments into sentences. */
-  if (/^SYSTEMS CONSEQUENCES PROCEDURES?$/.test(line)){
-    var cons = ["SYSTEMS | CONSEQUENCES | PROCEDURE"];
-    for (j = i + 1; j < lines.length; j++){
-      var crow = lines[j];
-      if (/^[\u25cf\u25a0]\s/.test(crow) || /^(Note|CAUTION|WARNING)\b/.test(crow) ||
-          /^(IN FLIGHT|DURING |BEFORE |AFTER |FLIGHT PREPARATION|GENERAL INFORMATION)/.test(crow))
-        break;
-      cons.push(crow);
-    }
-    if (cons.length >= 4) return {raw:cons, consumed:j - i};
-  }
+  /* The INOP EXIT capacity tables (52-10-01A/02A) and the
+     SYSTEMS | CONSEQUENCES | PROCEDURE consequences tables
+     (32-31/32-32 LGCIU) are headed tables whose tall rows cannot
+     be separated with confidence; detectHeadedTable renders them
+     conservatively, one row per printed line. */
   /* Door bottle pressure table (52-10-06A): TEMP/PRESSURE rows with
      the Operative status centred beside them and the Inoperative
      status glued into the sentence after the table. */
-  if (line === "TEMP (\u00b0C) PRESSURE (PSI \u00b15%)"){
+  if (/^TEMP \(\u00b0C\)\s+PRESSURE \(PSI \u00b15%\)$/.test(line)){
     rows = [];
     var operative = false;
     for (j = i + 1; j < lines.length; j++){
       if ((vals = /^([+\-]?\d+)\s+(\d+)$/.exec(lines[j])))
         rows.push([vals[1], vals[2]]);
-      else if (lines[j] === "Operative") operative = true;
+      else if (lines[j].trim() === "Operative") operative = true;
       else break;
     }
     if (rows.length >= 5 && operative){
       var doorNote = "Indication status: Operative at the table values.";
       var doorConsumed = j - i;
-      if (/^The displayed pressure deviates from the Inoperative$/.test(lines[j] || "") &&
-          lines[j + 1] === "above values."){
+      if (/^The displayed pressure deviates from the\s+Inoperative$/.test((lines[j] || "").trim()) &&
+          (lines[j + 1] || "").trim() === "above values."){
         doorNote += " Inoperative if the displayed pressure deviates " +
           "from the above values.";
         doorConsumed += 2;
@@ -4894,27 +5194,36 @@ function procedureStepsHtml(text){
      (a selector symbol in "AFT CARGO HOT AIR … pb-sw") have no text
      equivalent and are dropped. */
   var lines = mergeLeaderLines(text.split("\n")).map(function(raw){
+    var lead = /^\t*/.exec(raw)[0];
     var line = raw.trim()
       .replace(/^\uE113\s*/, "● ")
       .replace(/^\uE114\s*/, "■ ")
       .replace(/[\uE000-\uF8FF]\s*/g, "");
-    return cleanExtractedText(line.trim());
-  }).filter(Boolean);
+    /* Clean each column fragment separately so the tabs that mark
+       printed table columns survive. */
+    return lead + line.trim().split("\t").map(cleanExtractedText).join("\t");
+  }).filter(function(l){ return l.trim(); });
   var html = "", segment = [];
   function flush(){
     if (segment.length){ html += blocksHtml(segment); segment = []; }
   }
   for (var i = 0; i < lines.length; i++){
+    /* Known ops table shapes first, then any headed table
+       (AIRCRAFT STATUS | CONDITION OF DISPATCH and the like). */
     var found = detectProcTable(lines, i);
-    if (!found){ segment.push(lines[i]); continue; }
+    if (!found){
+      var headed = detectHeadedTable(lines, i);
+      if (headed){
+        flush();
+        html += headedTableHtml(headed, readerInlineHtml);
+        i += headed.consumed - 1;
+        continue;
+      }
+      segment.push(lines[i]);
+      continue;
+    }
     flush();
-    if (found.tables) html += found.tables.map(procTableHtml).join("");
-    else if (found.table) html += procTableHtml(found.table);
-    else html += '<div class="proc-raw-table"><p class="proc-table-note">' +
-      "Table extracted as text — verify values on the PDF page.</p>" +
-      found.raw.map(function(rawLine){
-        return '<p class="proc-raw-line mono">' + esc(rawLine) + "</p>";
-      }).join("") + "</div>";
+    html += procTableFoundHtml(found);
     i += found.consumed - 1;
   }
   flush();
@@ -6457,13 +6766,14 @@ function setReaderPage(page){
    The same page's extracted text, reflowed: item/condition headings
    (tappable through to the item card / (o) procedure), the repair
    interval table rebuilt as a table so its columns can't scramble,
-   effectivity boxed (registration lists collapsed to a count, tap to
-   expand to the same type-a-registration dropdown the detail
-   effectivity bars have, picked aircraft ✓/✗ in the summary),
-   ECAM alert colours kept, "Refer to Item/OpsProc …"
-   tappable inline. Works from the indexed page text, so it reads
-   even when the PDF page itself can't render. Page mode stays the
-   exact-layout check for tables and graphs. */
+   headed tables (AIRCRAFT STATUS | CONDITION OF DISPATCH …)
+   rebuilt with their printed row pairing, effectivity boxed
+   (registration lists collapsed to a count, tap to expand to the
+   same type-a-registration dropdown the detail effectivity bars
+   have, picked aircraft ✓/✗ in the summary), ECAM alert colours
+   kept, "Refer to Item/OpsProc …" tappable inline. Works from the
+   indexed page text, so it reads even when the PDF page itself
+   can't render. Page mode stays the exact-layout check for graphs. */
 function readerInlineHtml(line){
   var marker = "";
   var m = /^(\(o\)\s*\(m\)|\(m\)\s*\(o\)|\(o\)|\(m\))\s+(.*)$/.exec(line);
@@ -6503,12 +6813,14 @@ function isReaderFurnitureBottom(line){
 function readerTextHtml(page){
   var raw = String((state.pageTexts || [])[page - 1] || "");
   var lines = raw.split("\n").map(function(l){
-    return l.trim()
+    /* Leading tabs mark a table line that starts in a later printed
+       column; keep them for detectHeadedTable. */
+    return /^\t*/.exec(l)[0] + l.trim()
       .replace(/^\uE113\s*/, "● ")
       .replace(/^\uE114\s*/, "■ ")
       .replace(/[\uE000-\uF8FF]\s*/g, "")
       .trim();
-  }).filter(Boolean);
+  }).filter(function(l){ return l.trim(); });
   var hadBlankLine = lines.some(isBlankPageLine);
   /* Printed header/footer furniture, wherever it falls in the top
      six / bottom four lines (a contents title sits between header
@@ -6518,8 +6830,8 @@ function readerTextHtml(page){
            !(idx >= lines.length - 4 && isReaderFurnitureBottom(l));
   });
   lines = mergeLeaderLines(lines)
-    .map(function(l){ return l.trim(); })
-    .filter(function(l){ return l && !isBlankPageLine(l); });
+    .map(function(l){ return /^\t*/.exec(l)[0] + l.trim(); })
+    .filter(function(l){ return l.trim() && !isBlankPageLine(l); });
   if (!lines.length){
     return '<div class="reader-blank"><p>' +
       (hadBlankLine ? "Intentionally left blank."
@@ -6568,6 +6880,22 @@ function readerTextHtml(page){
     var line = lines[i], next = lines[i + 1] || "", m;
     if (/^Continued (from the previous|on the following) page/.test(line)){
       push('<p class="rt-continued">' + esc(line) + "</p>");
+      continue;
+    }
+    /* Tables render as tables with their printed row pairing, not
+       as a flattened paragraph: known ops shapes first, then
+       headed tables (AIRCRAFT STATUS | CONDITION OF DISPATCH …). */
+    var procFound = detectProcTable(lines, i);
+    if (procFound){
+      push(procTableFoundHtml(procFound));
+      i += procFound.consumed - 1;
+      continue;
+    }
+    var headed = detectHeadedTable(lines, i);
+    if (headed){
+      push(headedTableHtml(headed, readerInlineHtml,
+        headed.head ? headed.head.join(" / ") + " table" : ""));
+      i += headed.consumed - 1;
       continue;
     }
     if ((m = APPLIC_RE.exec(line))){
@@ -6679,7 +7007,7 @@ function readerTextHtml(page){
         (IDENT_RE.test(next) || APPLIC_RE.test(next) || condRefOnly(next) ||
          !next || m[2].length <= 55)){
       push('<p class="rt-item"><button type="button" class="rt-head-btn" data-act="open-item" data-number="' +
-        esc(m[1]) + '" aria-label="Open MEL item ' + esc(m[1]) + " " + esc(m[2]) + '">' +
+        esc(m[1]) + '" aria-label="Open MEL item ' + esc(m[1]) + " " + esc(cleanExtractedText(m[2].trim())) + '">' +
         '<span class="rt-ref mono">' + esc(m[1]) + "</span> " +
         esc(cleanExtractedText(m[2].trim())) + "</button></p>");
       continue;
@@ -6728,7 +7056,7 @@ function renderReaderText(){
   ++state.renderToken; /* cancel any in-flight Page render */
   $("readerStage").innerHTML = readerTextHtml(view.page);
   $("readerStatus").textContent =
-    "Extracted text · Page shows the exact layout, tables and graphs";
+    "Extracted text · Page shows the exact printed layout and graphs";
 }
 
 /* ---------- PDF loading, parsing, caching ---------- */
@@ -6754,7 +7082,8 @@ function linesFromText(tc){
   var parts = [];
   tc.items.forEach(function(it){
     if (!it.str || !it.str.trim()) return;
-    parts.push({x:it.transform[4], y:it.transform[5], s:it.str});
+    parts.push({x:it.transform[4], y:it.transform[5],
+                w:it.width || 0, s:it.str});
   });
   parts.sort(function(a, b){ return b.y - a.y || a.x - b.x; });
   var groups = [];
@@ -6763,10 +7092,50 @@ function linesFromText(tc){
     if (g && Math.abs(p.y - g.y) <= 2.5) g.parts.push(p);
     else groups.push({y:p.y, parts:[p]});
   });
-  return groups.map(function(g){
-    return g.parts.sort(function(a, b){ return a.x - b.x; })
-      .map(function(p){ return p.s; }).join(" ").replace(/\s+/g, " ").trim();
-  }).filter(Boolean);
+  /* A wide gap between runs on one line is a printed column break,
+     not a word space (word gaps in this MEL run to about 5 pt, the
+     narrowest column gap is about 6 pt where a full left cell
+     nearly touches the right column): keep it as a tab so tables
+     can be rebuilt with their columns apart (detectHeadedTable)
+     instead of gluing the cells into one sentence. Everywhere else
+     a tab reads as the whitespace it replaces. */
+  var lines = groups.map(function(g){
+    var ps = g.parts.sort(function(a, b){ return a.x - b.x; });
+    var text = "", cellStarts = [ps[0].x];
+    ps.forEach(function(p, idx){
+      if (idx > 0){
+        var prev = ps[idx - 1];
+        if (p.x - (prev.x + prev.w) > 6){
+          text += "\t";
+          cellStarts.push(p.x);
+        } else text += " ";
+      }
+      text += p.s;
+    });
+    return {text:text.replace(/ +/g, " ").trim(),
+            x:ps[0].x, cellStarts:cellStarts};
+  }).filter(function(l){ return l.text; });
+  /* Inside a headed table, a line that starts in a later column
+     (the wrapped tail of a right-hand cell, with nothing on its
+     left) gets leading tabs for the columns it skips, judged
+     against the heading cells' positions. Without this the tail
+     is indistinguishable from a left-column continuation. */
+  var thresholds = null;
+  lines.forEach(function(l){
+    var head = tableHeaderCells(l.text);
+    if (head && l.cellStarts.length === head.length){
+      thresholds = [];
+      for (var c = 1; c < l.cellStarts.length; c++)
+        thresholds.push((l.cellStarts[c - 1] + l.cellStarts[c]) / 2);
+      return;
+    }
+    if (!thresholds) return;
+    if (isTableStopLine(l.text)){ thresholds = null; return; }
+    var skipped = 0;
+    thresholds.forEach(function(t){ if (l.x > t) skipped++; });
+    if (skipped) l.text = new Array(skipped + 1).join("\t") + l.text;
+  });
+  return lines.map(function(l){ return l.text; });
 }
 /* Coloured text runs from a page's operator list. getTextContent drops
    colour, so the fill colour in force at each showText is tracked
@@ -7115,9 +7484,10 @@ function commitDoc(result, opts){
 function cacheRecord(result){
   /* v2 adds colourPhrases (PDF print colours); v3 strips
      "Intentionally left blank" filler pages out of the parsed
-     items. An older cache is reparsed once on open so existing
-     installs pick both up. */
-  return {v:3, fingerprint:result.doc.fingerprint, source:result.doc.source,
+     items; v4 keeps printed table columns apart with tabs so
+     headed tables rebuild as tables. An older cache is reparsed
+     once on open so existing installs pick these up. */
+  return {v:4, fingerprint:result.doc.fingerprint, source:result.doc.source,
           etag:result.doc.etag || "", lastModified:result.doc.lastModified || "",
           name:result.doc.name, revision:result.doc.revision,
           pageCount:result.doc.pageCount, sizeBytes:result.doc.sizeBytes,
@@ -7325,12 +7695,13 @@ function init(){
   });
   showLoading("Opening MEL Navigator…", false);
   idbGet().then(function(cache){
-    /* A cache parsed by an older build (before alert colours, or
-       before blank filler pages were stripped from item cards) is
-       reparsed once from its own PDF bytes; the newer mel.pdf check
-       then resumes on the next open. If the reparse fails, the old
-       cache is restored as-is rather than losing the MEL. */
-    if (cache && cache.v !== 3 && cache.bytes && pdfjsReady()){
+    /* A cache parsed by an older build (before alert colours,
+       blank filler pages stripped from item cards, or table
+       columns kept apart) is reparsed once from its own PDF bytes;
+       the newer mel.pdf check then resumes on the next open. If
+       the reparse fails, the old cache is restored as-is rather
+       than losing the MEL. */
+    if (cache && cache.v !== 4 && cache.bytes && pdfjsReady()){
       return loadFromBytes(cache.bytes,
         {name:cache.name, revision:cache.revision, source:cache.source,
          etag:cache.etag || "", lastModified:cache.lastModified || ""}, {})
