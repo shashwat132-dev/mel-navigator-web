@@ -3030,11 +3030,14 @@ function fuzzySuggestions(query){
 }
 /* ---------- home search autosuggestions ----------
    As the user types in Search MEL, matching MEL items, ECAM alerts
-   and (o) procedures are offered under the box; a dispatch
-   condition (25-65-03A) is offered only when its parent item
-   (25-65-03) does not itself match — e.g. its exact reference or
-   its own title typed — never as a second "Item" row beside the
-   parent, which already shows the condition inside it. Tapping
+   and (o) procedures are offered under the box. A dispatch
+   condition (21-26-05A/B) is part of its parent item (21-26-05),
+   not a separate item, so conditions collapse into the parent:
+   the parent is shown once, matched through its conditions'
+   wording when only their titles carry the search words, and
+   tapping it opens the item with its conditions inside. The one
+   exception is the condition's exact reference typed in full,
+   which still offers that condition so it opens focused. Tapping
    one opens it directly, while
    Search / Enter still runs the full search (items, ECAM,
    contents and page text) exactly as before. Suggestions come
@@ -3067,9 +3070,16 @@ function suggestionIndex(){
   }
   state.items.forEach(function(it){
     if (reg && regInVariant(reg, it) === "not") return;
+    /* The parent's searchable text carries its dispatch conditions'
+       references and titles, so words split across the item title
+       and a condition title (or across two conditions) still find
+       the parent item itself. */
     push({kind:"item", ref:it.number, number:it.number, base:it.number,
           title:it.title || it.number, page:it.page,
-          extra:(it.section || "") + " " + (it.sectionTitle || "")},
+          extra:(it.section || "") + " " + (it.sectionTitle || "") + " " +
+            (it.conditions || []).map(function(c){
+              return c.ref + " " + (c.title || "");
+            }).join(" ")},
          "item|" + it.number);
     (it.conditions || []).forEach(function(c){
       push({kind:"cond", ref:c.ref, number:c.ref, base:it.number,
@@ -3156,8 +3166,9 @@ function searchSuggestions(query, limit){
         entry.hayLower.indexOf(needleTokens[0]) !== -1) return 6;
     return refHit ? 6 : -1;
   }
-  var scored = [];
+  var scored = [], itemByBase = {};
   suggestionIndex().forEach(function(entry){
+    if (entry.kind === "item") itemByBase[entry.base] = entry;
     var score = scoreFor(entry, q, tokens);
     if (score === -1 && expanded){
       var alt = scoreFor(entry, expanded, expTokens);
@@ -3166,23 +3177,42 @@ function searchSuggestions(query, limit){
     if (score !== -1) scored.push({entry:entry, score:score});
   });
   /* One row per item: a letter-suffixed dispatch condition is part
-     of its parent item, not a second item — "Crow" matched both
+     of its parent item, not a second item. "Crow" matched both
      25-65-03 Crash Axe/Crowbar and its sole condition 25-65-03A
      (whose title falls back to the item's), listing the same item
-     twice and inflating the "+N more" count. When the parent item
-     itself matches, drop its conditions here, before ranking,
-     capping and counting, so the item shows once and tapping it
-     opens it with the condition inside. A condition whose parent
-     does not match (exact 25-65-03A typed, or a word only in the
-     condition's own title) stays, and still opens the item
-     focused on that condition. */
-  var matchedItemBases = {};
+     twice; and "Air condition inlet" matched only the condition
+     titles of 21-26-05A/B, so the parent 21-26-05 Avionics Skin
+     Air Inlet Valve — the item actually wanted — never appeared,
+     hidden behind its own conditions. So collapse every matched
+     condition into its parent here, before ranking, capping and
+     counting: the parent shows once (inheriting the best
+     condition score, so it ranks by the wording that matched)
+     and tapping it opens the item with all its conditions inside.
+     Only a condition reference typed in full (21-26-05A) stays as
+     its own row, opening the item focused on that condition. */
+  var parentScored = {}, bestCond = {}, collapsed = [];
   scored.forEach(function(s){
-    if (s.entry.kind === "item") matchedItemBases[s.entry.base] = 1;
+    if (s.entry.kind === "item") parentScored[s.entry.base] = s;
+    else if (s.entry.kind === "cond" &&
+             !(numberish && s.entry.refLower === q)){
+      if (!bestCond[s.entry.base] ||
+          s.score < bestCond[s.entry.base].score)
+        bestCond[s.entry.base] = s;
+    } else collapsed.push(s);
   });
-  scored = scored.filter(function(s){
-    return !(s.entry.kind === "cond" && matchedItemBases[s.entry.base]);
+  Object.keys(bestCond).forEach(function(base){
+    var cond = bestCond[base];
+    if (parentScored[base])
+      parentScored[base].score =
+        Math.min(parentScored[base].score, cond.score);
+    else if (itemByBase[base])
+      collapsed.push({entry:itemByBase[base], score:cond.score});
+    else collapsed.push(cond); /* no parent entry: keep as before */
   });
+  Object.keys(parentScored).forEach(function(base){
+    collapsed.push(parentScored[base]);
+  });
+  scored = collapsed;
   /* Number typed: the item/condition itself first. Word typed:
      ECAM first, mirroring the full search results order. */
   var kindRank = numberish ? {cond:0, item:0, proc:1, ecam:2}
@@ -3195,9 +3225,10 @@ function searchSuggestions(query, limit){
        a.entry.title < b.entry.title ? -1 :
        a.entry.title > b.entry.title ? 1 : 0);
   });
-  /* Cap each kind (and, for a word, each item's conditions) so one
-     item cannot crowd out the ECAM alert and (o) procedure for the
-     same word; a second pass fills the list when a kind is absent. */
+  /* Cap each kind (and, for a word, rows sharing one item number)
+     so one item cannot crowd out the ECAM alert and (o) procedure
+     for the same word; a second pass fills the list when a kind is
+     absent. */
   var caps = numberish ? {item:6, proc:3, ecam:2}
                        : {item:5, proc:3, ecam:3};
   var baseCap = numberish ? limit : 2;
