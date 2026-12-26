@@ -141,6 +141,30 @@ h1,h2,h3,h4,p{margin:0}
   .search-form{flex-direction:column}
   .search-form .btn-primary{width:100%}
 }
+/* Search autosuggestions: filled in place under the search box as
+   the user types (no re-render, so the box keeps focus and the
+   keyboard stays up), in the flow like the registration dropdown
+   — never floating over the aircraft selector below — capped
+   short and scrolling inside itself. */
+.quick-suggest{margin-top:.6rem;border:1.5px solid var(--accent);
+  border-radius:.85rem;overflow:auto;max-height:min(52dvh,24rem);
+  overscroll-behavior:contain;background:var(--surface)}
+.quick-suggest[hidden]{display:none}
+.suggest-opt{display:flex;flex-wrap:wrap;width:100%;align-items:baseline;
+  gap:.2rem .6rem;min-height:2.75rem;padding:.55rem .7rem;text-align:left;
+  border-top:1px solid var(--border)}
+.suggest-opt:first-child{border-top:0}
+.suggest-opt.active,.suggest-opt:hover{background:var(--indigo-bg)}
+.suggest-ref{flex:0 1 auto;min-width:0;font-weight:700;color:var(--accent);
+  overflow-wrap:break-word}
+.suggest-title{flex:1 1 8.5rem;min-width:0;font-weight:600;line-height:1.3}
+.suggest-sub{display:block;margin-top:.1rem;font-size:.8125rem;
+  font-weight:600;color:var(--dim)}
+.suggest-tag{flex:none;background:var(--panel);border-radius:.4rem;
+  padding:.1rem .45rem;font-size:.75rem;font-weight:700;color:var(--dim)}
+.suggest-foot{padding:.5rem .7rem;font-size:.8125rem;color:var(--dim);
+  border-top:1px solid var(--border)}
+.suggest-foot:first-child{border-top:0}
 /* Aircraft selector cell on Home: one registration filters every
    structured list (MEL entries, items, ops, contents and search);
    "All aircraft" clears it. The panel opens inline under the cell,
@@ -2981,6 +3005,172 @@ function fuzzySuggestions(query){
   scored.sort(function(a, b){ return a.score - b.score || b.hits - a.hits; });
   return scored.slice(0, 3);
 }
+/* ---------- home search autosuggestions ----------
+   As the user types in Search MEL, matching MEL items and their
+   conditions (27-93 → 27-93-01A), ECAM alerts and (o) procedures
+   are offered under the box; tapping one opens it directly, while
+   Search / Enter still runs the full search (items, ECAM,
+   contents and page text) exactly as before. Suggestions come
+   from references and titles only — a word that occurs only in a
+   condition body or page text is for the full search, and the
+   dropdown says so when nothing matches. The aircraft filter
+   applies exactly as it does to search results: only variants,
+   entries and procedures applicable to the selected registration
+   are suggested (unknown effectivity stays visible, as elsewhere).
+   The index is built once per loaded MEL + registration and then
+   just scanned per keystroke, so typing stays fast. */
+var suggestIndexCache = null, suggestIndexSource = null;
+function suggestionIndex(){
+  var reg = myReg();
+  if (suggestIndexCache && suggestIndexSource &&
+      suggestIndexSource.items === state.items &&
+      suggestIndexSource.ecam === state.ecam &&
+      suggestIndexSource.outline === state.outline &&
+      suggestIndexSource.pageTexts === state.pageTexts &&
+      suggestIndexSource.reg === reg) return suggestIndexCache;
+  var entries = [], seen = {};
+  function push(entry, dedupeKey){
+    if (seen[dedupeKey]) return;
+    seen[dedupeKey] = 1;
+    entry.refLower = entry.ref.toLowerCase();
+    entry.titleLower = entry.title.toLowerCase();
+    entry.hayLower = (entry.ref + " " + (entry.refs || []).join(" ") + " " +
+      entry.title + " " + (entry.extra || "")).toLowerCase();
+    entries.push(entry);
+  }
+  state.items.forEach(function(it){
+    if (reg && regInVariant(reg, it) === "not") return;
+    push({kind:"item", ref:it.number, number:it.number, base:it.number,
+          title:it.title || it.number, page:it.page,
+          extra:(it.section || "") + " " + (it.sectionTitle || "")},
+         "item|" + it.number);
+    (it.conditions || []).forEach(function(c){
+      push({kind:"cond", ref:c.ref, number:c.ref, base:it.number,
+            title:c.title || it.title || c.ref, page:c.page || it.page,
+            extra:(it.title || "") + " " + (it.sectionTitle || "")},
+           "cond|" + c.ref);
+    });
+  });
+  state.ecam.forEach(function(e){
+    if (reg && regInVariant(reg, e) === "not") return;
+    /* Same referred-item filtering as the ECAM result cards: a ref
+       whose item has no variant for this aircraft is not offered
+       as the way in. */
+    var refs = (e.itemRefs || []).filter(function(ref){
+      if (!reg) return true;
+      var base = ref.replace(/[A-Z]$/, "");
+      return !(state.itemsByNumber[base] || []).length ||
+        itemApplicable(base, reg);
+    });
+    push({kind:"ecam", ref:refs[0] || "", number:refs[0] || "",
+          base:(refs[0] || "").replace(/[A-Z]$/, ""),
+          title:e.alert || "", page:e.page, refs:refs, extra:refs.join(" ")},
+         "ecam|" + (e.alert || "") + "|" + refs.join(" "));
+  });
+  procedureIndex().o.forEach(function(proc){
+    /* procedureApplicable extracts applicability, so only pay for
+       it when a registration is actually filtering (the Home
+       aircraft cell has then already warmed its cache). */
+    if (reg && !procedureApplicable(proc, reg)) return;
+    push({kind:"proc", ref:proc.ref, number:"",
+          base:((proc.refs && proc.refs[0]) || proc.ref).replace(/[A-Z]$/, ""),
+          title:proc.title || proc.ref, page:proc.page, refs:proc.refs || []},
+         "proc|" + proc.ref + "|" + (proc.title || ""));
+  });
+  suggestIndexCache = entries;
+  suggestIndexSource = {items:state.items, ecam:state.ecam,
+                        outline:state.outline, pageTexts:state.pageTexts,
+                        reg:reg};
+  return entries;
+}
+function searchSuggestions(query, limit){
+  var q = String(query || "").trim().toLowerCase()
+    .replace(/–/g, "-").replace(/\s+/g, " ");
+  var empty = {suggestions:[], total:0};
+  if (q.replace(/[^a-z0-9]/g, "").length < 2) return empty;
+  limit = limit || 8;
+  var tokens = searchTokens(q);
+  var numberish = /^\d[\d-]*[a-z]?$/.test(q);
+  /* "temp control" also suggests the printed TEMP CTL form, just
+     behind anything that matches the words as typed. */
+  var expanded = numberish ? "" : expandAbbreviations(q);
+  var expTokens = expanded ? searchTokens(expanded) : [];
+  function scoreFor(entry, needle, needleTokens){
+    if (entry.refLower && entry.refLower === needle) return 0;
+    if (entry.refLower && entry.refLower.indexOf(needle) === 0) return 1;
+    var refHit = (entry.refs || []).some(function(r){
+      return r.toLowerCase().indexOf(needle) === 0;
+    });
+    if (numberish)
+      return refHit ? 2
+        : entry.refLower && entry.refLower.indexOf(needle) !== -1 ? 3 : -1;
+    if (entry.titleLower === needle) return 1;
+    if (entry.titleLower.indexOf(needle) === 0) return 2;
+    var at = entry.titleLower.indexOf(needle);
+    if (at !== -1){
+      /* A word-start hit ("ela" → ELAC) beats one buried in a word. */
+      while (at !== -1){
+        if (at === 0 || /[^a-z0-9]/.test(entry.titleLower.charAt(at - 1)))
+          return 3;
+        at = entry.titleLower.indexOf(needle, at + 1);
+      }
+      return 4;
+    }
+    if (needleTokens.length > 1 &&
+        needleTokens.every(function(t){
+          return entry.hayLower.indexOf(t) !== -1;
+        })) return 5;
+    if (needleTokens.length === 1 &&
+        entry.hayLower.indexOf(needleTokens[0]) !== -1) return 6;
+    return refHit ? 6 : -1;
+  }
+  var scored = [];
+  suggestionIndex().forEach(function(entry){
+    var score = scoreFor(entry, q, tokens);
+    if (score === -1 && expanded){
+      var alt = scoreFor(entry, expanded, expTokens);
+      if (alt !== -1) score = alt + 0.5;
+    }
+    if (score !== -1) scored.push({entry:entry, score:score});
+  });
+  /* Number typed: the item/condition itself first. Word typed:
+     ECAM first, mirroring the full search results order. */
+  var kindRank = numberish ? {cond:0, item:0, proc:1, ecam:2}
+                           : {ecam:0, item:1, cond:1, proc:2};
+  scored.sort(function(a, b){
+    var ka = a.entry.ref || a.entry.title, kb = b.entry.ref || b.entry.title;
+    return a.score - b.score ||
+      kindRank[a.entry.kind] - kindRank[b.entry.kind] ||
+      (ka < kb ? -1 : ka > kb ? 1 :
+       a.entry.title < b.entry.title ? -1 :
+       a.entry.title > b.entry.title ? 1 : 0);
+  });
+  /* Cap each kind (and, for a word, each item's conditions) so one
+     item cannot crowd out the ECAM alert and (o) procedure for the
+     same word; a second pass fills the list when a kind is absent. */
+  var caps = numberish ? {item:6, proc:3, ecam:2}
+                       : {item:5, proc:3, ecam:3};
+  var baseCap = numberish ? limit : 2;
+  var picked = [], groupCount = {}, baseCount = {};
+  function groupOf(entry){
+    return entry.kind === "cond" ? "item" : entry.kind;
+  }
+  [true, false].forEach(function(capped){
+    scored.forEach(function(s){
+      if (picked.length >= limit || picked.indexOf(s.entry) !== -1) return;
+      if (capped){
+        var group = groupOf(s.entry);
+        if ((groupCount[group] || 0) >= caps[group]) return;
+        if (s.entry.base && (baseCount[s.entry.base] || 0) >= baseCap) return;
+        groupCount[group] = (groupCount[group] || 0) + 1;
+        if (s.entry.base)
+          baseCount[s.entry.base] = (baseCount[s.entry.base] || 0) + 1;
+      }
+      picked.push(s.entry);
+    });
+  });
+  return {suggestions:picked, total:scored.length};
+}
 function itemsOnPage(page){
   var seen = {}, out = [];
   var reg = myReg();
@@ -3387,8 +3577,12 @@ function homeHtml(){
       '<form class="search-form" data-form="home-search">' +
         '<label for="quickSearch" class="sr-only">Search item, ECAM alert or word</label>' +
         '<input id="quickSearch" class="input" placeholder="28-07-01 · ECAM alert · pack…" value="' +
-          esc(submitted) + '" autocomplete="off" enterkeyhint="search">' +
+          esc(submitted) + '" autocomplete="off" enterkeyhint="search" ' +
+          'role="combobox" aria-haspopup="listbox" aria-autocomplete="list" ' +
+          'aria-controls="quickSuggest" aria-expanded="false">' +
         '<button type="submit" class="btn-primary">Search</button></form>' +
+      '<div id="quickSuggest" class="quick-suggest" hidden role="listbox" ' +
+        'aria-label="Search suggestions"></div>' +
     "</div>" +
     aircraftCellHtml() +
     '<p class="error-text" id="quickError" role="alert" hidden></p>';
@@ -7298,6 +7492,65 @@ function updateRegDropdown(input){
   drop.hidden = false;
   input.setAttribute("aria-expanded", "true");
 }
+/* Search autosuggestion dropdown: filled in place as the user
+   types, like the registration dropdown above. Rows reuse the
+   existing open-item / open-procedure / search-suggestion actions,
+   so a tap lands exactly where the same tap in the full search
+   results would. No row is active until ArrowDown/ArrowUp picks
+   one, so Enter keeps submitting the full search as before. */
+function hideQuickSuggestions(){
+  var drop = $("quickSuggest"), input = $("quickSearch");
+  if (drop) drop.hidden = true;
+  if (input){
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  }
+}
+function updateQuickSuggestions(){
+  var input = $("quickSearch"), drop = $("quickSuggest");
+  if (!input || !drop) return;
+  var err = $("quickError");
+  if (err) err.hidden = true;
+  if (input.value.replace(/[^a-z0-9]/gi, "").length < 2){
+    hideQuickSuggestions();
+    return;
+  }
+  var result = searchSuggestions(input.value, 8);
+  var tags = {item:"Item", cond:"Item", ecam:"ECAM", proc:"(o)"};
+  var labels = {item:"MEL item", cond:"MEL item condition",
+                ecam:"ECAM alert", proc:"Operational procedure"};
+  drop.innerHTML = result.suggestions.map(function(s, i){
+    var act = s.kind === "proc"
+      ? 'data-act="open-procedure" data-kind="o" data-ref="' + esc(s.ref) +
+        '" data-page="' + s.page + '"'
+      : s.number
+        ? 'data-act="open-item" data-number="' + esc(s.number) + '"'
+        : 'data-act="search-suggestion" data-query="' + esc(s.title) + '"';
+    var extraRefs = s.kind === "ecam" && s.refs && s.refs.length > 1
+      ? '<span class="suggest-sub mono">→ ' +
+        esc(s.refs.slice(1).join(" · ")) + "</span>" : "";
+    return '<button type="button" class="suggest-opt" tabindex="-1" ' +
+      'id="quickSuggestOpt' + i + '" role="option" aria-selected="false" ' +
+      act + ' aria-label="Open ' + labels[s.kind] + " " +
+      esc(s.ref ? s.ref + " " : "") + esc(s.title) + '">' +
+      (s.ref ? '<span class="suggest-ref mono">' + esc(s.ref) + "</span>" : "") +
+      '<span class="suggest-title">' +
+        (s.kind === "ecam" ? colourTextHtml(s.title) : esc(s.title)) +
+        extraRefs + "</span>" +
+      '<span class="suggest-tag" aria-hidden="true">' + tags[s.kind] +
+      "</span></button>";
+  }).join("") +
+  (result.total > result.suggestions.length
+    ? '<p class="suggest-foot">+' +
+      num(result.total - result.suggestions.length) +
+      " more — tap Search for all results</p>"
+    : result.suggestions.length ? ""
+    : '<p class="suggest-foot">No item, ECAM or (o) procedure matches — ' +
+      "Search still checks the full MEL text.</p>");
+  drop.hidden = false;
+  input.setAttribute("aria-expanded", "true");
+  input.removeAttribute("aria-activedescendant");
+}
 /* Reopen the effectivity note that was open before a re-render
    (picking/clearing the aircraft inside it), by its position among
    the notes on screen. */
@@ -7344,6 +7597,10 @@ document.addEventListener("pointerdown", function(e){
     closeVariantPops();
   var info = $("infoWrap");
   if (info && info.open && !info.contains(e.target)) info.open = false;
+  var qdrop = $("quickSuggest");
+  if (qdrop && !qdrop.hidden &&
+      !(e.target.closest && e.target.closest(".search-hero")))
+    hideQuickSuggestions();
 });
 /* Remember dispatch conditions opened/closed by hand, so a re-render
    (favourite star, variant switch) does not collapse them again.
@@ -7354,6 +7611,45 @@ document.addEventListener("toggle", function(e){
     state.detailOpenConds[el.getAttribute("data-cond-ref")] = el.open;
 }, true);
 document.addEventListener("keydown", function(e){
+  var quick = e.target && e.target.id === "quickSearch" ? e.target : null;
+  if (quick && (e.key === "ArrowDown" || e.key === "ArrowUp" ||
+                e.key === "Enter" || e.key === "Escape" || e.key === "Tab")){
+    var qdrop = $("quickSuggest");
+    var qopts = qdrop && !qdrop.hidden
+      ? Array.prototype.slice.call(qdrop.querySelectorAll(".suggest-opt")) : [];
+    if (e.key === "Tab"){ hideQuickSuggestions(); return; }
+    if (e.key === "Escape"){
+      /* First Escape closes just the suggestions, not anything else */
+      if (qdrop && !qdrop.hidden){ hideQuickSuggestions(); return; }
+    } else if (e.key === "Enter"){
+      /* Only an arrow-picked suggestion is opened; plain Enter
+         still submits the full search, as before. */
+      var activeOpt = qopts.length
+        ? qdrop.querySelector(".suggest-opt.active") : null;
+      if (activeOpt){ e.preventDefault(); activeOpt.click(); }
+      return;
+    } else {
+      e.preventDefault();
+      if (!qopts.length){
+        updateQuickSuggestions();
+        qopts = qdrop && !qdrop.hidden
+          ? Array.prototype.slice.call(
+              qdrop.querySelectorAll(".suggest-opt")) : [];
+        if (!qopts.length) return;
+      }
+      var at = qopts.indexOf(qdrop.querySelector(".suggest-opt.active"));
+      at = at === -1 ? (e.key === "ArrowDown" ? 0 : qopts.length - 1)
+        : e.key === "ArrowDown" ? Math.min(at + 1, qopts.length - 1)
+        : Math.max(at - 1, 0);
+      qopts.forEach(function(opt, i){
+        opt.classList.toggle("active", i === at);
+        opt.setAttribute("aria-selected", i === at);
+      });
+      quick.setAttribute("aria-activedescendant", qopts[at].id);
+      qopts[at].scrollIntoView({block:"nearest"});
+      return;
+    }
+  }
   var input = e.target && e.target.classList &&
     e.target.classList.contains("reg-input") ? e.target : null;
   if (input && (e.key === "ArrowDown" || e.key === "ArrowUp" ||
@@ -7921,6 +8217,7 @@ document.addEventListener("submit", function(e){
   e.preventDefault();
   var kind = form.getAttribute("data-form");
   if (kind === "home-search"){
+    hideQuickSuggestions();
     var q = $("quickSearch").value.trim();
     if (!q){
       if (view.searchQuery){ navigate({tab:"home", detailStack:[], searchQuery:""}); return; }
@@ -7991,7 +8288,9 @@ document.addEventListener("change", function(e){
   if (prefix) noteChosenFile(prefix, e.target.files && e.target.files[0]);
 });
 document.addEventListener("input", function(e){
-  if (e.target.classList && e.target.classList.contains("reg-input")){
+  if (e.target.id === "quickSearch"){
+    updateQuickSuggestions();
+  } else if (e.target.classList && e.target.classList.contains("reg-input")){
     updateRegDropdown(e.target);
   } else if (e.target.id === "contentsFilter"){
     state.contentsFilter = e.target.value;
@@ -8050,6 +8349,7 @@ window.MELApp = {parseMelPages:parseMelPages, listItems:listItems, searchEcam:se
                  ammSearchUrl:ammSearchUrl, inlineTextHtml:inlineTextHtml,
                  expandAbbreviations:expandAbbreviations,
                  fuzzySuggestions:fuzzySuggestions,
+                 searchSuggestions:searchSuggestions,
                  fleetRegistrations:fleetRegistrations,
                  aircraftStats:aircraftStats,
                  applicableVariants:applicableVariants,
