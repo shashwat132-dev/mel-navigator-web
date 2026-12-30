@@ -127,7 +127,7 @@ h1,h2,h3,h4,p{margin:0}
   background:var(--indigo-bg);box-shadow:inset 0 0 0 1px var(--accent)}
 /* home */
 .view{padding-top:.75rem}
-.search-hero{margin-top:.35rem;padding:1rem;border:1px solid var(--accent);
+.search-hero{margin-top:.6rem;padding:1rem;border:1px solid var(--accent);
   border-radius:1.1rem;background:var(--indigo-bg);
   box-shadow:0 10px 28px rgba(0,0,80,.14)}
 .search-hero h2{font-size:1.35rem;line-height:1.15;letter-spacing:-.01em}
@@ -144,55 +144,55 @@ h1,h2,h3,h4,p{margin:0}
 /* Search autosuggestions: filled in place under the search box as
    the user types (no re-render, so the box keeps focus and the
    keyboard stays up), in the flow like the registration dropdown
-   — never floating over the aircraft selector below — capped
+   — never floating over the aircraft selector above — capped
    short and scrolling inside itself. */
 .quick-suggest{margin-top:.6rem;border:1.5px solid var(--accent);
   border-radius:.85rem;overflow:auto;max-height:min(52dvh,24rem);
   overscroll-behavior:contain;background:var(--surface)}
 .quick-suggest[hidden]{display:none}
 .suggest-opt{display:flex;flex-wrap:wrap;width:100%;align-items:baseline;
-  gap:.2rem .6rem;min-height:2.75rem;padding:.55rem .7rem;text-align:left;
+  gap:.2rem .55rem;min-height:2.5rem;padding:.42rem .65rem;text-align:left;
   border-top:1px solid var(--border)}
 .suggest-opt:first-child{border-top:0}
 .suggest-opt.active,.suggest-opt:hover{background:var(--indigo-bg)}
-.suggest-ref{flex:0 1 auto;min-width:0;font-weight:700;color:var(--accent);
-  overflow-wrap:break-word}
-.suggest-title{flex:1 1 8.5rem;min-width:0;font-weight:600;line-height:1.3}
-.suggest-sub{display:block;margin-top:.1rem;font-size:.8125rem;
-  font-weight:600;color:var(--dim)}
+.suggest-ref{flex:0 1 auto;min-width:0;font-size:.9375rem;font-weight:700;
+  color:var(--accent);overflow-wrap:break-word}
+.suggest-title{flex:1 1 8.5rem;min-width:0;font-size:.9375rem;
+  font-weight:600;line-height:1.3}
 .suggest-tag{flex:none;background:var(--panel);border-radius:.4rem;
-  padding:.1rem .45rem;font-size:.75rem;font-weight:700;color:var(--dim)}
+  padding:.08rem .4rem;font-size:.6875rem;font-weight:700;color:var(--dim)}
 .suggest-foot{padding:.5rem .7rem;font-size:.8125rem;color:var(--dim);
   border-top:1px solid var(--border)}
 .suggest-foot:first-child{border-top:0}
 /* Aircraft selector cell on Home: one registration filters every
-   structured list (MEL entries, items, ops, contents and search);
-   "All aircraft" clears it. The panel opens inline under the cell,
-   with the All-aircraft clear first so it is never pushed below the
-   registration dropdown. */
-.aircraft-cell{margin-top:.6rem;border:1.5px solid var(--border);
-  background:var(--surface);border-radius:1rem;padding:.15rem .75rem}
+   structured list (MEL entries, items, ops, contents and search).
+   No aircraft is selected by default, so "Select aircraft" stays
+   amber until one is picked; the × at the right of the cell
+   removes the selected aircraft. The panel opens inline under
+   the cell with just the registration selection window. */
+.aircraft-cell{margin-top:.35rem;border:1.5px solid var(--eff-border);
+  background:var(--eff-bg);border-radius:.85rem;padding:.05rem .65rem}
 .aircraft-cell.selected{border-color:var(--eff-all-border);
   background:var(--eff-all-bg)}
-.aircraft-toggle{display:flex;width:100%;align-items:center;gap:.6rem;
-  min-height:3.25rem;padding:.45rem 0;text-align:left}
-.aircraft-label{flex:none;font-size:.8125rem;font-weight:800;
-  letter-spacing:.02em;text-transform:uppercase;color:var(--dim)}
+.aircraft-head{display:flex;align-items:center;gap:.35rem}
+.aircraft-toggle{display:flex;flex:1;min-width:0;align-items:center;gap:.5rem;
+  min-height:2.6rem;padding:.3rem 0;text-align:left}
+.aircraft-x{flex:none;width:2.25rem;height:2.25rem;border:1.5px solid var(--eff-all-border);
+  background:var(--surface);border-radius:999px;font-size:1.2rem;font-weight:700;
+  line-height:1;color:var(--eff-all);display:flex;align-items:center;justify-content:center;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.aircraft-label{flex:none;font-size:.75rem;font-weight:800;
+  letter-spacing:.02em;text-transform:uppercase;color:var(--eff)}
 .aircraft-cell.selected .aircraft-label{color:var(--eff-all)}
 .aircraft-main{flex:1;min-width:0}
-.aircraft-reg{display:block;font-size:1.05rem;font-weight:800;line-height:1.2}
-.aircraft-sub{display:block;margin-top:.1rem;font-size:.8125rem;
-  line-height:1.3;color:var(--dim)}
-.aircraft-chev{flex:none;font-size:1.05rem;font-weight:800;color:var(--dim)}
+.aircraft-reg{display:block;font-size:.95rem;font-weight:800;line-height:1.2}
+.aircraft-cell:not(.selected) .aircraft-reg{color:var(--eff)}
+.aircraft-chev{flex:none;font-size:.9rem;font-weight:800;color:var(--eff)}
+.aircraft-cell.selected .aircraft-chev{color:var(--eff-all)}
 .aircraft-panel{border-top:1px solid var(--border);padding:.65rem 0 .75rem}
-.all-aircraft-btn{display:flex;width:100%;align-items:center;gap:.6rem;
-  border:1.5px solid var(--border);background:var(--surface);
-  border-radius:.75rem;padding:.55rem .7rem;text-align:left}
-.all-aircraft-btn.active{border-color:var(--accent);
-  box-shadow:inset 0 0 0 1px var(--accent);background:var(--indigo-bg)}
-.all-aircraft-main{flex:1;min-width:0;font-weight:800}
-.all-aircraft-sub{display:block;font-size:.8125rem;font-weight:600;color:var(--dim)}
-.all-aircraft-check{flex:none;font-weight:800;color:var(--accent)}
+.aircraft-cell:not(.selected) .aircraft-panel{border-top-color:var(--eff-border)}
+.aircraft-cell:not(.selected) .aircraft-help{color:var(--text)}
+.aircraft-panel .reg-combo{margin-top:0}
 .aircraft-help{margin-top:.55rem;font-size:.875rem;line-height:1.4;color:var(--dim)}
 /* Compact reminder + clear on the filtered tabs, so nobody is
    trapped in an aircraft filter away from Home. */
@@ -200,7 +200,6 @@ h1,h2,h3,h4,p{margin:0}
   border:1.5px solid var(--eff-all-border);background:var(--eff-all-bg);
   border-radius:.75rem;padding:.45rem .6rem .45rem .75rem}
 .aircraft-filter-main{flex:1;min-width:0;font-weight:800;line-height:1.3}
-.aircraft-filter-sub{display:block;font-size:.8125rem;font-weight:600;color:var(--dim)}
 .aircraft-clear-btn{flex:none;border:1.5px solid var(--eff-all-border);
   background:var(--surface);border-radius:.55rem;padding:.4rem .65rem;
   font-weight:800;color:var(--eff-all)}
@@ -253,11 +252,16 @@ details.ata-filter>summary::-webkit-details-marker{display:none}
 @media (prefers-color-scheme:dark){
   .cat-A{background:#450a0a;color:#fecaca}.cat-B{background:#1e1b4b;color:#c7d2fe}
   .cat-C{background:#082f49;color:#bae6fd}.cat-D{background:#022c22;color:#a7f3d0}}
-.tag{background:var(--panel);border-radius:.4rem;padding:.1rem .4rem;font-size:.75rem;font-weight:600}
+/* inline-block, so a chip never splits across lines (the ✓ of
+   "ALL aircraft ✓" used to drop into its own box below, with the
+   rest clipped at the card edge) — the whole chip wraps instead */
+.tag{display:inline-block;vertical-align:middle;max-width:100%;
+  background:var(--panel);border-radius:.4rem;padding:.1rem .4rem;font-size:.75rem;font-weight:600}
 .tag.eff-tag{border:1.5px solid var(--eff-border);background:var(--eff-bg);color:var(--eff);
   font-size:.8125rem;font-weight:800;padding:.15rem .5rem}
 .tag.eff-ok{border:1.5px solid var(--eff-all-border);background:var(--eff-all-bg);
-  color:var(--eff-all);font-size:.8125rem;font-weight:800;padding:.15rem .5rem}
+  color:var(--eff-all);font-size:.8125rem;font-weight:800;padding:.15rem .5rem;
+  white-space:nowrap}
 .tag.eff-unknown-tag{border:1.5px solid var(--eff-unknown-border);
   background:var(--eff-unknown-bg);color:var(--eff-unknown);
   font-size:.8125rem;font-weight:800;padding:.15rem .5rem}
@@ -307,7 +311,7 @@ details.ata-filter>summary::-webkit-details-marker{display:none}
    over the content below (like the Info popover): type a few letters
    of the registration, tap it in the dropdown, and the variant that
    lists it opens — no scanning a 397-aircraft list by eye. The
-   registration is remembered on this device, so the next item or
+   registration holds for this session, so the next item or
    procedure opens on the right variant and every effectivity bar
    shows ✓/✗ for that aircraft. Picking a registration or a variant
    does not collapse anything: the window stays open showing the
@@ -338,13 +342,14 @@ details.ata-filter>summary::-webkit-details-marker{display:none}
    itself, so the selection row and the box stay in view */
 .reg-combo{position:relative;margin-top:.55rem}
 .reg-input{width:100%;border:1.5px solid var(--eff-border);background:var(--surface);
-  border-radius:.6rem;padding:.6rem 6.6rem .6rem .7rem;font-size:1rem;font-weight:700;
+  border-radius:.6rem;padding:.6rem 3.2rem .6rem .7rem;font-size:1rem;font-weight:700;
   letter-spacing:.04em;text-transform:uppercase}
 .reg-input::placeholder{font-weight:600;letter-spacing:0;text-transform:none;color:var(--dim)}
 .reg-clear{position:absolute;right:.35rem;top:1.35rem;transform:translateY(-50%);
-  border:1px solid var(--border);background:var(--panel);border-radius:.45rem;
-  padding:.1rem .55rem;font-size:.8125rem;font-weight:700;color:var(--dim);
-  white-space:nowrap}
+  width:2.25rem;height:2.25rem;border:1px solid var(--border);background:var(--panel);
+  border-radius:999px;font-size:1.25rem;font-weight:700;line-height:1;color:var(--dim);
+  display:flex;align-items:center;justify-content:center;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .reg-drop{position:static;margin-top:.4rem;border:1.5px solid var(--eff-border);
   border-radius:.6rem;overflow:auto;max-height:min(36dvh,13.75rem);
   overscroll-behavior:contain;background:var(--surface)}
@@ -554,8 +559,14 @@ table.proc-table.dense td{font-size:.6875rem;padding:.3rem .1rem}
   padding:.6rem .75rem}
 .ecam-main{display:block;width:100%;text-align:left;padding:0}
 .ecam-main:active{opacity:.75}
-.nodispatch{margin-left:.5rem;background:#fee2e2;color:#991b1b;border-radius:.4rem;
-  padding:.1rem .4rem;font-size:.75rem;font-weight:700;white-space:nowrap}
+.nodispatch{display:inline-block;vertical-align:middle;background:#fee2e2;color:#991b1b;
+  border-radius:.4rem;padding:.1rem .4rem;font-size:.75rem;font-weight:700;white-space:nowrap}
+/* ECAM alert title + its chips (NO DISPATCH, ALL aircraft ✓): a
+   wrapping row, so a chip that does not fit beside the title moves
+   whole to the next line instead of splitting or clipping */
+.ecam-alert-line{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .5rem}
+.ecam-alert-title{min-width:0;overflow-wrap:break-word}
+.ecam-alert-line>.tag,.ecam-alert-line>.nodispatch{flex:0 1 auto}
 @media (prefers-color-scheme:dark){.nodispatch{background:#450a0a;color:#fecaca}}
 .ecam-dispatch{margin-top:.25rem;font-size:.875rem;color:var(--dim);white-space:pre-line;overflow-wrap:anywhere}
 .item-title,.row-title,.tree-title,.cond-title,.detail-title,.snippet,
@@ -960,8 +971,9 @@ var view = {tab:"home", detailStack:[], itemsFilter:Object.assign({}, EMPTY_FILT
             textReturnFrom:0, textReturnTo:0};
 
 /* ---------- device-local preferences (favourites, recents, bookmarks) ---------- */
-/* aircraftReg: the registration picked in an applicability dropdown,
-   remembered on this device so items open on its variant */
+/* aircraftReg: the registration picked in an applicability dropdown.
+   Session-only: every open starts with no aircraft selected, so it is
+   never restored from (or written to) saved preferences. */
 var globalPrefs = {favs:[], itemRecents:[], aircraftReg:""};
 /* contentsExpanded is session-only: Home contents start collapsed on
    every open, so it is never restored from saved preferences. */
@@ -976,10 +988,13 @@ function loadGlobalPrefs(){
   var p = lsGet("mel-web-global-v1", null);
   if (p && Array.isArray(p.favs) && Array.isArray(p.itemRecents)){
     globalPrefs = p;
-    if (typeof globalPrefs.aircraftReg !== "string") globalPrefs.aircraftReg = "";
   }
+  globalPrefs.aircraftReg = ""; /* no aircraft selected on open */
 }
-function saveGlobalPrefs(){ lsSet("mel-web-global-v1", globalPrefs); }
+function saveGlobalPrefs(){
+  lsSet("mel-web-global-v1", {favs:globalPrefs.favs,
+    itemRecents:globalPrefs.itemRecents, aircraftReg:""});
+}
 function loadDocPrefs(fp){
   docPrefs = {bookmarks:[], pageRecents:[], lastPage:1, name:null, revision:null, contentsExpanded:[],
               readerMode:null, textScale:1};
@@ -1414,7 +1429,7 @@ function itemCard(it){
   };
 }
 /* ---------- aircraft filter ----------
-   One registration selected on Home (remembered as aircraftReg)
+   One registration selected on Home (aircraftReg, session-only)
    filters every structured surface: MEL entries (ECAM), MEL items,
    operational procedures, the contents trees and search. A variant
    counts as applicable when it is for ALL aircraft or lists the
@@ -3851,41 +3866,36 @@ function simpleRowsHtml(rows){
   }).join("") + "</ul>";
 }
 
-/* ---------- home (search-first, contents list) ---------- */
+/* ---------- home (aircraft selector, search, contents list) ---------- */
 /* The aircraft selector cell: tap to open, type a few letters of
    the registration, tap it — from then on only applicable MEL
    entries, items and ops show, in contents and search alike.
-   "All aircraft" at the top of the panel clears the filter. */
+   No aircraft is selected by default, and there is no
+   "All aircraft" option below the selection window: the × at
+   the right of the cell removes the selected aircraft. */
 function aircraftCellHtml(){
   var reg = myReg();
   var open = state.aircraftPickerOpen;
-  var stats = reg ? aircraftStats() : null;
-  var sub = reg
-    ? "Only applicable entries, items & ops · " + num(stats.distinctItems) +
-      " items · " + num(stats.ecamCount) + " ECAM · " + num(stats.opsCount) + " ops"
-    : "Select registration — showing all aircraft";
   var html = '<div class="aircraft-cell' + (reg ? " selected" : "") + '">' +
+    '<div class="aircraft-head">' +
     '<button type="button" class="aircraft-toggle" id="homeAircraftBtn" ' +
       'data-act="aircraft-toggle" aria-expanded="' + !!open + '" aria-label="' +
       (open ? "Hide" : "Show") + " aircraft selection. " +
       (reg ? "Aircraft " + esc(reg) + " selected; only applicable MEL entries, items and operational procedures are shown."
-           : "All aircraft shown; select a registration to filter the MEL.") + '">' +
+           : "No aircraft selected; select a registration to filter the MEL.") + '">' +
       '<span class="aircraft-label">Aircraft</span>' +
       '<span class="aircraft-main"><span class="aircraft-reg mono">' +
-        esc(reg || "All aircraft") + '</span>' +
-        '<span class="aircraft-sub">' + esc(sub) + "</span></span>" +
+        esc(reg || "Select aircraft") + "</span></span>" +
       '<span class="aircraft-chev" aria-hidden="true">' +
-        (open ? "▴" : "▾") + "</span></button>";
+        (open ? "▴" : "▾") + "</span></button>" +
+    (reg
+      ? '<button type="button" class="aircraft-x" data-act="aircraft-clear" ' +
+          'aria-label="Deselect aircraft ' + esc(reg) +
+          ' — show all aircraft" title="Deselect ' + esc(reg) + '">×</button>'
+      : "") +
+    "</div>";
   if (open){
     html += '<div class="aircraft-panel" role="group" aria-label="Select aircraft registration">' +
-      '<button type="button" class="all-aircraft-btn' + (!reg ? " active" : "") +
-        '" data-act="aircraft-clear" aria-pressed="' + !reg + '" aria-label="' +
-        (!reg ? "All aircraft, current selection"
-              : "All aircraft — clear the " + esc(reg) + " filter and show everything") + '">' +
-        '<span class="all-aircraft-main">All aircraft' +
-          '<span class="all-aircraft-sub">Clear filter — show everything</span></span>' +
-        (!reg ? '<span class="all-aircraft-check" aria-hidden="true">✓</span>' : "") +
-      "</button>" +
       regComboHtml("home", "Type aircraft registration to filter the MEL") +
       '<p class="aircraft-help">' +
         (reg
@@ -3904,12 +3914,9 @@ function aircraftCellHtml(){
 function aircraftFilterBarHtml(){
   var reg = myReg();
   if (!reg) return "";
-  var stats = aircraftStats();
   return '<div class="aircraft-filter-bar" role="status">' +
     '<span class="aircraft-filter-main"><span class="mono">' + esc(reg) +
-      ' only</span><span class="aircraft-filter-sub">' +
-      num(stats.distinctItems) + " items · " + num(stats.ecamCount) +
-      " ECAM · " + num(stats.opsCount) + " ops applicable</span></span>" +
+      " only</span></span>" +
     '<button type="button" class="aircraft-clear-btn" data-act="aircraft-clear" ' +
       'aria-label="All aircraft — clear the ' + esc(reg) +
       ' filter and show everything">All aircraft</button></div>';
@@ -3921,6 +3928,7 @@ function homeHtml(){
   var recents = applicableItemRows(globalPrefs.itemRecents).slice(0, 5);
   var submitted = view.searchQuery;
   var html = '<section class="view">' +
+    aircraftCellHtml() +
     '<div class="search-hero">' +
       '<h2>Search MEL</h2>' +
       '<p class="search-sub">Item number, ECAM alert or any word' +
@@ -3935,7 +3943,6 @@ function homeHtml(){
       '<div id="quickSuggest" class="quick-suggest" hidden role="listbox" ' +
         'aria-label="Search suggestions"></div>' +
     "</div>" +
-    aircraftCellHtml() +
     '<p class="error-text" id="quickError" role="alert" hidden></p>';
   if (submitted){
     /* Search lives on Home — no separate Search tab. Results replace the
@@ -3944,7 +3951,7 @@ function homeHtml(){
       searchResultsHtml(submitted);
     return html + "</section>";
   }
-  /* Home order: search, aircraft selector, favourites, contents,
+  /* Home order: aircraft selector, search, favourites, contents,
      recent, then the Continue / Operational Procedures selection. */
   if (!stats.distinctItems){
     html += '<p class="empty-note" role="status">No MEL items were extracted from this PDF. ' +
@@ -4056,8 +4063,9 @@ function itemsHtml(){
 
 /* ---------- item detail ---------- */
 /* Aircraft selection for applicability. The registration picked on
-   Home (typed, then tapped in the dropdown) is remembered on this
-   device and filters the whole MEL to that tail (see the aircraft
+   Home (typed, then tapped in the dropdown) holds for this session
+   only — every open starts unselected — and filters the whole MEL
+   to that tail (see the aircraft
    filter helpers above); multi-variant items/procedures open on
    the variant that lists it, and every effectivity bar — and the
    reader Text "Applicable to" box — shows ✓/✗ for it, so nobody
@@ -4114,20 +4122,19 @@ function variantIndexForReg(variants, reg){
    updateRegDropdown as the user types). scope: "home" for the Home
    aircraft cell, "detail" | "proc" for the variant window, "eff"
    inside an effectivity note, "reader" in the reader Text
-   "Applicable to" box. The clear button always reads
-   "All aircraft": clearing the registration is clearing the
-   aircraft filter. */
+   "Applicable to" box. The × at the right of the box removes
+   the selected aircraft, clearing the aircraft filter. */
 function regComboHtml(scope, label){
   return '<div class="reg-combo"><input class="reg-input mono" type="text" ' +
     (scope === "home" ? 'id="homeAircraftInput" ' : "") +
     'data-reg-scope="' + scope + '" value="' + esc(myReg()) + '" ' +
-    'placeholder="Type registration — e.g. VT-IAB" autocomplete="off" ' +
+    'placeholder="Type registration" autocomplete="off" ' +
     'autocapitalize="characters" autocorrect="off" spellcheck="false" ' +
     'enterkeyhint="search" aria-label="' + esc(label) + '" aria-expanded="false">' +
     (myReg()
       ? '<button type="button" class="reg-clear" data-act="reg-clear" data-scope="' +
-        scope + '" aria-label="All aircraft — clear selected aircraft ' +
-        esc(myReg()) + '">All aircraft</button>'
+        scope + '" aria-label="Remove selected aircraft ' +
+        esc(myReg()) + '" title="Remove ' + esc(myReg()) + '">×</button>'
       : "") +
     '<div class="reg-drop" hidden role="listbox" aria-label="Matching registrations"></div></div>';
 }
@@ -4335,8 +4342,18 @@ function techLogHtml(reference, category){
     '<button type="button" class="copy-btn" data-act="tech-copy" data-line="' + esc(line) +
     '" aria-label="Copy tech log line ' + esc(line) + '">Copy</button></div>';
 }
-/* Repair-interval validity, counted from the date the page is opened
-   (the assumed day of discovery/logging). For Cat B = 3, Cat C = 10
+/* "Today" for validity is always the UTC calendar date, whatever
+   timezone the device/browser is set to — MEL date and time run on
+   UTC, so the day rolls over at 00:00 UTC (05:30 IST), not at local
+   midnight. Returns a local-midnight Date carrying the UTC
+   year/month/day, so the day arithmetic below is plain calendar
+   arithmetic on that date. */
+function utcToday(){
+  var now = new Date();
+  return new Date(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+}
+/* Repair-interval validity, counted from the UTC date the page is
+   opened (the assumed day of discovery/logging). For Cat B = 3, Cat C = 10
    and Cat D = 120 consecutive calendar days the day of discovery is
    excluded, so the last valid day is today + that many days. Cat A
    has no standard interval — its limit is specified in each
@@ -4403,7 +4420,7 @@ function catALimit(body){
 }
 function validityHtml(category, body){
   if (category === "A"){
-    var todayA = new Date();
+    var todayA = utcToday();
     var limit = catALimit(body);
     var head, note, copyLine = "";
     if (!limit){
@@ -4431,7 +4448,7 @@ function validityHtml(category, body){
           todayA.getDate() + dayPart.days - 1);
         head = "Cat A · " + limitText + " · till " + fmtDay(tillA) +
           (limit.length > 1 ? " at latest" : "");
-        note = "If logged today, " + fmtDay(todayA) +
+        note = "If logged today, " + fmtDay(todayA) + " (UTC)" +
           " · day of discovery included (today is day 1)" +
           (whicheverFirst
             ? " · whichever occurs first — the other limit may expire before this date"
@@ -4466,13 +4483,13 @@ function validityHtml(category, body){
   }
   var days = VALIDITY_DAYS[category];
   if (!days) return "";
-  var today = new Date();
+  var today = utcToday();
   var till = new Date(today.getFullYear(), today.getMonth(), today.getDate() + days);
   var line = "Validity till " + fmtDay(till) + " (Cat " + category + " · " + days + " days)";
   return '<div class="techlog validity"><span class="techlog-text"><span class="dim">Validity: </span>' +
     '<span class="mono" style="font-weight:700">Cat ' + esc(category) + " · " + days +
     " days · till " + esc(fmtDay(till)) + "</span>" +
-    '<span class="validity-note">If logged today, ' + esc(fmtDay(today)) +
+    '<span class="validity-note">If logged today, ' + esc(fmtDay(today)) + " (UTC)" +
     " · day of discovery excluded</span></span>" +
     '<button type="button" class="copy-btn" data-act="tech-copy" data-line="' + esc(line) +
     '" aria-label="Copy ' + esc(line) + '">Copy</button></div>';
@@ -4484,7 +4501,7 @@ function validityHtml(category, body){
    category's items. Tiles carry the short form — the full wording
    stays in the aria-label. */
 function catListHtml(){
-  var today = new Date();
+  var today = utcToday();
   var reg = myReg();
   var stats = reg ? aircraftStats() : state.stats;
   var counts = {};
@@ -4525,7 +4542,7 @@ function catListHtml(){
   }).join("");
   return '<h2 class="sec">Cat list' + (reg ? " · " + esc(reg) + " only" : "") + "</h2>" +
     '<p class="dim sm" style="margin-top:.3rem">Repair-interval validity if logged today, ' +
-    esc(fmtDay(today)) + " · day of discovery excluded for Cat B/C/D, included for " +
+    esc(fmtDay(today)) + " (UTC) · day of discovery excluded for Cat B/C/D, included for " +
     "Cat A validity in remarks. Tap a Cat to see its items.</p>" +
     '<ul class="cat-list">' + rows + "</ul>";
 }
@@ -4586,11 +4603,11 @@ function ecamCardHtml(e, matchedQuery, isDetail){
   if (reg){
     var status = regInVariant(reg, e);
     effBadge = status === "listed"
-      ? '<span class="tag eff-ok mono" style="margin-left:.5rem">' + esc(reg) + " ✓</span>"
+      ? '<span class="tag eff-ok mono">' + esc(reg) + " ✓</span>"
       : status === "all"
-        ? '<span class="tag eff-ok" style="margin-left:.5rem">ALL aircraft ✓</span>'
+        ? '<span class="tag eff-ok">ALL aircraft ✓</span>'
         : status === "unknown"
-          ? '<span class="tag eff-unknown-tag" style="margin-left:.5rem">Effectivity not extracted — check page</span>'
+          ? '<span class="tag eff-unknown-tag">Effectivity not extracted — check page</span>'
           : "";
   }
   /* The dispatch condition is the printed AIRCRAFT STATUS |
@@ -4611,9 +4628,10 @@ function ecamCardHtml(e, matchedQuery, isDetail){
     }).map(function(l){ return l.replace(/\t/g, " ").trim(); }).join("\n");
     return text ? '<p class="ecam-dispatch">' + colourTextHtml(text) + "</p>" : "";
   }
-  var alertHtml = colourTextHtml(e.alert) +
+  var alertHtml = '<span class="ecam-alert-line"><span class="ecam-alert-title">' +
+    colourTextHtml(e.alert) + "</span>" +
     (e.noDispatch ? '<span class="nodispatch">NO DISPATCH (see status)</span>' : "") +
-    effBadge;
+    effBadge + "</span>";
   var main;
   if (tableFound){
     /* The table carries its own tappable references, so it cannot
@@ -8059,9 +8077,6 @@ function updateQuickSuggestions(){
         : s.number
           ? 'data-act="open-item" data-number="' + esc(s.number) + '"'
           : 'data-act="search-suggestion" data-query="' + esc(s.title) + '"';
-    var extraRefs = s.kind === "ecam" && s.refs && s.refs.length
-      ? '<span class="suggest-sub mono">→ ' +
-        esc(s.refs.join(" · ")) + "</span>" : "";
     return '<button type="button" class="suggest-opt" tabindex="-1" ' +
       'id="quickSuggestOpt' + i + '" role="option" aria-selected="false" ' +
       act + ' aria-label="Open ' + labels[s.kind] + " " +
@@ -8070,7 +8085,7 @@ function updateQuickSuggestions(){
         ? '<span class="suggest-ref mono">' + esc(s.ref) + "</span>" : "") +
       '<span class="suggest-title">' +
         (s.kind === "ecam" ? colourTextHtml(s.title) : esc(s.title)) +
-        extraRefs + "</span>" +
+        "</span>" +
       '<span class="suggest-tag" aria-hidden="true">' + tags[s.kind] +
       "</span></button>";
   }).join("") +
@@ -8461,7 +8476,7 @@ document.addEventListener("click", function(e){
        list swaps to the variant picked; closing is by hand only. */
     case "variant": state.detailVariant = +el.getAttribute("data-index"); state.detailVariantOpen = true; rerenderPreservingScroll(); break;
     case "proc-variant": state.procVariant = +el.getAttribute("data-index"); state.procVariantOpen = true; rerenderPreservingScroll(); break;
-    /* Picking a registration in the dropdown: remember the aircraft,
+    /* Picking a registration in the dropdown: select the aircraft,
        open the variant that lists it, keep the window/note open
        showing the ✓ result. */
     case "reg-pick": {
