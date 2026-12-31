@@ -72,16 +72,15 @@ h1,h2,h3,h4,p{margin:0}
    (the bar is sticky, so the toggle stays put while the detail or
    page scrolls under it). One toggle serves the MEL item detail,
    the selected (o) procedure and the reader, so it never moves or
-   disappears between Text and Page. On a phone the "to …" hint
-   gives up its space to it — Back's label still names the
-   destination — and the bar's buttons slim down so Back, Home,
-   All ops and Text | Page · n all fit one row. */
+   disappears between Text and Page. On a phone the bar's buttons
+   slim down so Back, Home, All ops and Text | Page · n all fit
+   one row. Back's accessible label still names its destination;
+   no visible "to …" hint sits in the bar. */
 .reader-mode-toggle.bar-mode-toggle{flex:none;margin-left:auto}
 .reader-mode-toggle.bar-mode-toggle button{min-height:2.25rem;padding:.3rem .55rem;
   font-size:.875rem;white-space:nowrap}
 @media (max-width:639px){
   .backbar.has-toggle{gap:.35rem}
-  .backbar.has-toggle .back-to{display:none}
   .backbar.has-toggle .back-btn,.backbar.has-toggle .home-btn{padding:.45rem .65rem}
   .backbar.has-toggle .all-ops-btn{padding:.45rem .5rem;font-size:.875rem}
   .reader-mode-toggle.bar-mode-toggle button{padding:.3rem .45rem;font-size:.8125rem}
@@ -92,8 +91,7 @@ h1,h2,h3,h4,p{margin:0}
   .backbar.has-toggle .all-ops-btn{padding:.4rem .45rem;font-size:.8125rem}
   .reader-mode-toggle.bar-mode-toggle button{padding:.3rem .35rem;font-size:.75rem}
 }
-.back-to{flex:1;min-width:0;font-size:.875rem;color:var(--dim)}
-.back-cur{display:none;flex:none;font-size:.875rem;font-weight:600;color:var(--dim)}
+.back-cur{display:none;flex:none;margin-left:auto;font-size:.875rem;font-weight:600;color:var(--dim)}
 @media (min-width:640px){.back-cur{display:block}}
 .doc-head{display:flex;align-items:baseline;gap:.5rem;padding-top:.6rem}
 .doc-head h1{flex:1;min-width:0;font-size:1rem;font-weight:700;line-height:1.25}
@@ -113,7 +111,7 @@ h1,h2,h3,h4,p{margin:0}
   background:var(--surface);
   padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
 .tabbar-inner{max-width:48rem;margin:0 auto;display:grid;gap:.4rem;
-  grid-template-columns:.9fr 1.1fr 1.35fr .75fr .9fr;padding:.45rem .5rem}
+  grid-template-columns:.9fr 1.1fr 1.35fr .9fr;padding:.45rem .5rem}
 /* each tab in its own box, like the Back / Home buttons */
 .tabbar button{display:flex;align-items:center;justify-content:center;text-align:center;
   border:1px solid var(--border);background:var(--panel);border-radius:.6rem;
@@ -828,7 +826,6 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
     <div class="backbar" id="backbar" hidden>
       <button type="button" class="back-btn" id="backBtn" data-act="back">‹ Back</button>
       <button type="button" class="home-btn" id="homeBtn" data-act="home" hidden>Home</button>
-      <span class="back-to truncate" id="backTo">Home</span>
       <span class="back-cur mono" id="backCur"></span>
       <button type="button" class="all-ops-btn" id="allOpsBtn" data-act="all-ops"
         aria-label="Show all ops procedures" title="All ops procedures" hidden>All ops</button>
@@ -893,7 +890,6 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
     <button type="button" data-act="tab" data-tab="home">Home</button>
     <button type="button" data-act="tab" data-tab="items" title="Double-tap for the MEL contents list">MEL Items</button>
     <button type="button" class="tab-long" data-act="tab" data-tab="procedures" aria-label="Operational Procedures (o)">Operational Procedures</button>
-    <button type="button" data-act="tab" data-tab="read">Read</button>
     <button type="button" data-act="tab" data-tab="saved">Saved</button>
   </div>
 </nav>
@@ -960,6 +956,16 @@ var state = {
   itemsContentsExpanded:{}, opsContentsExpanded:{},
   itemsContentsFilterSig:null,
   pendingProcScroll:false, procVariant:0, procVariantOpen:false, procVariantKey:"",
+  /* The exact MEL <-> (o) procedure pair last opened, so the two
+     bottom tabs return to those same pages (see the paired-tabs
+     section). A pair exists only after a particular procedure is
+     opened through its link — merely viewing a MEL item creates
+     none. pairedProcRef is that procedure's own reference
+     (21-52-01D(E)) with its page, or the reference tapped when
+     its page is a procedure list / no-(o) note. lastItem is
+     separate: the MEL item page last viewed, pair or no pair, so
+     the MEL Items tab returns to it (see the paired-tabs section). */
+  pairedItem:"", pairedProcRef:"", pairedProcPage:0, lastItem:"",
   zoom:1, readerMode:"page", textScale:1,
   bookmarkFormOpen:false, bookmarkLabel:"", bookmarkNote:"",
   replaceOpen:false, confirmDelete:false, savedError:"",
@@ -4145,8 +4151,9 @@ function itemsHtml(){
   var anyFilter = filter.ata || filter.category || filter.query ||
     filter.favouritesOnly || filter.placardOnly || filter.procedure;
 
-  /* MEL Items is where a selected item opens (see openItem). Tapping the
-     tab itself lands clean: a prompt plus recent/favourite items, with
+  /* MEL Items is where a selected item opens (see openItem). The tab
+     returns to the item last viewed; tapping it again on that item
+     lands clean here: a prompt plus recent/favourite items, with
      the contents list (and its filters) behind one toggle. A filter
      arriving from elsewhere shows the filtered contents straight away. */
   var showBrowse = anyFilter || state.itemsBrowseOpen;
@@ -5559,6 +5566,22 @@ function proceduresHtml(){
   var index = procedureIndex();
   var reg = myReg();
   var selected = view.procRef ? findProcedure("o", view.procRef, view.procPage) : null;
+  /* Arrived from a plain MEL item (no condition focused) via the
+     paired Operational Procedures tab: procRef is the item itself.
+     One applicable procedure opens straight away; several list
+     just that item's procedures below; none falls through to the
+     plain no-(o) note — never a stale procedure from another item. */
+  var itemBase = view.procRef &&
+    /^\d{2}-\d{2}(?:-\d{2}){1,2}$/.test(view.procRef) ? view.procRef : "";
+  var itemProcs = itemBase ? proceduresForItem(itemBase).o : [];
+  var itemProcsApplicable = reg
+    ? itemProcs.filter(function(proc){ return procedureApplicable(proc, reg); })
+    : itemProcs;
+  if (!selected && itemProcsApplicable.length === 1)
+    selected = itemProcsApplicable[0];
+  else if (!selected && reg && itemProcs.length === 1)
+    selected = itemProcs[0]; /* not applicable: named as such below */
+  var itemProcList = !selected && itemProcsApplicable.length > 1;
   if (selected && reg && procedureStatus(selected, reg) === "not"){
     /* Reached directly while an aircraft filter is on: name the
        mismatch instead of showing another tail's procedure. */
@@ -5603,6 +5626,17 @@ function proceduresHtml(){
   if (selected){
     html = '<section class="view">';
     list = [selected];
+  } else if (itemProcList){
+    /* Just this item's (o) procedures — tap one to read it; the
+       full list stays one tap away via "All ops" in the top bar. */
+    html = '<section class="view"><h2 style="font-size:1rem;font-weight:700">' +
+      '(o) procedures for <span class="mono">' + esc(itemBase) + "</span></h2>" +
+      aircraftFilterBarHtml() +
+      '<p class="dim sm" style="margin-top:.1rem">This item has ' +
+      num(itemProcsApplicable.length) + " operational procedures" +
+      (reg ? " applicable to " + esc(reg) : "") +
+      " — tap one to read it here.</p>";
+    list = itemProcsApplicable;
   } else {
     /* The tab lands on the contents list — every applicable (o)
        procedure grouped by ATA chapter — with the flat sorted list
@@ -5623,8 +5657,16 @@ function proceduresHtml(){
   }
   if (!list.length){
     if (reg && index.o.length){
-      html += '<p class="empty-note" role="status">No operational procedures ' +
-        "apply to <span class=\"mono\">" + esc(reg) + "</span> in this MEL.</p>" +
+      html += (itemBase && itemProcs.length && !itemProcsApplicable.length
+        ? '<p class="empty-note" role="status">The (o) procedure' +
+          (itemProcs.length > 1 ? "s" : "") + " for " +
+          '<span class="mono">' + esc(itemBase) + "</span> do" +
+          (itemProcs.length > 1 ? "" : "es") +
+          " not apply to <span class=\"mono\">" + esc(reg) +
+          "</span>, so " + (itemProcs.length > 1 ? "they are" : "it is") +
+          " hidden while the aircraft filter is on.</p>"
+        : '<p class="empty-note" role="status">No operational procedures ' +
+          "apply to <span class=\"mono\">" + esc(reg) + "</span> in this MEL.</p>") +
         '<div class="proc-actions"><button type="button" class="btn" ' +
         'data-act="aircraft-clear" aria-label="All aircraft — clear the ' +
         esc(reg) + ' filter">All aircraft</button></div>';
@@ -5644,20 +5686,57 @@ function proceduresHtml(){
     }
     return html + "</section>";
   }
-  if (view.procRef && !selected){
-    html += '<p class="focus-note" role="status">No (o) procedure for ' +
-      '<strong class="mono">' + esc(view.procRef) + "</strong> was extracted — " +
-      "the list below is positioned at the nearest reference; " +
-      "verify in the PDF.</p>";
+  if (view.procRef && !selected && !itemProcList){
+    /* Say which case this is: the item/condition genuinely has no
+       (o), its procedure does not apply to the selected aircraft,
+       or an (o) is marked in the item but no procedure text was
+       extracted for it. Never leave a previous item's procedure
+       standing in for this one. */
+    var procRefBase = view.procRef.replace(/(\d)[A-Z]$/, "$1");
+    var procRefConds = [];
+    (state.itemsByNumber[procRefBase] || []).forEach(function(variant){
+      variant.conditions.forEach(function(c){
+        if (itemBase || c.ref === view.procRef) procRefConds.push(c);
+      });
+    });
+    var knownNoO = procRefConds.length &&
+      !procRefConds.some(function(c){ return c.hasO; }) &&
+      (!itemBase || !itemProcs.length);
+    if (reg && itemBase && itemProcs.length && !itemProcsApplicable.length){
+      html += '<p class="focus-note" role="status">The (o) procedure' +
+        (itemProcs.length > 1 ? "s" : "") + " for " +
+        '<strong class="mono">' + esc(itemBase) + "</strong> do" +
+        (itemProcs.length > 1 ? "" : "es") +
+        " not apply to <strong class=\"mono\">" + esc(reg) +
+        "</strong>, so " + (itemProcs.length > 1 ? "they are" : "it is") +
+        " hidden while the aircraft filter is on.</p>" +
+        '<div class="proc-actions"><button type="button" class="btn" ' +
+        'data-act="aircraft-clear" aria-label="All aircraft — clear the ' +
+        esc(reg) + ' filter and show the procedure' +
+        (itemProcs.length > 1 ? "s" : "") + ' for ' + esc(itemBase) +
+        '">All aircraft</button></div>';
+    } else if (knownNoO){
+      html += '<p class="focus-note" role="status">' +
+        (itemBase ? "Item " : "Condition ") +
+        '<strong class="mono">' + esc(view.procRef) +
+        "</strong> has no (o) operational procedure — there is " +
+        "nothing to show here for it. The list below is positioned " +
+        "at the nearest reference; tap MEL Items to go back to it.</p>";
+    } else {
+      html += '<p class="focus-note" role="status">No (o) procedure for ' +
+        '<strong class="mono">' + esc(view.procRef) + "</strong> was extracted — " +
+        "the list below is positioned at the nearest reference; " +
+        "verify in the PDF.</p>";
+    }
   }
   var nearestRef = "";
-  if (view.procRef && !selected){
+  if (view.procRef && !selected && !itemProcList){
     for (var i = 0; i < list.length; i++){
       if (compareProcRef(list[i].ref, view.procRef) > 0){ nearestRef = list[i].ref; break; }
     }
     if (!nearestRef) nearestRef = list[list.length - 1].ref;
   }
-  if (!selected && state.opsListMode === "contents"){
+  if (!selected && !itemProcList && state.opsListMode === "contents"){
     html += scopedContentsHtml("ops", nearestRef);
     return html + "</section>";
   }
@@ -6713,6 +6792,8 @@ function syncEntryInPlace(){
 function resetNav(){
   navEntries = [defaultEntry()];
   navIndex = 0;
+  clearPaired(); /* a fresh document starts with no paired pages */
+  state.lastItem = "";
   view = {tab:"home", detailStack:[], itemsFilter:Object.assign({}, EMPTY_FILTER),
           itemsLimit:60, searchQuery:"", page:docPrefs.lastPage || 1,
           procKind:"o", procRef:"", procPage:0, textReturnFrom:0, textReturnTo:0};
@@ -6743,6 +6824,9 @@ function openItem(number){
     return;
   }
   if (/\d[A-Z]$/.test(number)) state.pendingCondScroll = number;
+  state.lastItem = number; /* the MEL Items tab returns here */
+  rememberPairedItem(number);
+  lastItemsTabTap = 0; /* arriving by a link is not half of a tab double-tap */
   state.detailOpenConds = {}; /* freshly selected: conditions collapsed by default, unless only one */
   navigate({tab:"items",
             detailStack:view.detailStack.length
@@ -6805,11 +6889,13 @@ function openProcedure(kind, ref, page){
      the raw PDF page. Back returns to wherever you tapped. (m) never
      opens here: its AMM reference links out to Airbus search. */
   if (kind === "m") return;
-  if (!ref) state.opsListMode = "contents";
+  if (!ref){ state.opsListMode = "contents"; clearPaired(); }
   else {
     state.opsContentsFilter = ""; /* nearest-entry fallback stays visible */
     delete state.opsContentsExpanded[ref.slice(0, 2)];
+    rememberPairedProcedure(ref, page || 0);
   }
+  lastItemsTabTap = 0; /* arriving by a link is not half of a tab double-tap */
   state.pendingProcScroll = true;
   navigate({tab:"procedures", detailStack:[], procKind:"o",
             procRef:ref || "", procPage:page || 0});
@@ -6818,6 +6904,175 @@ function showItems(filter){
   state.itemsBrowseOpen = true;
   navigate({tab:"items", detailStack:[],
             itemsFilter:Object.assign({}, EMPTY_FILTER, filter), itemsLimit:60});
+}
+/* ---------- paired MEL Items / Operational Procedures tabs ----------
+   The two bottom tabs are two views of the same dispatch decision,
+   so they stay paired while a specific item or procedure is open.
+   The exact pair last opened is remembered (state.pairedItem /
+   pairedProcRef / pairedProcPage): opening a particular MEL's (o)
+   procedure — say 21-52-01D(E) — then tapping MEL Items shows that
+   MEL, and tapping Operational Procedures again returns to that
+   same procedure page, not to a list re-derived from the item
+   (a plain item page with no condition focused would otherwise
+   land on the item's whole procedure list). Simply viewing a
+   MEL item creates no pair: until that MEL's (o) link itself is
+   opened, Operational Procedures shows its default page, never
+   that item's procedure or procedure list. The MEL Items tab is
+   the asymmetric one: it returns to the MEL item page last
+   viewed (state.lastItem), pair or no pair — item open, tap
+   Operational Procedures (its default page, no (o) link opened),
+   tap MEL Items, and that same item page is back. Tapping the
+   tab you are already on — Operational Procedures while that
+   procedure page (or its default) is showing, MEL Items while
+   that MEL (or its landing) is showing — resets to that tab's
+   default page and clears what it remembered (the pair, and for
+   MEL Items the last-viewed item too), so the generic lists stay
+   reachable and nothing stale resurrects afterwards. Resetting
+   Operational Procedures alone keeps the last-viewed item, so
+   MEL Items still returns to it from the default ops page. With
+   no item viewed yet, MEL Items keeps its plain landing. A
+   tapped (o) link whose procedure was not
+   extracted pairs with its own no-(o) note page, never with the
+   previous item's procedure. The selected aircraft and the
+   picked effectivity variants are untouched either way. */
+function currentItemDetailRef(){
+  var detail = view.detailStack[view.detailStack.length - 1];
+  return detail && !isEcamDetailKey(detail) ? detail : "";
+}
+function itemBaseOf(ref){
+  return String(ref || "").replace(/(\d)[A-Z]$/, "$1");
+}
+function isPlainItemRef(ref){
+  return /^\d{2}-\d{2}(?:-\d{2}){1,2}$/.test(ref || "");
+}
+function clearPaired(){
+  state.pairedItem = "";
+  state.pairedProcRef = "";
+  state.pairedProcPage = 0;
+}
+/* Does this item page (plain item or one condition) belong to the
+   procedure serving refs? A plain item belongs when any condition
+   it covers is served; a condition only when it is served itself. */
+function itemMatchesProcRefs(itemRef, refs){
+  if (!itemRef) return false;
+  if (refs.indexOf(itemRef) !== -1) return true;
+  return isPlainItemRef(itemRef) && refs.some(function(ref){
+    return itemBaseOf(ref) === itemRef;
+  });
+}
+function linkedItemRefForRefs(refs){
+  /* Return to the exact item page last open for this procedure — a
+     combined procedure (21-52-01D(E)) opened from condition E goes
+     back to E, not D; an ampersand procedure goes back to the item
+     it was opened from, not the first it serves. A plain item page
+     the procedure was opened from stays plain. */
+  for (var i = navIndex; i >= 0; i--){
+    var stack = navEntries[i] && navEntries[i].detailStack;
+    var detail = stack && stack[stack.length - 1];
+    if (!detail || isEcamDetailKey(detail)) continue;
+    if (itemMatchesProcRefs(detail, refs)) return detail;
+  }
+  /* Opened from the Ops list with no item behind it: the first
+     condition it serves that applies to the selected aircraft. */
+  var reg = myReg();
+  for (var j = 0; j < refs.length; j++){
+    var base = itemBaseOf(refs[j]);
+    if (!reg || !(state.itemsByNumber[base] || []).length ||
+        itemApplicable(base, reg))
+      return refs[j];
+  }
+  return refs[0] || "";
+}
+function linkedItemRefForCurrentProcedure(){
+  if (view.tab !== "procedures" || !view.procRef) return "";
+  /* The remembered item, when it belongs to the procedure page on
+     screen, is the exact MEL page to return to. */
+  var proc = findProcedure("o", view.procRef, view.procPage);
+  if (proc){
+    var refs = proc.refs && proc.refs.length ? proc.refs : expandProcRefs(proc.ref);
+    if (itemMatchesProcRefs(state.pairedItem, refs)) return state.pairedItem;
+    return linkedItemRefForRefs(refs);
+  }
+  /* No extracted procedure for this reference: it is the item's
+     procedure list or a condition's no-(o) note, so MEL Items
+     returns to that item — the remembered page when it is the
+     same item, else the reference itself. */
+  if (state.pairedItem &&
+      itemBaseOf(state.pairedItem) === itemBaseOf(view.procRef))
+    return state.pairedItem;
+  return isPlainItemRef(view.procRef) ||
+    /^\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z]$/.test(view.procRef)
+    ? view.procRef : "";
+}
+/* Opening a particular procedure remembers that exact page (its
+   own reference and PDF page, so a combined 21-52-01D(E) and a
+   same-reference procedure on another page both come back as
+   themselves) and the MEL page it belongs to. A reference with no
+   extracted procedure — an item's procedure list, a no-(o) note —
+   is remembered as itself, replacing any previous procedure. */
+function rememberPairedProcedure(ref, page){
+  var proc = findProcedure("o", ref, page);
+  var detail = currentItemDetailRef();
+  if (proc){
+    var refs = proc.refs && proc.refs.length ? proc.refs : expandProcRefs(proc.ref);
+    state.pairedProcRef = proc.ref;
+    state.pairedProcPage = proc.page;
+    if (itemMatchesProcRefs(detail, refs)) state.pairedItem = detail;
+    else if (!itemMatchesProcRefs(state.pairedItem, refs))
+      state.pairedItem = linkedItemRefForRefs(refs);
+  } else {
+    state.pairedProcRef = ref;
+    state.pairedProcPage = page || 0;
+    state.pairedItem = detail && itemBaseOf(detail) === itemBaseOf(ref)
+      ? detail : ref;
+  }
+}
+/* Opening a MEL item, by itself, creates no pair: its (o)
+   procedures open only when that link is tapped, so browsing an
+   item leaves Operational Procedures on its default page. An
+   already-opened procedure is kept only when it belongs to this
+   exact page — the plain item it was opened from, or a
+   condition it serves — so returning via Operational
+   Procedures shows that same page. Any other item or condition
+   clears the pair rather than replacing it with itself, so no
+   procedure, procedure list or no-(o) note is derived from
+   merely viewing the item, and no stale one resurrects. */
+function rememberPairedItem(number){
+  var proc = state.pairedProcRef
+    ? findProcedure("o", state.pairedProcRef, state.pairedProcPage) : null;
+  var keep = false;
+  if (proc){
+    var refs = proc.refs && proc.refs.length ? proc.refs : expandProcRefs(proc.ref);
+    keep = itemMatchesProcRefs(number, refs);
+  } else if (state.pairedProcRef === number){
+    /* The procedure list explicitly opened for this plain item. */
+    keep = true;
+  } else if (state.pairedProcRef && !isPlainItemRef(state.pairedProcRef)){
+    /* A remembered no-(o) note for a condition of this item. */
+    keep = itemBaseOf(state.pairedProcRef) === itemBaseOf(number) &&
+      (isPlainItemRef(number) || number === state.pairedProcRef);
+  }
+  if (keep) state.pairedItem = number;
+  else clearPaired();
+}
+/* The remembered procedure page to return to from this MEL page,
+   or null when the pair belongs to a different item/condition
+   (reached by Back, say) and the page on screen must decide. */
+function pairedProcedureForDetail(detail){
+  if (!detail || !state.pairedProcRef) return null;
+  var proc = findProcedure("o", state.pairedProcRef, state.pairedProcPage);
+  if (proc){
+    var refs = proc.refs && proc.refs.length ? proc.refs : expandProcRefs(proc.ref);
+    return itemMatchesProcRefs(detail, refs)
+      ? {ref:proc.ref, page:proc.page} : null;
+  }
+  if (state.pairedProcRef === detail)
+    return {ref:state.pairedProcRef, page:state.pairedProcPage};
+  /* A condition's no-(o) note, remembered from its plain item. */
+  if (!isPlainItemRef(state.pairedProcRef) && isPlainItemRef(detail) &&
+      itemBaseOf(state.pairedProcRef) === detail)
+    return {ref:state.pairedProcRef, page:state.pairedProcPage};
+  return null;
 }
 
 /* ---------- render orchestration ---------- */
@@ -6870,7 +7125,6 @@ function renderAll(){
   var backLabel = prev ? viewLabel(prev) : null;
   $("backBtn").disabled = navIndex <= 0;
   $("backBtn").setAttribute("aria-label", backLabel ? "Back to " + backLabel : "Back");
-  $("backTo").textContent = backLabel ? "to " + backLabel : "Home";
   $("backCur").textContent = viewLabel(Object.assign({}, view,
     {scrollY:0, readerMode:state.readerMode}));
   /* The whole top bar (Back + Home) shows on every view except plain
@@ -6896,7 +7150,12 @@ function renderAll(){
       '<button type="button" class="x" data-act="notice-dismiss" aria-label="Dismiss">×</button></p>'
     : "";
   var navTab = view.detailStack.length ? "items"
-    : view.tab === "contents" ? "home" : view.tab;
+    : view.tab === "contents" ? "home"
+    : view.tab === "read"
+      ? (prev && prev.detailStack.length ? "items"
+         : prev && (prev.tab === "procedures" || prev.tab === "items" ||
+                    prev.tab === "saved") ? prev.tab : "home")
+      : view.tab;
   Array.prototype.forEach.call($("tabbar").querySelectorAll("button"), function(btn){
     var active = btn.getAttribute("data-tab") === navTab;
     btn.classList.toggle("active", active);
@@ -6919,6 +7178,7 @@ function renderView(){
     html = ecamDetailHtml(detail);
   }
   else if (detail){
+    state.lastItem = detail; /* last viewed, however it was reached */
     html = detailHtml(detail);
     var data = itemDetail(detail);
     if (data && data.applicableVariants.length)
@@ -7797,7 +8057,7 @@ function commitDoc(result, opts){
   state.detailOpenConds = {};
   loadDocPrefs(result.doc.fingerprint);
   /* Reader mode preference for this MEL copy: Page until Text is
-     chosen by hand, then Text sticks (Read tab, paging, next visit).
+     chosen by hand, then Text sticks (paging, next visit).
      A "PDF p." verify link still opens the printed page — see jumpTo. */
   state.readerMode = docPrefs.readerMode === "text" ? "text" : "page";
   state.textScale = docPrefs.textScale > 0
@@ -8435,6 +8695,7 @@ document.addEventListener("click", function(e){
     case "home": navigate({tab:"home", detailStack:[], searchQuery:""}); break;
     case "all-ops":
       state.opsListMode = "contents";
+      clearPaired(); /* the default list, deliberately: no pair to return to */
       navigate({tab:"procedures", detailStack:[], procKind:"o", procRef:"", procPage:0});
       break;
     case "notice-dismiss": state.notice = ""; renderAll(); break;
@@ -8444,31 +8705,97 @@ document.addEventListener("click", function(e){
       if (tab !== "items") lastItemsTabTap = 0;
       if (tab === "procedures"){
         state.opsListMode = "contents";
-        navigate({tab:tab, detailStack:[], procKind:"o", procRef:"", procPage:0});
+        /* Paired tabs: from an open MEL item this tab returns to
+           the exact (o) procedure page last opened through its
+           link for that item — the same page, even from the plain
+           item page with no condition focused. Merely viewing the
+           item opens nothing here: with no such procedure opened,
+           this is simply the default Operational Procedures page,
+           never that item's procedure list. Tapping it again
+           while a procedure page (or the default page) is already
+           showing resets to that default page and clears the
+           pair — the last-viewed MEL item is kept, so MEL Items
+           still returns to it. From anywhere else it is the
+           default page too. */
+        var pairedDetail = currentItemDetailRef();
+        var pairedProc = pairedDetail
+          ? pairedProcedureForDetail(pairedDetail) : null;
+        if (view.tab === "procedures" && !view.detailStack.length){
+          clearPaired();
+          navigate({tab:tab, detailStack:[], procKind:"o", procRef:"", procPage:0});
+        } else if (pairedProc)
+          openProcedure("o", pairedProc.ref, pairedProc.page);
+        else navigate({tab:tab, detailStack:[], procKind:"o", procRef:"", procPage:0});
       }
       else if (tab === "home")
         navigate({tab:tab, detailStack:[], searchQuery:""});
       else if (tab === "items"){
-        /* Single tap on MEL Items: clean landing, filters tucked away.
-           Double tap (second tap within 450 ms): straight to the MEL
-           contents list — browse open on the contents dropdowns, same
-           as tapping "Contents list" on the landing. The first tap
-           acts immediately, so a single tap is never delayed waiting
-           to see if a second one comes; the second tap just upgrades
-           the landing to the contents list in place (no extra Back
-           step). A third quick tap stays on the contents list. */
+        /* Single tap on MEL Items: back to the MEL item last viewed
+           (or the clean landing when none has been viewed, or when
+           already on MEL Items — see below). Double tap (second tap
+           within 450 ms): straight to the MEL contents list — browse
+           open on the contents dropdowns, same as tapping "Contents
+           list" on the landing. The first tap acts immediately, so a
+           single tap is never delayed waiting to see if a second one
+           comes; the second tap just upgrades to the contents list
+           in place (no extra Back step). A third quick tap stays on
+           the contents list. */
         var tapNow = Date.now();
         var doubleTap = tapNow - lastItemsTabTap <= 450;
         lastItemsTabTap = tapNow;
-        state.itemsBrowseOpen = doubleTap;
-        navigate({tab:tab, detailStack:[],
-                  itemsFilter:Object.assign({}, EMPTY_FILTER), itemsLimit:60});
-        renderAll();
-        window.scrollTo(0, 0);
+        /* From an open (o) procedure (or its no-(o) note) a single
+           tap returns to the linked MEL item page, not the landing,
+           and Operational Procedures then returns to that same
+           procedure page. From anywhere else — the default
+           Operational Procedures page included, where no (o) link
+           was opened — it returns to the MEL item page last viewed.
+           Tapping MEL Items again while that MEL is already showing
+           resets to the default MEL Items landing and clears the
+           pair and the last-viewed item, mirroring the Operational
+           Procedures tab. A quick second tap is still the
+           double-tap shortcut to the contents list. Conditions
+           opened by hand stay as they were — detailHtml only
+           resets them for a different item — and a focused
+           condition scrolls into view like any referred condition. */
+        var linkedItem = doubleTap ? "" : linkedItemRefForCurrentProcedure();
+        if (linkedItem){
+          /* Re-pair with the procedure page on screen, so Back
+             returning to it after a tap-again reset still toggles
+             between these same two pages. */
+          rememberPairedProcedure(view.procRef, view.procPage);
+          state.pairedItem = linkedItem;
+          state.lastItem = linkedItem;
+          state.itemsBrowseOpen = false;
+          if (/\d[A-Z]$/.test(linkedItem))
+            state.pendingCondScroll = linkedItem;
+          navigate({tab:tab, detailStack:[linkedItem]});
+        } else if (!doubleTap && view.tab !== "items" && state.lastItem){
+          /* Last viewed item, pair or no pair: the pair (if any) is
+             left as it is, so Operational Procedures still returns
+             to an explicitly opened procedure for this item, and
+             otherwise stays on its default page. */
+          state.itemsBrowseOpen = false;
+          if (/\d[A-Z]$/.test(state.lastItem))
+            state.pendingCondScroll = state.lastItem;
+          navigate({tab:tab, detailStack:[state.lastItem]});
+        } else {
+          /* Already on MEL Items — a MEL page, or the landing
+             itself — or double-tapping through to the contents
+             list: the default page, deliberately, so the pair and
+             the last-viewed item clear and neither resurrects from
+             it later. (No item viewed yet lands here too, from
+             anywhere, with nothing to clear.) */
+          if (doubleTap || view.tab === "items"){
+            clearPaired();
+            state.lastItem = "";
+          }
+          state.itemsBrowseOpen = doubleTap;
+          navigate({tab:tab, detailStack:[],
+                    itemsFilter:Object.assign({}, EMPTY_FILTER), itemsLimit:60});
+          renderAll();
+          window.scrollTo(0, 0);
+        }
       }
-      else if (tab === "read")
-        navigate({tab:tab, detailStack:[],
-                  readerMode:docPrefs.readerMode === "text" ? "text" : "page"});
       else navigate({tab:tab, detailStack:[]});
       break;
     }
