@@ -2259,19 +2259,105 @@ function procedureText(proc){
           ident:first.ident, endPage:variants[variants.length - 1].endPage,
           truncated:variants.some(function(v){ return v.truncated; })};
 }
-/* Registration -> MSN, read from the MEL's own Aircraft Allocation
-   Table (preliminary pages: "02804 VT-IKK 320-232" rows), so the map
-   follows whatever MEL revision is loaded instead of going stale.
+/* Registration -> MSN. The embedded table below is the Aircraft
+   Allocation Table of MEL Issue 19 Rev 02 TR 19 (431 aircraft,
+   preliminary pages: "02804 VT-IKK 320-232" rows), baked in so AMM
+   links carry the selected tail even when no MEL PDF has loaded or
+   parsed yet — reading the map only from the loaded PDF left it
+   empty in practice and airnavX opened with no applicability. When a
+   MEL PDF is loaded, its own allocation table is parsed over the
+   embedded one, so a newer revision's additions/corrections win.
    Cached against the loaded page texts, like fleetRegistrations. */
+var EMBEDDED_MSN_BY_REG =
+  "VT-IAN:06010,VT-IAO:06036,VT-IAQ:06247,VT-IAR:06275,VT-IAS:06289,VT-IAX:06287,VT-IAZ:12062," +
+  "VT-IBB:10900,VT-IBC:11025,VT-IBD:11065,VT-IBE:11010,VT-IBF:10961,VT-IBH:11038,VT-IBI:11101," +
+  "VT-IBJ:11114,VT-IBK:11274,VT-IBL:11321,VT-IBM:11334,VT-IBN:11305,VT-IBO:11326,VT-IBQ:11385," +
+  "VT-IBT:11364,VT-IBU:11430,VT-IBV:11400,VT-IBW:11404,VT-IBX:11447,VT-IBY:11456,VT-IBZ:11449," +
+  "VT-ICB:11984,VT-ICC:12107,VT-ICD:12118,VT-ICF:12081,VT-ICG:12091,VT-ICH:12170,VT-ICI:12327," +
+  "VT-ICK:12222,VT-ICL:12129,VT-ICM:12191,VT-ICN:11463,VT-ICO:11415,VT-ICP:11845,VT-ICQ:11892," +
+  "VT-ICR:11957,VT-ICS:11981,VT-ICT:11935,VT-ICV:11958,VT-ICW:11929,VT-ICX:12036,VT-ICY:12232," +
+  "VT-ICZ:12165,VT-IFH:05437,VT-IFI:05460,VT-IFK:05476,VT-IFL:05507,VT-IFM:05537,VT-IFN:05577," +
+  "VT-IFP:05676,VT-IFQ:05683,VT-IFR:05712,VT-IFS:05727,VT-IFV:05829,VT-IFZ:05952,VT-IIA:10610," +
+  "VT-IIB:10579,VT-IID:10876,VT-IIE:10581,VT-IIF:10592,VT-IIG:10602,VT-IIH:10615,VT-IIJ:10625," +
+  "VT-IIK:10630,VT-IIL:10646,VT-IIM:10485,VT-IIN:10664,VT-IIO:10668,VT-IIP:10689,VT-IIQ:10740," +
+  "VT-IIR:10746,VT-IIS:10766,VT-IIU:10823,VT-IIV:10829,VT-IIW:10719,VT-IIX:10885,VT-IIY:10957," +
+  "VT-IIZ:10986,VT-IJB:08928,VT-IJD:08961,VT-IJE:08967,VT-IJG:08987,VT-IJI:09045,VT-IJJ:09072," +
+  "VT-IJL:09079,VT-IJM:09085,VT-IJN:09094,VT-IJP:09155,VT-IJQ:09212,VT-IJT:09283,VT-IJU:09215," +
+  "VT-IJV:09391,VT-IJW:09385,VT-IJX:09559,VT-IJY:09562,VT-IJZ:09569,VT-IKK:02804,VT-IKN:06819," +
+  "VT-IKP:02968,VT-IKQ:04013,VT-IKS:04758,VT-IKT:12770,VT-IKU:12797,VT-IKW:03267,VT-IKX:03334," +
+  "VT-IKY:03930,VT-ILB:10190,VT-ILC:10109,VT-ILD:10323,VT-ILE:10585,VT-ILF:10341,VT-ILG:10422," +
+  "VT-ILH:10354,VT-ILI:10296,VT-ILJ:10168,VT-ILL:10438,VT-ILM:10240,VT-ILN:10151,VT-ILO:10244," +
+  "VT-ILP:10289,VT-ILQ:10381,VT-ILR:10551,VT-ILS:10445,VT-ILT:10205,VT-ILU:10699,VT-ILV:10707," +
+  "VT-ILW:10501,VT-ILX:10651,VT-ILY:10490,VT-ILZ:10496,VT-IMB:10541,VT-IMC:10497,VT-IMD:10718," +
+  "VT-IME:10654,VT-IMG:10647,VT-IMH:10759,VT-IMI:10678,VT-IMJ:10870,VT-IMK:10681,VT-IML:10687," +
+  "VT-IMM:10733,VT-IMN:10695,VT-IMQ:10865,VT-IMR:10945,VT-IMS:10874,VT-IMU:10886,VT-IMV:10896," +
+  "VT-IMW:10882,VT-IMX:10909,VT-IMY:10890,VT-IMZ:11015,VT-IOF:12861,VT-IOG:12833,VT-IOH:12869," +
+  "VT-IOI:12968,VT-IOJ:13008,VT-IOK:13004,VT-IOL:13100,VT-IOM:13092,VT-ION:13125,VT-IOQ:13322," +
+  "VT-IOR:13284,VT-IOT:13321,VT-IOU:13406,VT-IOV:13455,VT-IOW:13461,VT-IOX:13453,VT-IOY:13554," +
+  "VT-IOZ:13671,VT-IPC:11008,VT-IPD:11031,VT-IPE:11050,VT-IPF:11045,VT-IPG:11055,VT-IPH:11099," +
+  "VT-IPI:11117,VT-IPJ:11159,VT-IPK:11146,VT-IPL:11083,VT-IPM:11197,VT-IPN:11216,VT-IPO:11224," +
+  "VT-IPP:11287,VT-IPQ:11350,VT-IPR:11375,VT-IPS:11401,VT-IPT:11488,VT-IPU:11485,VT-IPV:11498," +
+  "VT-IPW:11534,VT-IPX:11566,VT-IPY:11589,VT-IPZ:11593,VT-IQA:11602,VT-IQC:11613,VT-IQD:11628," +
+  "VT-IQE:11640,VT-IQF:11431,VT-IQG:11703,VT-IQH:11697,VT-IQI:11501,VT-IQJ:11471,VT-IQK:11793," +
+  "VT-IQL:11571,VT-IQM:11625,VT-IQN:11592,VT-IQO:11826,VT-IQP:11855,VT-IQQ:11893,VT-IQS:11923," +
+  "VT-IQT:11936,VT-IQU:11967,VT-IQV:11959,VT-IQW:12058,VT-IQX:11948,VT-IQY:11577,VT-IQZ:12041," +
+  "VT-IRV:12088,VT-IRW:12198,VT-IRX:12025,VT-IRY:12046,VT-IRZ:11998,VT-ISA:10073,VT-ISB:09570," +
+  "VT-ISC:10090,VT-ISD:09596,VT-ISE:09437,VT-ISF:09591,VT-ISI:09390,VT-ISJ:10023,VT-ISK:09461," +
+  "VT-ISL:09471,VT-ISM:10022,VT-ISN:09489,VT-ISO:09561,VT-ISP:10080,VT-ISQ:09382,VT-ISR:10170," +
+  "VT-ISS:10332,VT-IST:10444,VT-ISU:10503,VT-ISV:10559,VT-ISW:10556,VT-ISX:10558,VT-ISY:10586," +
+  "VT-ISZ:10420,VT-ITA:06744,VT-ITB:06720,VT-ITF:06860,VT-ITG:06868,VT-ITI:06952,VT-ITK:07001," +
+  "VT-ITL:07033,VT-ITM:07053,VT-ITN:07252,VT-ITO:07329,VT-ITP:07331,VT-ITQ:07391,VT-ITR:07396," +
+  "VT-ITS:06772,VT-ITT:07504,VT-ITU:07510,VT-ITV:06829,VT-ITW:07618,VT-ITX:06904,VT-ITY:06946," +
+  "VT-ITZ:07892,VT-IUF:08989,VT-IUH:08968,VT-IUI:08992,VT-IUJ:09042,VT-IUK:09063,VT-IUL:09106," +
+  "VT-IUM:09112,VT-IUN:09151,VT-IUO:09285,VT-IUP:09156,VT-IUQ:09299,VT-IUR:09298,VT-IUS:09347," +
+  "VT-IUT:09301,VT-IUU:09236,VT-IUV:09396,VT-IUW:09336,VT-IUX:09436,VT-IUY:09443,VT-IUZ:10155," +
+  "VT-IVA:07912,VT-IVB:07914,VT-IVC:07931,VT-IVD:07961,VT-IVE:07083,VT-IVF:07192,VT-IVK:08206," +
+  "VT-IVP:08345,VT-IVQ:08387,VT-IVX:08417,VT-IVY:08460,VT-IVZ:08465,VT-IWM:12152,VT-IWN:12171," +
+  "VT-IWQ:12245,VT-IWR:12155,VT-IWS:12329,VT-IWT:12358,VT-IWU:12252,VT-IWV:12143,VT-IWW:04720," +
+  "VT-IWX:04399,VT-IWY:04438,VT-IWZ:04655,VT-IXA:12097,VT-IXD:12119,VT-IXE:12130,VT-IXF:12192," +
+  "VT-IXG:12214,VT-IXH:12235,VT-IXI:12246,VT-IXJ:12278,VT-IXK:12268,VT-IXL:12293,VT-IXM:12026," +
+  "VT-IXN:12321,VT-IXO:12179,VT-IXP:12038,VT-IXQ:12796,VT-IXT:12806,VT-IZB:08455,VT-IZC:08459," +
+  "VT-IZD:08527,VT-IZE:08540,VT-IZF:08541,VT-IZH:08558,VT-IZI:08570,VT-IZK:08627,VT-IZL:08628," +
+  "VT-IZM:08630,VT-IZN:08654,VT-IZV:08864,VT-NCA:12373,VT-NCB:12339,VT-NCC:12285,VT-NCD:12388," +
+  "VT-NCE:12395,VT-NCF:12231,VT-NCG:12382,VT-NCH:12429,VT-NCI:12444,VT-NCJ:12491,VT-NCK:12464," +
+  "VT-NCL:12512,VT-NCM:12435,VT-NCN:12455,VT-NCO:12530,VT-NCP:12476,VT-NCQ:12493,VT-NCR:12543," +
+  "VT-NCS:12546,VT-NCT:12609,VT-NCU:12623,VT-NCV:12597,VT-NCW:12647,VT-NCX:12616,VT-NCY:12626," +
+  "VT-NCZ:12680,VT-NHA:12685,VT-NHB:12686,VT-NHC:12750,VT-NHD:12733,VT-NHE:12716,VT-NHF:12705," +
+  "VT-NHG:12771,VT-NHH:12794,VT-NHI:12749,VT-NHJ:12798,VT-NHK:12801,VT-NHL:12785,VT-NHM:12879," +
+  "VT-NHN:12908,VT-NHO:12890,VT-NHP:12895,VT-NHQ:12941,VT-NHR:12959,VT-NHS:12938,VT-NHT:13043," +
+  "VT-NHV:13130,VT-NHW:13112,VT-NHX:13053,VT-NHY:13135,VT-NHZ:13149,VT-NLA:12622,VT-NLB:12926," +
+  "VT-NLC:13018,VT-NLD:13173,VT-NOA:13139,VT-NOB:13156,VT-NOC:13214,VT-NOD:13270,VT-NOE:13254," +
+  "VT-NOF:13260,VT-NOG:13290,VT-NOH:13223,VT-NOI:13350,VT-NOJ:13385,VT-NOK:13368,VT-NOL:13398," +
+  "VT-NOM:13377,VT-NON:13283,VT-NOO:13477,VT-NOP:13416,VT-NOQ:13324,VT-NOT:13374,VT-NOU:13230," +
+  "VT-NOV:13441,VT-NOW:13464,VT-NOX:13589,VT-NOY:13532,VT-NOZ:13479,VT-NQA:13505,VT-NQB:13521," +
+  "VT-NQC:13507,VT-NQE:13566,VT-NZA:13620,VT-NZD:13696";
+var embeddedMsnCache = null;
+function embeddedMsnByReg(){
+  if (embeddedMsnCache) return embeddedMsnCache;
+  var map = {};
+  EMBEDDED_MSN_BY_REG.split(",").forEach(function(pair){
+    var i = pair.indexOf(":");
+    if (i > 0) map[pair.slice(0, i)] = pair.slice(i + 1);
+  });
+  embeddedMsnCache = map;
+  return map;
+}
 var msnCache = null, msnSource = null;
 function aircraftMsnByReg(){
   if (msnCache && msnSource === state.pageTexts) return msnCache;
-  var map = {};
+  var map = {}, embedded = embeddedMsnByReg();
+  Object.keys(embedded).forEach(function(reg){ map[reg] = embedded[reg]; });
   (state.pageTexts || []).forEach(function(pageText){
     var text = String(pageText || "");
-    if (text.indexOf("AIRCRAFT ALLOCATION TABLE") === -1) return;
-    var re = /\b(\d{5})\s+([A-Z]{2}-[A-Z]{3})\b/g, m;
-    while ((m = re.exec(text)) !== null) map[m[2]] = m[1];
+    /* Heading and row cells can extract with tabs or split glyph
+       runs ("AIRCRAFT\tALLOCATION TABLE", "02 968\tVT-IKP"), so
+       match on whitespace-stripped heading and allow single spaces
+       between the MSN digits / after the registration hyphen. */
+    if (text.replace(/\s+/g, "").indexOf("AIRCRAFTALLOCATIONTABLE") === -1)
+      return;
+    var re = /\b(\d(?: ?\d){4})[\s\t]+(VT- ?[A-Z]{3})\b/g, m;
+    while ((m = re.exec(text)) !== null)
+      map[m[2].replace(/\s+/g, "")] = m[1].replace(/\s+/g, "");
   });
   msnCache = map;
   msnSource = state.pageTexts;
@@ -3469,7 +3555,9 @@ function itemCardHtml(item){
     if (item.applicabilityStatus === "listed")
       effBadge = '<span class="tag eff-ok mono">' + esc(reg) + " ✓</span>";
     else if (item.applicabilityStatus === "all")
-      effBadge = '<span class="tag eff-ok">ALL aircraft ✓</span>';
+      /* Name the selected tail first: a bare "ALL aircraft ✓" chip
+         reads as if the aircraft filter were off. */
+      effBadge = '<span class="tag eff-ok mono">' + esc(reg) + " ✓ · ALL</span>";
     else if (item.applicabilityStatus === "unknown")
       effBadge = '<span class="tag eff-unknown-tag">Effectivity not extracted — check page</span>';
     if (item.applicableVariants > 1)
@@ -4685,7 +4773,7 @@ function ecamCardHtml(e, matchedQuery, isDetail){
     effBadge = status === "listed"
       ? '<span class="tag eff-ok mono">' + esc(reg) + " ✓</span>"
       : status === "all"
-        ? '<span class="tag eff-ok">ALL aircraft ✓</span>'
+        ? '<span class="tag eff-ok mono">' + esc(reg) + " ✓ · ALL</span>"
         : status === "unknown"
           ? '<span class="tag eff-unknown-tag">Effectivity not extracted — check page</span>'
           : "";
