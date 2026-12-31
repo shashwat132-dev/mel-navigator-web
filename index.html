@@ -2259,24 +2259,98 @@ function procedureText(proc){
           ident:first.ident, endPage:variants[variants.length - 1].endPage,
           truncated:variants.some(function(v){ return v.truncated; })};
 }
+/* Registration -> MSN, read from the MEL's own Aircraft Allocation
+   Table (preliminary pages: "02804 VT-IKK 320-232" rows), so the map
+   follows whatever MEL revision is loaded instead of going stale.
+   Cached against the loaded page texts, like fleetRegistrations. */
+var msnCache = null, msnSource = null;
+function aircraftMsnByReg(){
+  if (msnCache && msnSource === state.pageTexts) return msnCache;
+  var map = {};
+  (state.pageTexts || []).forEach(function(pageText){
+    var text = String(pageText || "");
+    if (text.indexOf("AIRCRAFT ALLOCATION TABLE") === -1) return;
+    var re = /\b(\d{5})\s+([A-Z]{2}-[A-Z]{3})\b/g, m;
+    while ((m = re.exec(text)) !== null) map[m[2]] = m[1];
+  });
+  msnCache = map;
+  msnSource = state.pageTexts;
+  return map;
+}
+/* The selected aircraft with its MSN, or null when none is selected
+   or the allocation table has no MSN for it. */
+function selectedTail(){
+  var reg = myReg();
+  if (!reg) return null;
+  var msn = aircraftMsnByReg()[reg];
+  return msn ? {reg:reg, msn:msn} : null;
+}
 /* (m) maintenance procedures live in the AMM, not in this MEL: every
-   extracted AMM task/reference links to Airbus search for that task,
-   e.g. AMM Task 27-93-00-040-001 ->
-   https://w3.airbus.com/1T40/search/text?q=27-93-00-040-001*
-   (the trailing * is part of the search). Opens in a new tab so the
-   MEL stays where it was; sign-in there is the user's own. */
+   extracted AMM task/reference links to the AMM document search on
+   airnavX (not the library search) for that task, e.g. AMM Task
+   27-93-00-040-001 ->
+   https://w3.airbus.com/1T40/document/799641_SGML_C/search?wc=actype:A318;actype:A319;actype:A320;actype:A321;customization:IGO;doctype:AMM&q=27-93-00-040-001*
+   (the trailing * is part of the search; document-search base
+   verified on airnavX 2026-12-31). When an aircraft is selected,
+   its applicability rides along as a tailNumber clause in the wc
+   parameter — N + MSN without leading zeros (VT-IKP, MSN 02968 ->
+   tailNumber:N2968) — so the AMM opens already filtered to that
+   tail. The MEL allocation table carries no FSN per registration,
+   so no FSN clause is sent. No selection, or no MSN known for it,
+   omits the tailNumber clause only. Opens in a new tab so the MEL
+   stays where it was; sign-in there is the user's own. */
 function ammSearchUrl(ref){
-  return "https://w3.airbus.com/1T40/search/text?q=" +
-    String(ref).replace(/–/g, "-") + "*";
+  var tail = selectedTail();
+  var wc = "actype:A318;actype:A319;actype:A320;actype:A321;" +
+    "customization:IGO;doctype:AMM" +
+    (tail ? ";tailNumber:N" + tail.msn.replace(/^0+/, "") : "");
+  return "https://w3.airbus.com/1T40/document/799641_SGML_C/search?wc=" +
+    wc + "&q=" + String(ref).replace(/–/g, "-") + "*";
 }
 function ammLinkHtml(ref, label, cls){
   var cleanRef = String(ref).replace(/–/g, "-");
-  return '<a class="' + (cls || "amm-link") + '" href="' + esc(ammSearchUrl(cleanRef)) +
+  var tail = selectedTail();
+  var forTail = tail ? " for " + tail.reg + " (MSN " + tail.msn + ")" : "";
+  return '<a class="' + (cls || "amm-link") + '" data-amm-ref="' + esc(cleanRef) +
+    '" href="' + esc(ammSearchUrl(cleanRef)) +
     '" target="_blank" rel="noopener noreferrer"' +
-    ' title="Open AMM ' + esc(cleanRef) + ' in Airbus search"' +
-    ' aria-label="Open AMM ' + esc(cleanRef) + ' in Airbus search (opens in new tab)">' +
+    ' title="Open AMM ' + esc(cleanRef) + ' in Airbus search' + esc(forTail) + '"' +
+    ' aria-label="Open AMM ' + esc(cleanRef) + ' in Airbus search' + esc(forTail) +
+    ' (opens in new tab)">' +
     esc(label || cleanRef) + ' <span aria-hidden="true">↗</span></a>';
 }
+/* An AMM link's href is baked in when its view renders, so a link
+   rendered before an aircraft was selected (or before the selection
+   changed) would open airnavX with no — or the wrong — applicability.
+   Recompute href/title from the CURRENT selection: refreshAllAmmLinks
+   runs whenever the selection changes (setMyReg), and the delegated
+   handler below refreshes the tapped link itself on pointerdown /
+   click / contextmenu / focus, so the href followed at tap time
+   always carries the tail selected in the MEL app right now. */
+function refreshAmmLink(link){
+  if (!link || !link.getAttribute) return;
+  var ref = link.getAttribute("data-amm-ref");
+  if (!ref) return;
+  var tail = selectedTail();
+  var forTail = tail ? " for " + tail.reg + " (MSN " + tail.msn + ")" : "";
+  link.setAttribute("href", ammSearchUrl(ref));
+  link.setAttribute("title",
+    "Open AMM " + ref + " in Airbus search" + forTail);
+  link.setAttribute("aria-label",
+    "Open AMM " + ref + " in Airbus search" + forTail + " (opens in new tab)");
+}
+function refreshAllAmmLinks(){
+  Array.prototype.forEach.call(
+    document.querySelectorAll("a[data-amm-ref]"), refreshAmmLink);
+}
+["pointerdown", "click", "auxclick", "contextmenu", "focusin"]
+  .forEach(function(type){
+    document.addEventListener(type, function(e){
+      var link = e.target && e.target.closest
+        ? e.target.closest("a[data-amm-ref]") : null;
+      if (link) refreshAmmLink(link);
+    }, true);
+  });
 function ammRefsForCondition(cond){
   /* The (m) maintenance reference: "(m) Refer to AMM Task
      27-64-00-040-001" in Reference(s). Some conditions truncate that
@@ -4072,7 +4146,13 @@ function itemsHtml(){
    has to scan a 400-aircraft list by eye to find their tail.
    "All aircraft" clears the selection everywhere it appears. */
 function myReg(){ return globalPrefs.aircraftReg || ""; }
-function setMyReg(reg){ globalPrefs.aircraftReg = reg || ""; saveGlobalPrefs(); }
+function setMyReg(reg){
+  globalPrefs.aircraftReg = reg || "";
+  saveGlobalPrefs();
+  /* AMM links already on screen (open item, reader text) must pick
+     up the new selection even where no re-render rebuilds them. */
+  refreshAllAmmLinks();
+}
 /* "vt-iab", "VTIAB" and "iab" all match VT-IAB */
 function regKey(s){ return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
 /* A fully typed registration, from "VT-IAB", "VTIAB" or just "IAB" */
@@ -8900,11 +8980,14 @@ window.addEventListener("resize", function(){
 window.MELApp = {parseMelPages:parseMelPages, listItems:listItems, searchEcam:searchEcam,
                  searchPages:searchPages, buildColourPhrases:buildColourPhrases,
                  colourTextHtml:colourTextHtml, readerTextHtml:readerTextHtml,
-                 ammSearchUrl:ammSearchUrl, inlineTextHtml:inlineTextHtml,
+                 ammSearchUrl:ammSearchUrl, ammLinkHtml:ammLinkHtml,
+                 refreshAllAmmLinks:refreshAllAmmLinks,
+                 inlineTextHtml:inlineTextHtml,
                  expandAbbreviations:expandAbbreviations,
                  fuzzySuggestions:fuzzySuggestions,
                  searchSuggestions:searchSuggestions,
                  fleetRegistrations:fleetRegistrations,
+                 aircraftMsnByReg:aircraftMsnByReg, setMyReg:setMyReg,
                  aircraftStats:aircraftStats,
                  applicableVariants:applicableVariants,
                  procedureStatus:procedureStatus,
