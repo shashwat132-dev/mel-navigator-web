@@ -96,14 +96,6 @@ h1,h2,h3,h4,p{margin:0}
 .doc-head{display:flex;align-items:baseline;gap:.5rem;padding-top:.6rem}
 .doc-head h1{flex:1;min-width:0;font-size:1rem;font-weight:700;line-height:1.25}
 .doc-head .rev{margin-left:.5rem;font-size:.875rem;font-weight:400;color:var(--dim)}
-.info-wrap{position:relative;flex:none}
-.info-wrap>summary{cursor:pointer;list-style:none;border:1px solid var(--border);background:var(--surface);
-  border-radius:.5rem;padding:.25rem .6rem;font-size:.875rem;font-weight:600;display:flex;align-items:center}
-.info-wrap>summary::-webkit-details-marker{display:none}
-.info-pop{position:absolute;right:0;z-index:40;margin-top:.4rem;width:18rem;max-width:85vw;
-  border:1px solid var(--border);background:var(--surface);border-radius:var(--radius);
-  padding:.6rem .75rem;font-size:.875rem;box-shadow:0 10px 28px rgba(0,0,0,.22)}
-.info-pop .catline{display:flex;align-items:center;gap:.5rem;white-space:nowrap;font-size:13px;margin-top:.25rem}
 .notice{margin-top:.75rem;font-size:.875rem;color:var(--dim);display:flex;gap:.5rem;align-items:baseline}
 .notice .x{color:var(--dim);font-weight:700;padding:0 .3rem}
 /* bottom tabs */
@@ -125,16 +117,17 @@ h1,h2,h3,h4,p{margin:0}
   background:var(--indigo-bg);box-shadow:inset 0 0 0 1px var(--accent)}
 /* home */
 .view{padding-top:.75rem}
-.search-hero{margin-top:.6rem;padding:1rem;border:1px solid var(--accent);
-  border-radius:1.1rem;background:var(--indigo-bg);
-  box-shadow:0 10px 28px rgba(0,0,80,.14)}
-.search-hero h2{font-size:1.35rem;line-height:1.15;letter-spacing:-.01em}
-.search-hero .search-sub{margin-top:.25rem;color:var(--dim);font-size:.9rem}
-.search-form{display:flex;gap:.5rem;margin-top:.8rem}
-.search-form .input{flex:1;min-width:0;padding:1rem .9rem;font-size:1.05rem;
-  border:2px solid var(--accent);border-radius:.85rem;
-  box-shadow:0 3px 12px rgba(0,0,80,.12)}
-.search-form .btn-primary{padding:1rem 1.15rem;font-size:1.05rem;border-radius:.85rem}
+.search-hero{margin-top:.5rem;padding:.7rem .75rem;border:1px solid var(--accent);
+  border-radius:.9rem;background:var(--indigo-bg);
+  box-shadow:0 6px 18px rgba(0,0,80,.12)}
+.search-hero h2{font-size:1.0625rem;line-height:1.2;letter-spacing:-.01em}
+.search-hero .search-sub{margin-top:.15rem;color:var(--dim);font-size:.8125rem;line-height:1.35}
+.search-form{display:flex;gap:.45rem;margin-top:.55rem}
+.search-form .input{flex:1;min-width:0;padding:.6rem .7rem;font-size:1rem;
+  border:1.5px solid var(--accent);border-radius:.7rem;
+  box-shadow:0 2px 8px rgba(0,0,80,.1)}
+.search-form .input::placeholder{font-size:.875rem}
+.search-form .btn-primary{padding:.6rem .95rem;font-size:.9375rem;border-radius:.7rem}
 @media (max-width:380px){
   .search-form{flex-direction:column}
   .search-form .btn-primary{width:100%}
@@ -179,9 +172,6 @@ h1,h2,h3,h4,p{margin:0}
   background:var(--surface);border-radius:999px;font-size:1.2rem;font-weight:700;
   line-height:1;color:var(--eff-all);display:flex;align-items:center;justify-content:center;
   touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.aircraft-label{flex:none;font-size:.75rem;font-weight:800;
-  letter-spacing:.02em;text-transform:uppercase;color:var(--eff)}
-.aircraft-cell.selected .aircraft-label{color:var(--eff-all)}
 .aircraft-main{flex:1;min-width:0}
 .aircraft-reg{display:block;font-size:.95rem;font-weight:800;line-height:1.2}
 .aircraft-cell:not(.selected) .aircraft-reg{color:var(--eff)}
@@ -207,16 +197,17 @@ h2.sec{margin-top:1.25rem;font-size:1rem;font-weight:700}
 .rows>li{border-top:1px solid var(--border)}
 .rows>li:first-child{border-top:0}
 .row-btn{display:flex;flex-wrap:wrap;width:100%;align-items:baseline;
-  gap:.2rem .75rem;padding:.5rem 0;text-align:left}
+  gap:.2rem .65rem;padding:.55rem 0;text-align:left;line-height:1.35}
 /* Long combined references (21-07-03-03A & 21-21-02B) must not
    squeeze the title into a one-letter-wide column: the title keeps
    a readable minimum width beside the reference, and when the two
    cannot share a phone-width line the title wraps below the
-   reference at full width (page number beside it). */
+   reference at full width. No page numbers in list rows — the
+   Page toggle on the detail page carries that. */
 .row-num{flex:0 1 auto;min-width:0;font-weight:700;color:var(--accent);
   overflow-wrap:break-word}
 .row-title{flex:1 1 8.5rem;min-width:0}
-.row-page{flex:none;font-size:.875rem;color:var(--dim);white-space:nowrap}
+.row-chev{flex:none;color:var(--dim);font-size:1rem;line-height:1}
 .contents-head{display:flex;align-items:center;gap:.5rem;margin-top:1.25rem}
 .contents-head h2{flex:1;font-size:1rem;font-weight:700}
 .contents-head .ctrl-btn{padding:.35rem .6rem;font-size:.8125rem}
@@ -226,10 +217,70 @@ h2.sec{margin-top:1.25rem;font-size:1rem;font-weight:700}
 .chip.active{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
 .chip.mono{min-width:2.25rem}
 .filters{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.6rem}
-details.ata-filter{margin-top:.5rem}
-details.ata-filter>summary{cursor:pointer;list-style:none;font-size:.875rem;font-weight:600;color:var(--dim);
-  display:flex;align-items:center}
+/* Main filters: two square-cornered rows joined as one block —
+   categories on top, Favourites / (o) ops / (m) maint below — chips
+   separated by vertical lines, rows by a horizontal line. Segment
+   widths follow label length so every label fits on a phone. */
+.filters.filter-bar{flex-wrap:nowrap;gap:0;border:1px solid var(--border);
+  background:var(--surface)}
+.filters.filter-bar+.filters.filter-bar{margin-top:0;border-top:0}
+.filter-bar .chip{flex:1 1 0;min-width:0;border:0;border-radius:0;
+  background:transparent;padding:.55rem .2rem;font-size:.875rem;white-space:nowrap}
+.filter-bar .chip+.chip{border-left:1px solid var(--border)}
+.filter-bar .chip[data-key="category"]:not(.mono){flex:2 1 0}
+.filter-bar .chip.mono{min-width:0;flex:1 1 0}
+.filter-bar .chip[data-key="favouritesOnly"]{flex:1.5 1 0}
+.filter-bar .chip[data-key="opsOnly"]{flex:1 1 0}
+.filter-bar .chip[data-key="maintOnly"]{flex:1.15 1 0}
+.filter-bar .chip.active{background:var(--accent);color:var(--on-accent)}
+.filter-bar .chip:focus-visible{outline-offset:-2px}
+@media (max-width:639px){
+  .filter-bar .chip{font-size:.8125rem;padding:.55rem .1rem}
+}
+@media (max-width:359px){
+  .filter-bar .chip{font-size:.75rem}
+}
+/* ATA chapter filter: a translucent "liquid glass" box so it clearly
+   reads as tappable/expandable — frosted surface, bright top edge,
+   chevron in its own glass disc. Expanded, the chapter numbers sit
+   in a brief even grid of selectable glass chips inside the box. */
+details.ata-filter{margin-top:.6rem;border-radius:.85rem;
+  border:1px solid color-mix(in srgb,var(--accent) 38%,var(--border));
+  background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,0) 55%),
+    color-mix(in srgb,var(--surface) 52%,transparent);
+  -webkit-backdrop-filter:blur(14px) saturate(160%);
+  backdrop-filter:blur(14px) saturate(160%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.06),
+    0 6px 18px rgba(4,10,31,.16)}
+details.ata-filter>summary{cursor:pointer;list-style:none;display:flex;align-items:center;
+  gap:.5rem;min-height:2.6rem;padding:.45rem .75rem;font-size:.9rem;
+  -webkit-tap-highlight-color:transparent}
 details.ata-filter>summary::-webkit-details-marker{display:none}
+details.ata-filter>summary:focus-visible{outline-offset:-2px;border-radius:.85rem}
+.ata-label{flex:none;font-weight:800;letter-spacing:.02em}
+.ata-value{flex:1;min-width:0;color:var(--dim);font-weight:600;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ata-chev{flex:none;width:1.5rem;height:1.5rem;border-radius:999px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:.8rem;font-weight:800;color:var(--accent);
+  border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);
+  background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,0) 60%),
+    color-mix(in srgb,var(--surface) 45%,transparent);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.35);
+  transition:transform .18s ease}
+details.ata-filter[open] .ata-chev{transform:rotate(180deg)}
+.filters.ata-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(2.9rem,1fr));
+  gap:.35rem;margin-top:0;padding:.55rem .65rem .65rem;
+  border-top:1px solid color-mix(in srgb,var(--border) 65%,transparent)}
+.ata-grid .chip{min-height:2.15rem;padding:.35rem .1rem;border-radius:.55rem;
+  font-size:.875rem;text-align:center;
+  border-color:color-mix(in srgb,var(--accent) 30%,var(--border));
+  background:linear-gradient(135deg,rgba(255,255,255,.14),rgba(255,255,255,0) 55%),
+    color-mix(in srgb,var(--surface) 48%,transparent);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.ata-grid .chip.active{background:var(--accent);color:var(--on-accent);
+  border-color:var(--accent);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.ata-grid .chip.ata-empty{opacity:.45}
 .clear-filters{margin-top:.5rem;font-size:.875rem;font-weight:600;color:var(--accent);text-decoration:underline}
 .did-you-mean{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;margin-top:.7rem;font-weight:600}
 .did-you-mean .chip{border-color:var(--accent);color:var(--accent);padding:.45rem .85rem;font-size:.9375rem}
@@ -268,7 +319,6 @@ details.ata-filter>summary::-webkit-details-marker{display:none}
 .pdf-btn{flex:none;border:1px solid var(--border);border-radius:.5rem;padding:.25rem .6rem;
   font-size:.875rem;font-weight:600}
 .show-more{margin-top:.75rem;width:100%}
-.browse-btn{margin-top:1rem;width:100%;padding:.75rem 1rem}
 /* Cat list: repair-interval categories at the bottom of MEL Items,
    one horizontal row of tiles across the width (like the Cat filter
    chips), not a vertical stack */
@@ -287,15 +337,14 @@ details.ata-filter>summary::-webkit-details-marker{display:none}
    ATA chapters expand like the Home contents tree — MEL Items nest one
    level deeper, chapter -> section -> item, each level collapsed
    until tapped, exactly as on Home */
-.mode-toggle{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;margin-top:.75rem}
-.mode-toggle .btn.active{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .contents-tools{display:flex;align-items:center;gap:.5rem;margin-top:.75rem}
 .contents-tools h3{flex:1;font-size:1rem;font-weight:700}
 .contents-tools .ctrl-btn{padding:.35rem .6rem;font-size:.8125rem}
 .contents-entry{padding-left:2.25rem}
 /* MEL item leaf under its section: same indent as a Home contents leaf
    (depth 2 = 38px, dot, then the title) */
-.contents-item-leaf{padding-left:38px;gap:.25rem}
+.contents-item-leaf{padding-left:20px;gap:.5rem}
+.contents-item-leaf .tree-dot{width:1.25rem}
 /* item detail */
 .detail-head{display:flex;align-items:center;gap:.5rem}
 .verify-btn{flex:none;border:1px solid var(--border);background:var(--surface);border-radius:.5rem;
@@ -503,7 +552,6 @@ a.proc:active{background:var(--indigo-bg)}
 .pdf-cyan{color:var(--pdf-cyan);font-weight:700}
 .pdf-u,.sd-page{text-decoration:underline;text-underline-offset:.15em}
 .sd-page{font-weight:600}
-.colour-legend{margin-top:.5rem;font-size:.8125rem;line-height:1.5}
 .proc-note strong{color:var(--accent)}
 /* Extracted ops tables (Zp fuel penalties, OAT limits, Fq/W…): real
    tables, fixed layout so long headers wrap instead of pushing values
@@ -614,21 +662,32 @@ details.show-rest[open]>summary::after{transform:rotate(180deg)}
 .result-body .ecam-ref,.result-body .ecam-page{padding:.2rem .6rem}
 .result-body .rows{margin-top:0}
 .result-body .row-btn{padding:.4rem .25rem}
-/* contents tree */
-.tree{margin-top:.5rem}
+/* contents tree — one table: the top-level headings (Front Matter,
+   MEL Items, an ATA chapter…) and every expanded child are joined
+   rows inside a single square outer border, sharing horizontal
+   borders with no gaps between rows. Top-level rows keep their
+   panel shading so chapters still stand out from their children;
+   the side padding that used to inset child rows now sits inside
+   each row, so the shared borders run the full table width. */
+.tree{margin-top:.5rem;border:1px solid var(--border);border-radius:0}
+.tree:empty{display:none}
 .tree>li{border-top:1px solid var(--border);content-visibility:auto;contain-intrinsic-size:auto 44px}
 .tree>li:first-child{border-top:0}
-.tree>li.depth0{background:var(--panel)}
+.tree>li:not(.depth0){padding:0 .4rem}
+.tree>li.depth0{background:var(--panel);padding:.2rem .4rem}
+.tree>li.depth0 .tree-row{padding-top:.4rem;padding-bottom:.4rem;padding-right:.55rem}
 .tree-row{display:flex;align-items:center;gap:.25rem;padding:.25rem .25rem .25rem 0}
 .tree-chev{flex:none;width:2rem;height:2.25rem;display:flex;align-items:center;justify-content:center;
   border-radius:.5rem;font-size:1rem;color:var(--dim)}
 .tree-chev span{display:inline-block;transition:transform .15s}
 .tree-chev.open span{transform:rotate(90deg)}
 .tree-dot{flex:none;width:2rem;text-align:center;color:var(--border)}
-.tree-title{flex:1;min-width:0;text-align:left;padding:.4rem 0;line-height:1.35}
+.tree-title{flex:1;min-width:0;display:flex;align-items:baseline;gap:.65rem;
+  text-align:left;padding:.45rem 0;line-height:1.35}
+.tree-title-main{flex:1;min-width:0}
 .tree-num{font-weight:700;color:var(--accent)}
-.tree-count{margin-left:.5rem;font-size:.75rem;color:var(--dim)}
-.tree-page{flex:none;border-radius:.5rem;padding:.4rem .5rem;font-size:.875rem;color:var(--dim)}
+.tree-count{flex:none;margin-left:auto;white-space:nowrap;
+  font-size:.8125rem;color:var(--dim)}
 /* reader — compact top: while reading, the Back/Home bar slims down
    and every reader control fits one toolbar row, so the PDF page
    itself gets the screen. (The MEL name/revision header is Home
@@ -738,8 +797,9 @@ table.mel-table td.nodispatch-cell{color:var(--red);font-weight:800}
 .rt-eff.all summary,.rt-eff.all p{color:var(--eff-all);font-weight:700}
 .rt-eff p{color:var(--eff);font-weight:600}
 .rt-eff .reg-list{margin-bottom:.3rem}
-/* Cross-references in Reader Text ("Refer to Item 21-52-01",
-   "Refer to OpsProc 21-52-01D") are tappable inline. */
+/* Cross-references in extracted text ("Refer to Item 21-52-01H",
+   "Refer to OpsProc 21-52-01D") are tappable inline wherever the
+   text is shown — ECAM dispatch, condition text, Reader Text. */
 .xref{display:inline;min-height:0;margin:0 -.06em;padding:.14em .08em;
   border-bottom:1.5px solid var(--accent);border-radius:.15rem;
   color:var(--accent);font:inherit;font-weight:700;text-align:left;
@@ -805,7 +865,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
   border:1px solid var(--border);border-radius:.4rem;padding:0 .3rem;font-size:.9em;overflow-wrap:anywhere}
 .actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem}
 .empty-note{margin-top:.5rem;color:var(--dim)}
-@media (prefers-reduced-motion:reduce){.bar i,.tree-chev span,.cond-summary::after,
+@media (prefers-reduced-motion:reduce){.bar i,.tree-chev span,.cond-summary::after,.ata-chev,
   details.result-sec>summary::after,details.show-rest>summary::after{transition:none}}
 </style>
 </head>
@@ -837,14 +897,10 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
           aria-pressed="false">Page</button>
       </div>
     </div>
-    <!-- MEL name / revision / Info: Home only (renderAll hides it on
-         every other view). -->
+    <!-- MEL name + revision (with its date, derived from the PDF):
+         Home only (renderAll hides it on every other view). -->
     <header class="doc-head" id="docHead">
-      <h1 class="truncate"><span id="docName"></span><span class="rev mono" id="docRev"></span></h1>
-      <details class="info-wrap" id="infoWrap">
-        <summary aria-label="About this MEL copy">ⓘ Info</summary>
-        <div class="info-pop" id="infoPop"></div>
-      </details>
+      <h1><span id="docName"></span><span class="rev mono" id="docRev"></span></h1>
     </header>
     <div id="noticeBox"></div>
     <div id="view"></div>
@@ -888,7 +944,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace;background:var(--panel);
 <nav class="tabbar" id="tabbar" aria-label="MEL navigator sections" hidden>
   <div class="tabbar-inner">
     <button type="button" data-act="tab" data-tab="home">Home</button>
-    <button type="button" data-act="tab" data-tab="items" title="Double-tap for the MEL contents list">MEL Items</button>
+    <button type="button" data-act="tab" data-tab="items">MEL Items</button>
     <button type="button" class="tab-long" data-act="tab" data-tab="procedures" aria-label="Operational Procedures (o)">Operational Procedures</button>
     <button type="button" data-act="tab" data-tab="saved">Saved</button>
   </div>
@@ -935,7 +991,9 @@ var ATA_CHAPTERS = [
 var ATA_LABEL = {};
 ATA_CHAPTERS.forEach(function(pair){ ATA_LABEL[pair[0]] = pair[1]; });
 
-var EMPTY_FILTER = {ata:"", category:"", query:"", favouritesOnly:false, placardOnly:false, procedure:""};
+/* (o) ops and (m) maint are independent toggles: each alone, or both
+   together — both on matches items having either procedure. */
+var EMPTY_FILTER = {ata:"", category:"", query:"", favouritesOnly:false, opsOnly:false, maintOnly:false};
 
 var state = {
   doc:null,            /* {name, revision, pageCount, sizeBytes, source, fingerprint, etag, lastModified} */
@@ -951,7 +1009,6 @@ var state = {
      MEL Items the expansion map is tri-state: 1 = opened by hand,
      0 = collapsed by hand while a filter is on (filtered branches
      start expanded), absent = whichever default applies. */
-  opsListMode:"contents",
   itemsContentsFilter:"", opsContentsFilter:"",
   itemsContentsExpanded:{}, opsContentsExpanded:{},
   itemsContentsFilterSig:null,
@@ -1113,7 +1170,7 @@ var COND_RE = /^(\d{2}-\d{2}(?:-\d{2}){1,2})([A-Z])\s*(.*)$/;
 var VALS_RE = /^([A-D]|–|-|—)\s+(\S+)\s+(\S+)\s+(Yes|No|–|-)$/;
 var SECTION_SEARCH = /(?:^|\s)(\d{2}-\d{2}(?:-\d{2})?)\s+-\s+(.+)$/;
 var ATA_HEAD_SEARCH = /(?:^|\s)(\d{2})\s+-\s+[A-Z]/;
-var CROSS_REF_RE = /Refer to Item\s+(\d{2}[-–]\d{2}(?:[-–]\d{2}){1,2}[A-Z]?)/g;
+var CROSS_REF_RE = /Refer to Item\s+(\d{2}[-–—‐−]\d{2}(?:[-–—‐−]\d{2}){1,2}[A-Z]?)/g;
 /* Ident./Applicable to: may carry a footnote number where a temporary
    revision touched the item ("3 Ident.: MI-25-20-…", "2 Applicable
    to: VT-…"). Without the optional prefix the second effectivity
@@ -1146,9 +1203,14 @@ function isHeaderFooter(line){
 }
 function crossRefsIn(text, selfNumber){
   var out = [], m;
+  /* A reference can wrap mid-number across printed lines
+     ("Refer to Item 21-52-" / "01H …"): rejoin before matching.
+     The dashes are usually hyphens, but at least one printed
+     reference (AIR PACK 1+2 FAULT → 21–52–01H) uses en-dashes. */
+  text = String(text || "").replace(/(\d)[-–—‐−]\n\s*(\d)/g, "$1-$2");
   CROSS_REF_RE.lastIndex = 0;
   while ((m = CROSS_REF_RE.exec(text)) !== null){
-    var ref = m[1].replace(/–/g, "-");
+    var ref = m[1].replace(/[–—‐−]/g, "-");
     var base = ref.replace(/[A-Z]$/, "");
     if (ref && base !== selfNumber && out.indexOf(ref) === -1) out.push(ref);
   }
@@ -1705,9 +1767,9 @@ function listItems(filter, limit){
       if (filter.ata && first.ata !== filter.ata) return;
       if (filter.favouritesOnly && !isFav(number)) return;
       if (filter.category && !conds.some(function(c){ return c.category === filter.category; })) return;
-      if (filter.placardOnly && !conds.some(function(c){ return c.placard === "Yes"; })) return;
-      if (filter.procedure === "o" && !conds.some(function(c){ return c.hasO; })) return;
-      if (filter.procedure === "m" && !conds.some(function(c){ return c.hasM; })) return;
+      if ((filter.opsOnly || filter.maintOnly) && !conds.some(function(c){
+        return (filter.opsOnly && c.hasO) || (filter.maintOnly && c.hasM);
+      })) return;
       if (q){
         if (chapterMatch){
           if (first.ata !== chapterMatch[1]) return;
@@ -1731,9 +1793,9 @@ function listItems(filter, limit){
     if (filter.ata && it.ata !== filter.ata) continue;
     if (filter.favouritesOnly && !isFav(it.number)) continue;
     if (filter.category && !conds.some(function(c){ return c.category === filter.category; })) continue;
-    if (filter.placardOnly && !conds.some(function(c){ return c.placard === "Yes"; })) continue;
-    if (filter.procedure === "o" && !conds.some(function(c){ return c.hasO; })) continue;
-    if (filter.procedure === "m" && !conds.some(function(c){ return c.hasM; })) continue;
+    if ((filter.opsOnly || filter.maintOnly) && !conds.some(function(c){
+      return (filter.opsOnly && c.hasO) || (filter.maintOnly && c.hasM);
+    })) continue;
     if (q){
       if (chapterMatch){
         if (it.ata !== chapterMatch[1]) continue;
@@ -3713,16 +3775,77 @@ function ammLinkedTextHtml(text){
   }
   return out + colourTextHtml(text.slice(last));
 }
+/* MEL cross-references in extracted text — "Refer to Item
+   21-52-01H", "Refer to OpsProc 21-52-01D", a bare "Item 25-20-01" —
+   are tappable inline wherever extracted text is shown: ECAM
+   dispatch tables and text, condition body and Reference(s),
+   procedure steps and Reader Text. The number's dashes are usually
+   hyphens, but the printed MEL has at least one en-dash reference
+   (AIR PACK 1+2 FAULT → "Refer to Item 21–52–01H"), so every dash
+   variant matches and the reference is normalised to hyphens for
+   the label and the target. Everything outside the reference
+   keeps its AMM links and PDF colours. Only inline text goes
+   through here — never a button label, so no link nests inside a
+   button (callers that wrap a whole card in a button check for a
+   reference first, as ecamCardHtml does). */
+var XREF_RE = /\b(Refer to (Item|OpsProc)\s+|Item\s+)(\d{2}[-–—‐−]\d{2}(?:[-–—‐−]\d{2}){1,2}[A-Z]?(?:\([A-Z]\))*)(?![0-9A-Za-z])/g;
+function xrefLinkedTextHtml(text){
+  text = String(text == null ? "" : text);
+  var out = "", last = 0, m;
+  XREF_RE.lastIndex = 0;
+  while ((m = XREF_RE.exec(text)) !== null){
+    out += ammLinkedTextHtml(text.slice(last, m.index + m[1].length));
+    var ref = m[3].replace(/[–—‐−]/g, "-");
+    if (m[2] === "OpsProc")
+      out += '<button type="button" class="xref" data-act="open-procedure" data-kind="o" data-ref="' +
+        esc(ref) + '" aria-label="Open operational procedure (o) for ' + esc(ref) + '">' +
+        esc(ref) + "</button>";
+    else
+      out += '<button type="button" class="xref" data-act="open-item" data-number="' +
+        esc(expandProcRefs(ref)[0] || ref) + '" aria-label="Open MEL item ' + esc(ref) + '">' +
+        esc(ref) + "</button>";
+    last = m.index + m[0].length;
+  }
+  return out + ammLinkedTextHtml(text.slice(last));
+}
 function inlineTextHtml(line){
   /* Tabs are printed column breaks; in running text they read as
      the space they replaced. */
   line = cleanExtractedText(String(line == null ? "" : line).replace(/\t/g, " "));
   var parts = leaderParts(line);
-  if (!parts) return ammLinkedTextHtml(line);
-  if (!parts.value) return ammLinkedTextHtml(parts.label);
-  return '<span class="leader-line"><span class="leader-label">' + ammLinkedTextHtml(parts.label) +
+  if (!parts) return xrefLinkedTextHtml(line);
+  if (!parts.value) return xrefLinkedTextHtml(parts.label);
+  return '<span class="leader-line"><span class="leader-label">' + xrefLinkedTextHtml(parts.label) +
     '</span><span class="leader-dots" aria-hidden="true"></span>' +
-    '<span class="leader-value">' + ammLinkedTextHtml(parts.value) + "</span></span>";
+    '<span class="leader-value">' + xrefLinkedTextHtml(parts.value) + "</span></span>";
+}
+/* A cross-reference can wrap across printed lines: "… Refer to
+   Item" / "21-52-01H Air Conditioning Pack", "… Refer to" / "Item
+   34-…", or mid-number "Refer to Item 21-52-" / "01H …". Rejoin
+   those lines so the reference linkifies as one. Never across a
+   table column break (tab): headed-table cells rejoin their own
+   fragments in detectHeadedTable. */
+function mergeRefLines(lines){
+  var out = [];
+  lines.forEach(function(line){
+    var t = String(line == null ? "" : line).trim();
+    var prev = out.length ? out[out.length - 1] : "";
+    var prevT = prev.trim();
+    var joined = null;
+    if (t && prevT && prev.indexOf("\t") === -1 && t.indexOf("\t") === -1){
+      if (/Refer to (?:Item|OpsProc) \d{2}[-–—‐−](?:\d{2}[-–—‐−]?)?$/.test(prevT) &&
+          /^\d/.test(t))
+        joined = prevT + t;
+      else if (/Refer to (?:Item|OpsProc)$/.test(prevT) &&
+               /^\d{2}[-–—‐−]/.test(t))
+        joined = prevT + " " + t;
+      else if (/Refer to$/.test(prevT) && /^(?:Item|OpsProc)\b/.test(t))
+        joined = prevT + " " + t;
+    }
+    if (joined !== null) out[out.length - 1] = joined;
+    else out.push(line);
+  });
+  return out;
 }
 /* Extraction sometimes puts the leader (or the value after it) on its
    own line: "BLUE ELEC PUMP pb-sw" / "............ AUTO", or the label
@@ -3924,6 +4047,10 @@ function detectHeadedTable(lines, i){
     if (!row[col]) row[col] = text;
     else if (/[a-z]-$/.test(row[col]) && /^[a-z]/.test(text))
       row[col] = row[col].slice(0, -1) + text;
+    /* A reference wrapping mid-number in its cell ("Refer to Item
+       21-52-" / "01H …") rejoins without a space so it linkifies. */
+    else if (/[0-9][-–—‐−]$/.test(row[col]) && /^[0-9]/.test(text))
+      row[col] += text;
     else row[col] += " " + text;
   }
   block.forEach(function(line){
@@ -4003,7 +4130,7 @@ function extractedLinesHtml(text){
     return !isBlankPageLine(line);
   });
   if (!lines.length) return "";
-  lines = mergeLeaderLines(lines);
+  lines = mergeLeaderLines(mergeRefLines(lines));
   var html = "";
   for (var i = 0; i < lines.length; i++){
     var procFound = detectProcTable(lines, i);
@@ -4029,8 +4156,8 @@ function simpleRowsHtml(rows){
   return '<ul class="rows">' + rows.map(function(r){
     return '<li><button type="button" class="row-btn" data-act="open-item" data-number="' + esc(r.number) + '">' +
       '<span class="mono row-num">' + esc(r.number) + "</span>" +
-      '<span class="row-title truncate">' + esc(r.title) + "</span>" +
-      '<span class="mono row-page">p. ' + num(r.page) + "</span></button></li>";
+      '<span class="row-title">' + esc(r.title) + "</span>" +
+      '<span class="row-chev" aria-hidden="true">›</span></button></li>';
   }).join("") + "</ul>";
 }
 
@@ -4051,7 +4178,6 @@ function aircraftCellHtml(){
       (open ? "Hide" : "Show") + " aircraft selection. " +
       (reg ? "Aircraft " + esc(reg) + " selected; only applicable MEL entries, items and operational procedures are shown."
            : "No aircraft selected; select a registration to filter the MEL.") + '">' +
-      '<span class="aircraft-label">Aircraft</span>' +
       '<span class="aircraft-main"><span class="aircraft-reg mono">' +
         esc(reg || "Select aircraft") + "</span></span>" +
       '<span class="aircraft-chev" aria-hidden="true">' +
@@ -4120,7 +4246,7 @@ function homeHtml(){
     return html + "</section>";
   }
   /* Home order: aircraft selector, search, favourites, contents,
-     recent, then the Continue / Operational Procedures selection. */
+     then recent. */
   if (!stats.distinctItems){
     html += '<p class="empty-note" role="status">No MEL items were extracted from this PDF. ' +
       "Check it is the MEL document — home search and Read still work on the page text.</p>";
@@ -4128,17 +4254,14 @@ function homeHtml(){
   if (favs.length) html += '<h2 class="sec">★ Favourites</h2>' + simpleRowsHtml(favs);
   html += contentsSectionHtml(false);
   if (recents.length) html += '<h2 class="sec">Recent</h2>' + simpleRowsHtml(recents);
-  html += '<div class="grid2">' +
-      '<button type="button" class="btn" data-act="jump" data-page="' + (docPrefs.lastPage || 1) +
-        '">Continue · p. ' + num(docPrefs.lastPage || 1) + "</button>" +
-      '<button type="button" class="btn" data-act="open-procedure" data-kind="o" data-ref="">Operational Procedures</button></div>';
   return html + "</section>";
 }
 
 /* ---------- items ---------- */
-function chipHtml(active, act, attrs, label, mono){
+function chipHtml(active, act, attrs, label, mono, cls){
   return '<button type="button" aria-pressed="' + !!active + '" class="chip' + (mono ? " mono" : "") +
-    (active ? " active" : "") + '" data-act="' + act + '"' + (attrs || "") + ">" + label + "</button>";
+    (active ? " active" : "") + (cls ? " " + cls : "") +
+    '" data-act="' + act + '"' + (attrs || "") + ">" + label + "</button>";
 }
 function itemsHtml(){
   var filter = view.itemsFilter;
@@ -4149,43 +4272,25 @@ function itemsHtml(){
     ? atasWithItems.concat([filter.ata]).sort() : atasWithItems;
   var extractionDone = state.stats.distinctItems > 0;
   var anyFilter = filter.ata || filter.category || filter.query ||
-    filter.favouritesOnly || filter.placardOnly || filter.procedure;
+    filter.favouritesOnly || filter.opsOnly || filter.maintOnly;
 
   /* MEL Items is where a selected item opens (see openItem). The tab
      returns to the item last viewed; tapping it again on that item
-     lands clean here: a prompt plus recent/favourite items, with
-     the contents list (and its filters) behind one toggle. A filter
-     arriving from elsewhere shows the filtered contents straight away. */
-  var showBrowse = anyFilter || state.itemsBrowseOpen;
+     lands here: the contents list itself, visible by default with
+     its filters — no expandable box, and no Recent/Favourites
+     (those live in the Saved tab). */
   var html = '<section class="view"><h2 style="font-size:1rem;font-weight:700">MEL Items' +
     (filter.ata ? " · ATA " + esc(filter.ata) + " " + esc(ATA_LABEL[filter.ata] || "") : "") +
     (filter.category ? " · Cat " + esc(filter.category) : "") + "</h2>" +
     aircraftFilterBarHtml();
-  if (!showBrowse){
-    var favs = favouritesList().slice(0, 5);
-    var recents = applicableItemRows(globalPrefs.itemRecents).slice(0, 5);
-    html += '<p class="dim sm" style="margin-top:.4rem">Pick a MEL item from the Home search ' +
-      "or the contents list — it opens here." +
-      (extractionDone
-        ? ' <span class="mono">' + num(stats.distinctItems) + " items</span> " +
-          (reg ? "applicable to " + esc(reg) + "." : "in this MEL.")
-        : "") +
-      "</p>";
-    /* The browse toggle sits at the top in both states — "Hide browse"
-       up here while browsing, "Contents list" in the same spot once
-       hidden — so hiding it never strands the way back below the
-       Recent/Favourites rows, off-screen. */
-    html += '<button type="button" class="btn browse-btn" data-act="items-browse" aria-expanded="false">' +
-      "Contents list ▾</button>" +
-      '<p class="dim xs" style="margin-top:.45rem;text-align:center">' +
-      "Double-tap the MEL Items tab to open the contents list directly.</p>";
-    if (recents.length) html += '<h2 class="sec">Recent</h2>' + simpleRowsHtml(recents);
-    if (favs.length) html += '<h2 class="sec">★ Favourites</h2>' + simpleRowsHtml(favs);
-    return html + catListHtml() + "</section>";
-  }
-  html += '<button type="button" class="btn browse-btn" data-act="items-browse" aria-expanded="true">' +
-    "Hide browse ▴</button>";
-  /* The contents list is the browse view — every MEL item grouped by
+  html += '<p class="dim sm" style="margin-top:.4rem">Pick a MEL item from the Home search ' +
+    "or the contents list — it opens here." +
+    (extractionDone
+      ? ' <span class="mono">' + num(stats.distinctItems) + " items</span> " +
+        (reg ? "applicable to " + esc(reg) + "." : "in this MEL.")
+      : "") +
+    "</p>";
+  /* The contents list is this landing — every MEL item grouped by
      ATA chapter — and the filters live in it: the chips below (and the
      text filter in the contents list itself) narrow the contents tree
      in place. There is no separate all-items view. A filter arriving
@@ -4197,24 +4302,28 @@ function itemsHtml(){
       'data-act="filter" data-key="query" data-value="" aria-label="Clear search filter ' + esc(filter.query) +
       '">“' + esc(filter.query) + '” ×</button>';
   }
-  html += '<div class="filters" role="group" aria-label="Category filter">' +
+  html += '<div class="filters filter-bar" role="group" aria-label="Category filter">' +
     chipHtml(!filter.category, "filter", ' data-key="category" data-value=""', "All Cat") +
     ["A","B","C","D","–"].map(function(cat){
       return chipHtml(filter.category === cat, "filter",
         ' data-key="category" data-value="' + (filter.category === cat ? "" : cat) +
         '" aria-label="Category ' + cat + '"', cat, true);
     }).join("") +
+    "</div>" +
+    '<div class="filters filter-bar" role="group" aria-label="Favourites, ops and maint filters">' +
     chipHtml(filter.favouritesOnly, "filter-toggle", ' data-key="favouritesOnly"', "★ Favourites") +
-    chipHtml(filter.placardOnly, "filter-toggle", ' data-key="placardOnly"', "Placard") +
-    chipHtml(filter.procedure === "o", "filter", ' data-key="procedure" data-value="' +
-      (filter.procedure === "o" ? "" : "o") + '"', "(o) ops") +
-    chipHtml(filter.procedure === "m", "filter", ' data-key="procedure" data-value="' +
-      (filter.procedure === "m" ? "" : "m") + '"', "(m) maint") +
+    chipHtml(filter.opsOnly, "filter-toggle", ' data-key="opsOnly"', "(o) ops") +
+    chipHtml(filter.maintOnly, "filter-toggle", ' data-key="maintOnly"', "(m) maint") +
     "</div>";
   html += '<details class="ata-filter"' + (filter.ata ? " open" : "") + ">" +
-    "<summary>ATA" + (filter.ata ? " " + esc(filter.ata) : "") + " ▾</summary>" +
-    '<div class="filters" role="group" aria-label="ATA chapter filter">' +
-    chipHtml(!filter.ata, "filter", ' data-key="ata" data-value=""', "All ATA") +
+    '<summary><span class="ata-label">ATA</span>' +
+    '<span class="ata-value">' +
+    (filter.ata
+      ? esc(filter.ata) + (ATA_LABEL[filter.ata] ? " · " + esc(ATA_LABEL[filter.ata]) : "")
+      : "All chapters") +
+    '</span><span class="ata-chev" aria-hidden="true">▾</span></summary>' +
+    '<div class="filters ata-grid" role="group" aria-label="ATA chapter filter">' +
+    chipHtml(!filter.ata, "filter", ' data-key="ata" data-value="" aria-label="All ATA chapters"', "All") +
     ataChips.map(function(ata){
       var empty = extractionDone && atasWithItems.indexOf(ata) === -1;
       return chipHtml(filter.ata === ata, "filter",
@@ -4222,7 +4331,7 @@ function itemsHtml(){
         '" aria-label="ATA ' + ata + " " + esc(ATA_LABEL[ata] || "") +
         (empty ? (reg ? ", no items applicable to " + esc(reg)
                       : ", no items in this MEL") : "") + '"',
-        empty ? ata + " · no items" : ata, true);
+        ata, true, empty ? "ata-empty" : "");
     }).join("") + "</div></details>";
   if (anyFilter) html += '<button type="button" class="clear-filters" data-act="filter-clear">Clear filters</button>';
 
@@ -4798,10 +4907,15 @@ function ecamCardHtml(e, matchedQuery, isDetail){
     if (tableFound){ tableAt = di; break; }
   }
   function dispatchTextHtml(slice){
-    var text = slice.filter(function(l){
+    /* Referred items stay tappable in the dispatch text itself,
+       not only in the table cells and the pills below. */
+    var textLines = mergeRefLines(slice.filter(function(l){
       return l.trim() && !isDottedSeparator(l) && !tableHeaderCells(l);
-    }).map(function(l){ return l.replace(/\t/g, " ").trim(); }).join("\n");
-    return text ? '<p class="ecam-dispatch">' + colourTextHtml(text) + "</p>" : "";
+    }).map(function(l){ return l.replace(/\t/g, " ").trim(); }));
+    return textLines.length
+      ? '<p class="ecam-dispatch">' +
+        textLines.map(inlineTextHtml).join("\n") + "</p>"
+      : "";
   }
   var alertHtml = '<span class="ecam-alert-line"><span class="ecam-alert-title">' +
     colourTextHtml(e.alert) + "</span>" +
@@ -4823,6 +4937,17 @@ function ecamCardHtml(e, matchedQuery, isDetail){
       headedTableHtml(tableFound, readerInlineHtml,
         "Aircraft status and condition of dispatch for " + e.alert) +
       dispatchTextHtml(dispatchLines.slice(tableAt + tableFound.consumed));
+  } else if (!isDetail &&
+             /\b(?:Refer to\s+(?:Item|OpsProc)|Item)\s+\d{2}[-–—‐−]\d{2}/
+               .test(dispatchLines.join("\n").replace(/\t/g, " "))){
+    /* The dispatch text carries a tappable referred item, so it
+       cannot sit inside a whole-card button (no button in a
+       button): the alert title is the button that opens this ECAM
+       entry, as in the table layout above. */
+    main = '<button type="button" class="ecam-alert-btn" ' + openEcamAttrs +
+      ' aria-label="Open ECAM entry ' + esc(e.alert) + '">' +
+      alertHtml + "</button>" +
+      dispatchTextHtml(dispatchLines);
   } else {
     main = '<p style="font-weight:600;line-height:1.35">' + alertHtml + "</p>" +
       dispatchTextHtml(dispatchLines);
@@ -5104,7 +5229,7 @@ function detailHtml(number){
           esc(proc.title) + '">' +
           '<span class="mono row-num">' + esc(proc.ref) + "</span>" +
           '<span class="row-title">' + esc(proc.title) + "</span>" +
-          '<span class="mono row-page">p. ' + num(proc.page) + " ›</span></button></li>";
+          '<span class="row-chev" aria-hidden="true">›</span></button></li>';
       }).join("") + "</ul>";
   });
   return html + "</section>";
@@ -5525,7 +5650,7 @@ function procedureStepsHtml(text){
      (U+E113 = ●, U+E114 = ■, as printed); other private-use glyphs
      (a selector symbol in "AFT CARGO HOT AIR … pb-sw") have no text
      equivalent and are dropped. */
-  var lines = mergeLeaderLines(text.split("\n")).map(function(raw){
+  var lines = mergeLeaderLines(mergeRefLines(text.split("\n"))).map(function(raw){
     var lead = /^\t*/.exec(raw)[0];
     var line = raw.trim()
       .replace(/^\uE113\s*/, "● ")
@@ -5638,22 +5763,12 @@ function proceduresHtml(){
       " — tap one to read it here.</p>";
     list = itemProcsApplicable;
   } else {
-    /* The tab lands on the contents list — every applicable (o)
-       procedure grouped by ATA chapter — with the flat sorted list
-       one tap away. */
+    /* The tab lands directly on the contents list — every applicable
+       (o) procedure grouped by ATA chapter, with its filter below.
+       No toggle boxes above it. */
     html = '<section class="view"><h2 style="font-size:1rem;font-weight:700">' +
       'Operational procedures <span class="mono">(o)</span></h2>' +
       aircraftFilterBarHtml();
-    if (state.opsListMode === "all"){
-      html += '<p class="dim sm" style="margin-top:.1rem">' + num(list.length) +
-        " operational procedures" +
-        (reg ? " applicable to " + esc(reg) : "") +
-        ", sorted by item reference — tap one to read it here.</p>";
-    }
-    if (list.length){
-      html += modeToggleHtml("ops", state.opsListMode,
-        [["contents", "Contents list"], ["all", "All operational procedures"]]);
-    }
   }
   if (!list.length){
     if (reg && index.o.length){
@@ -5736,7 +5851,7 @@ function proceduresHtml(){
     }
     if (!nearestRef) nearestRef = list[list.length - 1].ref;
   }
-  if (!selected && !itemProcList && state.opsListMode === "contents"){
+  if (!selected && !itemProcList){
     html += scopedContentsHtml("ops", nearestRef);
     return html + "</section>";
   }
@@ -5842,7 +5957,7 @@ function proceduresHtml(){
         esc(proc.title) + '">' +
         '<span class="mono row-num">' + esc(proc.ref) + "</span>" +
         '<span class="row-title">' + esc(proc.title) + unknownTag + "</span>" +
-        '<span class="mono row-page">p. ' + num(proc.page) + " ›</span></button></li>";
+        '<span class="row-chev" aria-hidden="true">›</span></button></li>';
     }).join("") + "</ul>";
   return html + "</section>";
 }
@@ -5907,7 +6022,7 @@ function contentsRowsHtml(allowFilter){
     var titleStyle = row.depth === 0 ? ' style="font-weight:700"'
       : row.matched ? ' style="font-weight:600"' : "";
     /* A branch heading only expands/collapses, filtered or not;
-       only a leaf heading or the p. number opens anything. */
+       only a leaf heading opens anything. */
     var titleAct = hasChildren
       ? 'data-act="contents-toggle" data-id="' + node.id + '"' +
         (query ? ' data-filtered="1"' : "") + ' aria-expanded="' + row.isOpen +
@@ -5918,11 +6033,8 @@ function contentsRowsHtml(allowFilter){
       (hasChildren ? ' aria-expanded="' + row.isOpen + '"' : "") +
       (row.depth === 0 ? ' class="depth0"' : "") + ">" +
       '<div class="tree-row" style="padding-left:' + (row.depth * 18 + 2) + 'px">' + chev +
-      '<button type="button" class="tree-title" ' + titleAct + "><span" + titleStyle + ">" + titleHtml + "</span>" +
+      '<button type="button" class="tree-title" ' + titleAct + '><span class="tree-title-main"' + titleStyle + ">" + titleHtml + "</span>" +
       (hasChildren && !row.isOpen ? '<span class="tree-count mono">' + num(node.descendants) + "</span>" : "") +
-      "</button>" +
-      '<button type="button" class="tree-page mono" data-act="jump" data-page="' + node.page +
-      '" aria-label="Open PDF page ' + node.page + " for " + esc(node.title) + '">p. ' + num(node.page) +
       "</button></div></li>";
   }).join("") + "</ul>";
   return status + list;
@@ -5977,15 +6089,6 @@ function findContentsNode(id){
    clearing the filter. Built from the extracted items/procedures
    themselves, so the counts are the tab's own counts even when the
    PDF bookmarks are flat or missing. */
-function modeToggleHtml(scope, mode, options){
-  return '<div class="mode-toggle" role="group" aria-label="' +
-    (scope === "items" ? "MEL items view" : "Operational procedures view") + '">' +
-    options.map(function(pair){
-      return '<button type="button" class="btn' + (mode === pair[0] ? " active" : "") +
-        '" data-act="browse-mode" data-scope="' + scope + '" data-mode="' + pair[0] +
-        '" aria-pressed="' + (mode === pair[0]) + '">' + pair[1] + "</button>";
-    }).join("") + "</div>";
-}
 var melContentsCache = null, melContentsSource = null;
 function melContentsEntries(){
   var reg = myReg();
@@ -6002,7 +6105,7 @@ function melContentsEntries(){
     if (!entry){
       entry = byNumber[it.number] = {ref:it.number, title:it.title, page:it.page,
         ata:it.ata, section:it.section || "", sectionTitle:it.sectionTitle || "",
-        categories:{}, placard:false, hasO:false, hasM:false,
+        categories:{}, hasO:false, hasM:false,
         applicabilityStatus:reg ? variantsStatus(
           state.itemsByNumber[it.number] || [], reg) : ""};
       entries.push(entry);
@@ -6011,7 +6114,6 @@ function melContentsEntries(){
        the contents-list chips match what the item detail shows. */
     (it.conditions || []).forEach(function(c){
       if (c.category) entry.categories[c.category] = 1;
-      if (c.placard === "Yes") entry.placard = true;
       if (c.hasO) entry.hasO = true;
       if (c.hasM) entry.hasM = true;
     });
@@ -6042,15 +6144,15 @@ function scopedSectionKey(entry){
     ? entry.section : entry.ref.slice(0, 5);
 }
 /* The active filter for a scoped contents list: its text box, plus —
-   in MEL Items — the chip filters (Cat / ATA / favourites / placard /
-   (o)/(m)), which narrow the contents tree itself. */
+   in MEL Items — the chip filters (Cat / ATA / favourites / (o)/(m)),
+   which narrow the contents tree itself. */
 function scopedFilterContext(scope){
   var isItems = scope === "items";
   var queryRaw = isItems ? state.itemsContentsFilter : state.opsContentsFilter;
   var query = queryRaw.trim().toLowerCase();
   var chip = isItems ? view.itemsFilter : EMPTY_FILTER;
   var chipActive = isItems && !!(chip.ata || chip.category || chip.query ||
-    chip.favouritesOnly || chip.placardOnly || chip.procedure);
+    chip.favouritesOnly || chip.opsOnly || chip.maintOnly);
   return {isItems:isItems, queryRaw:queryRaw, query:query,
     tokens:searchTokens(query), chip:chip, chipActive:chipActive,
     filtering:!!(query || chipActive)};
@@ -6067,9 +6169,8 @@ function scopedEntryMatches(ctx, entry){
     if (chip.ata && entry.ata !== chip.ata) return false;
     if (chip.category && !(entry.categories && entry.categories[chip.category])) return false;
     if (chip.favouritesOnly && !isFav(entry.ref)) return false;
-    if (chip.placardOnly && !entry.placard) return false;
-    if (chip.procedure === "o" && !entry.hasO) return false;
-    if (chip.procedure === "m" && !entry.hasM) return false;
+    if ((chip.opsOnly || chip.maintOnly) &&
+        !((chip.opsOnly && entry.hasO) || (chip.maintOnly && entry.hasM))) return false;
     if (chip.query && (entry.ref + " " + entry.title + " " + entry.section)
         .toLowerCase().indexOf(chip.query.trim().toLowerCase()) === -1) return false;
   }
@@ -6091,8 +6192,8 @@ function scopedContentsRowsHtml(scope, forceRef){
        behind them, whichever way the filter changed (chip, text box,
        Cat tile, Back). Collapses under the current filter persist. */
     var filterSig = JSON.stringify([query, chip.ata, chip.category,
-      chip.query || "", !!chip.favouritesOnly, !!chip.placardOnly,
-      chip.procedure || "", myReg()]);
+      chip.query || "", !!chip.favouritesOnly, !!chip.opsOnly,
+      !!chip.maintOnly, myReg()]);
     if (state.itemsContentsFilterSig !== null &&
         state.itemsContentsFilterSig !== filterSig){
       Object.keys(expandedMap).forEach(function(key){
@@ -6122,8 +6223,8 @@ function scopedContentsRowsHtml(scope, forceRef){
     if (chip.category) filterDesc.push("Cat " + chip.category);
     if (chip.ata) filterDesc.push("ATA " + chip.ata);
     if (chip.favouritesOnly) filterDesc.push("★ Favourites");
-    if (chip.placardOnly) filterDesc.push("Placard");
-    if (chip.procedure) filterDesc.push(chip.procedure === "o" ? "(o) ops" : "(m) maint");
+    if (chip.opsOnly) filterDesc.push("(o) ops");
+    if (chip.maintOnly) filterDesc.push("(m) maint");
     if (chip.query) filterDesc.push("“" + chip.query + "”");
     if (query) filterDesc.push("“" + queryRaw.trim() + "”");
     html += '<p role="status" class="dim sm" style="margin-top:.5rem">' +
@@ -6171,12 +6272,12 @@ function scopedContentsRowsHtml(scope, forceRef){
       (chapter.entries.length === 1 ? "" : "s");
     /* Like Home, the count shows only while the branch is collapsed
        (MEL Items; Operational Procedures keeps its count visible). */
-    var titleHtml = '<span style="font-weight:700"><span class="tree-num mono">' +
+    var titleHtml = '<span class="tree-title-main" style="font-weight:700"><span class="tree-num mono">' +
       esc(chapter.ata) + "</span>" + (label ? " " + esc(label) : "") + "</span>" +
       (!isItems || !isOpen
         ? '<span class="tree-count mono">' + countLabel + "</span>" : "");
     /* Chapter heading only expands/collapses, filtered or not;
-       only a leaf or the p. number opens anything. */
+       only a leaf opens anything. */
     var toggleAttrs = 'data-act="scoped-contents-toggle" data-scope="' + scope +
       '" data-ata="' + esc(chapter.ata) + '" data-key="' + esc(chapter.ata) +
       '" data-open="' + (isOpen ? "1" : "0") + '" aria-expanded="' + isOpen + '"';
@@ -6190,10 +6291,7 @@ function scopedContentsRowsHtml(scope, forceRef){
       titleHtml + "</button>";
     html += '<li role="treeitem" aria-level="1" aria-expanded="' + isOpen +
       '" class="depth0"><div class="tree-row">' + chev + title +
-      '<button type="button" class="tree-page mono" data-act="jump" data-page="' +
-      chapter.firstPage + '" aria-label="Open PDF page ' + chapter.firstPage +
-      " for ATA " + esc(chapter.ata) + " " + esc(label) + '">p. ' +
-      num(chapter.firstPage) + "</button></div></li>";
+      "</div></li>";
     if (!isOpen) return;
     if (!isItems){
       chapter.entries.forEach(function(entry){
@@ -6209,8 +6307,7 @@ function scopedContentsRowsHtml(scope, forceRef){
           (entry.applicabilityStatus === "unknown"
             ? ' <span class="tag eff-unknown-tag">Effectivity not extracted — check page</span>'
             : "") + "</span>" +
-          '<span class="mono row-page">p. ' + num(entry.page) +
-          " ›</span></button></li>";
+          '<span class="row-chev" aria-hidden="true">›</span></button></li>';
       });
       return;
     }
@@ -6238,8 +6335,8 @@ function scopedContentsRowsHtml(scope, forceRef){
       var sectionLabel = section.key + (section.title ? " " + section.title : "");
       var sectionCount = num(section.entries.length) + " item" +
         (section.entries.length === 1 ? "" : "s");
-      var sectionTitleHtml = '<span class="tree-num mono">' + esc(section.key) +
-        "</span>" + (section.title ? " " + esc(section.title) : "") +
+      var sectionTitleHtml = '<span class="tree-title-main"><span class="tree-num mono">' + esc(section.key) +
+        "</span>" + (section.title ? " " + esc(section.title) : "") + "</span>" +
         (!sectionOpen
           ? '<span class="tree-count mono">' + num(section.entries.length) + "</span>"
           : "");
@@ -6257,11 +6354,7 @@ function scopedContentsRowsHtml(scope, forceRef){
         sectionAria + ">" + sectionTitleHtml + "</button>";
       html += '<li role="treeitem" aria-level="2" aria-expanded="' + sectionOpen +
         '"><div class="tree-row" style="padding-left:20px">' + sectionChev +
-        sectionTitle +
-        '<button type="button" class="tree-page mono" data-act="jump" data-page="' +
-        section.firstPage + '" aria-label="Open PDF page ' + section.firstPage +
-        " for " + esc(sectionLabel) + '">p. ' + num(section.firstPage) +
-        "</button></div></li>";
+        sectionTitle + "</div></li>";
       if (!sectionOpen) return;
       section.entries.forEach(function(entry){
         html += '<li role="treeitem" aria-level="3">' +
@@ -6274,8 +6367,7 @@ function scopedContentsRowsHtml(scope, forceRef){
           (entry.applicabilityStatus === "unknown"
             ? ' <span class="tag eff-unknown-tag">Effectivity not extracted — check page</span>'
             : "") + "</span>" +
-          '<span class="mono row-page">p. ' + num(entry.page) +
-          "</span></button></li>";
+          '<span class="row-chev" aria-hidden="true">›</span></button></li>';
       });
     });
   });
@@ -6474,7 +6566,7 @@ function searchResultsHtml(submitted, allowFuzzy){
             '<span class="mono row-num">' + esc(proc.ref) + "</span>" +
             '<span class="row-title">' + esc(proc.title) +
             ' <span class="tag mono">(' + proc.kind + ")</span></span>" +
-            '<span class="mono row-page">p. ' + num(h.page) + " ›</span></button></li>";
+            '<span class="row-chev" aria-hidden="true">›</span></button></li>';
         }
         var itemMatch = myReg() &&
           /^(\d{2}-\d{2}(?:-\d{2}){1,2})\b/.exec(h.title);
@@ -6486,14 +6578,13 @@ function searchResultsHtml(submitted, allowFuzzy){
               'data-number="' + esc(itemMatch[1]) + '" aria-label="Open MEL item ' +
               esc(h.title) + '">' +
               '<span class="row-title">' + esc(h.title) + "</span>" +
-              '<span class="mono row-page">p. ' + num(applicable[0].page) +
-              " ›</span></button></li>";
+              '<span class="row-chev" aria-hidden="true">›</span></button></li>';
           }
         }
         return '<li><button type="button" class="row-btn" data-act="jump" data-page="' + h.page + '">' +
           '<span class="row-title">' + esc(h.title) +
           (proc ? ' <span class="tag mono">(m)</span>' : "") + "</span>" +
-          '<span class="mono row-page">p. ' + num(h.page) + "</span></button></li>";
+          '<span class="row-chev" aria-hidden="true">›</span></button></li>';
       }), 10, "contents entries", "rows")
     : '<p class="empty-note">No contents entries match.</p>');
 
@@ -6648,10 +6739,18 @@ function loadNav(){
       if (e.tab === "search") e.tab = "home"; /* Search tab merged into Home */
       if (Array.isArray(e.detailStack) && e.detailStack.length) e.tab = "items"; /* item detail lives in MEL Items */
       if (tabs.indexOf(e.tab) === -1) return fallback;
+      var savedFilter = e.itemsFilter || {};
+      var itemsFilter = Object.assign({}, EMPTY_FILTER, savedFilter);
+      /* Placard filter removed and (o)/(m) became independent toggles:
+         carry an old single procedure choice over, drop the rest. */
+      if (savedFilter.procedure === "o") itemsFilter.opsOnly = true;
+      if (savedFilter.procedure === "m") itemsFilter.maintOnly = true;
+      delete itemsFilter.placardOnly;
+      delete itemsFilter.procedure;
       entries.push({
         tab:e.tab,
         detailStack:Array.isArray(e.detailStack) ? e.detailStack.filter(function(d){ return typeof d === "string"; }) : [],
-        itemsFilter:Object.assign({}, EMPTY_FILTER, e.itemsFilter || {}),
+        itemsFilter:itemsFilter,
         itemsLimit:typeof e.itemsLimit === "number" && e.itemsLimit > 0 ? e.itemsLimit : 60,
         searchQuery:typeof e.searchQuery === "string" ? e.searchQuery : "",
         page:typeof e.page === "number" && e.page >= 1 ? e.page : 1,
@@ -6691,6 +6790,9 @@ function viewLabel(v){
       if (v.itemsFilter.ata) return "ATA " + v.itemsFilter.ata + " items";
       if (v.itemsFilter.category) return "category " + v.itemsFilter.category + " items";
       if (v.itemsFilter.favouritesOnly) return "favourite items";
+      if (v.itemsFilter.opsOnly && v.itemsFilter.maintOnly) return "(o)/(m) items";
+      if (v.itemsFilter.opsOnly) return "(o) items";
+      if (v.itemsFilter.maintOnly) return "(m) items";
       return "MEL Items";
     case "read": return v.readerMode === "text" ? "p. " + num(v.page) + " text" : "PDF p. " + num(v.page);
     case "saved": return "Saved";
@@ -6889,7 +6991,7 @@ function openProcedure(kind, ref, page){
      the raw PDF page. Back returns to wherever you tapped. (m) never
      opens here: its AMM reference links out to Airbus search. */
   if (kind === "m") return;
-  if (!ref){ state.opsListMode = "contents"; clearPaired(); }
+  if (!ref){ clearPaired(); }
   else {
     state.opsContentsFilter = ""; /* nearest-entry fallback stays visible */
     delete state.opsContentsExpanded[ref.slice(0, 2)];
@@ -7076,37 +7178,6 @@ function pairedProcedureForDetail(detail){
 }
 
 /* ---------- render orchestration ---------- */
-function infoHtml(){
-  var doc = state.doc, stats = state.stats;
-  var html = '<p class="mono dim">' + num(doc.pageCount) + " pages" +
-    (stats.distinctItems > 0
-      ? " · " + num(stats.distinctItems) + " items · " + num(stats.conditionCount) +
-        " conditions · " + num(stats.ecamCount) + " ECAM alerts"
-      : "") + "</p>" +
-    (myReg()
-      ? '<p class="mono dim" style="margin-top:.25rem">Aircraft ' + esc(myReg()) +
-        " · " + num(aircraftStats().distinctItems) + " items · " +
-        num(aircraftStats().ecamCount) + " ECAM · " +
-        num(aircraftStats().opsCount) + " ops applicable</p>"
-      : "") +
-    '<p class="mono dim" style="margin-top:.25rem">Fully indexed · cached on this device</p>';
-  var cats = ["A","B","C","D","–"].map(function(cat){
-    var c = null;
-    stats.categories.forEach(function(x){ if (x.category === cat) c = x; });
-    if (!c) return "";
-    return '<li class="catline mono">' + categoryBadge(cat) + "<span>" + num(c.itemCount) +
-      " items · " + num(c.conditionCount) + " conditions</span></li>";
-  }).join("");
-  if (cats) html += '<ul style="margin-top:.5rem">' + cats + "</ul>";
-  if (state.colourPhrases && state.colourPhrases.length)
-    html += '<p class="colour-legend">Alert colours as printed in the PDF: ' +
-      '<span class="pdf-amber"><span class="pdf-u">AIR</span> PACK…</span> amber caution · ' +
-      '<span class="pdf-red">red warning</span> · ' +
-      '<span class="pdf-green">green</span> / <span class="pdf-cyan">cyan</span> messages. ' +
-      'Underlined system = alert prefix; <span class="sd-page">BLEED</span> SD page.</p>';
-  html += '<p class="dim" style="margin-top:.5rem">Cards are extracted from this PDF\'s text — confirm on the source page.</p>';
-  return html;
-}
 function renderAll(){
   var hasDoc = !!state.doc;
   $("loadingView").hidden = !state.loading;
@@ -7120,7 +7191,6 @@ function renderAll(){
   if (state.loading) return;
   $("docName").textContent = state.doc.name;
   $("docRev").textContent = state.doc.revision || "Revision not recorded";
-  $("infoPop").innerHTML = infoHtml();
   var prev = navEntries[navIndex - 1];
   var backLabel = prev ? viewLabel(prev) : null;
   $("backBtn").disabled = navIndex <= 0;
@@ -7139,7 +7209,7 @@ function renderAll(){
   var onHome = view.tab === "home" && !view.detailStack.length && !view.searchQuery;
   $("backbar").hidden = onHome;
   $("homeBtn").hidden = onHome;
-  /* MEL name / revision / Info live on Home only (home search
+  /* MEL name / revision live on Home only (home search
      included); item details, procedures, reader, saved and lists
      get the space back. */
   $("docHead").hidden = !(view.tab === "home" && !view.detailStack.length);
@@ -7386,23 +7456,9 @@ function readerInlineHtml(line){
     marker = '<span class="rt-marker">' + esc(m[1].replace(/\s+/g, " ")) + "</span> ";
     line = m[2];
   }
-  if (leaderParts(line)) return marker + inlineTextHtml(line);
-  var re = /\b(Refer to (?:Item|OpsProc)\s+|Item\s+)(\d{2}-\d{2}(?:-\d{2}){1,2}[A-Z]?(?:\([A-Z]\))*)/g;
-  var out = marker, last = 0, match;
-  while ((match = re.exec(line)) !== null){
-    out += inlineTextHtml(line.slice(last, match.index + match[1].length));
-    var ref = match[2];
-    if (/OpsProc/.test(match[1]))
-      out += '<button type="button" class="xref" data-act="open-procedure" data-kind="o" data-ref="' +
-        esc(ref) + '" aria-label="Open operational procedure (o) for ' + esc(ref) + '">' +
-        esc(ref) + "</button>";
-    else
-      out += '<button type="button" class="xref" data-act="open-item" data-number="' +
-        esc(expandProcRefs(ref)[0] || ref) + '" aria-label="Open MEL item ' + esc(ref) + '">' +
-        esc(ref) + "</button>";
-    last = match.index + match[0].length;
-  }
-  return out + inlineTextHtml(line.slice(last));
+  /* inlineTextHtml linkifies "Refer to Item/OpsProc …" (any dash
+     variant), AMM tasks and PDF colours, as everywhere else. */
+  return marker + inlineTextHtml(line);
 }
 function isReaderFurnitureTop(line){
   return /^(MEL ITEMS|MEL OPERATIONAL PROCEDURES|MEL MAINTENANCE PROCEDURES|A320 \/ A321|MINIMUM EQUIPMENT LIST)$/.test(line) ||
@@ -7434,7 +7490,7 @@ function readerTextHtml(page){
     return !(idx < 6 && isReaderFurnitureTop(l)) &&
            !(idx >= lines.length - 4 && isReaderFurnitureBottom(l));
   });
-  lines = mergeLeaderLines(lines)
+  lines = mergeLeaderLines(mergeRefLines(lines))
     .map(function(l){ return /^\t*/.exec(l)[0] + l.trim(); })
     .filter(function(l){ return l.trim() && !isBlankPageLine(l); });
   if (!lines.length){
@@ -7963,14 +8019,56 @@ function guessRevision(pageTexts){
      "Rev 02" may extract as "Rev 0 2" — allow single spaces between digits
      (max 3 digits each) and strip them, preserving/padding the leading zero.
      The cover page is authoritative, so the earliest page carrying an
-     Issue + Rev wins over later revision-history pages. */
+     Issue + Rev wins over later revision-history pages. The revision
+     date shown beside it is the current TR's issue date from the LETR
+     table when there is one, else the cover's "dated …" date. */
   var num = "(\\d(?: ?\\d){0,2})";
   var fullRe = new RegExp("Issue\\s*" + num + "\\s*Rev(?:ision)?\\s*" + num +
                           "(?:\\s*TR[-\\s]*" + num + ")?", "gi");
   var trRe = new RegExp("\\bTR[-\\s]*" + num + "\\b", "i");
+  var MONTHS = {jan:"Jan",feb:"Feb",mar:"Mar",apr:"Apr",may:"May",jun:"Jun",
+                jul:"Jul",aug:"Aug",sep:"Sep",oct:"Oct",nov:"Nov",dec:"Dec"};
   function clean(s, pad){
     var digits = String(s || "").replace(/\s+/g, "");
     return pad && digits.length === 1 ? "0" + digits : digits;
+  }
+  function fmtDate(day, mon, year){
+    var m = MONTHS[String(mon || "").slice(0, 3).toLowerCase()];
+    var d = parseInt(clean(day), 10), y = clean(year);
+    if (!m || !(d >= 1 && d <= 31)) return "";
+    if (y.length === 2) y = "20" + y;
+    if (y.length !== 4) return "";
+    return d + " " + m + " " + y;
+  }
+  /* LETR rows: "TR-19 10-Dec-26 …" at a line start, on the List of
+     Effective Temporary Revision pages only. The "• TR-27 for: …"
+     bullets inside a row's reason are TRs carried forward from the
+     previous revision, renumbered since, so they must not count. */
+  var letrCache = null;
+  function letrRows(){
+    if (letrCache) return letrCache;
+    letrCache = {};
+    var rowRe = new RegExp("^\\s*TR[-\\s]?" + num +
+      "\\s+(\\d{1,2})\\s*[- ]\\s*([A-Za-z]{3})[A-Za-z]*\\s*[- ]\\s*(\\d{2,4})\\b");
+    for (var r = 0; r < pageTexts.length; r++){
+      var pg = pageTexts[r] || "";
+      if (!/LIST OF EFFECTIVE TEMPORARY|Ident\.?:\s*LETR-/i.test(pg)) continue;
+      pg.split("\n").forEach(function(line){
+        var lm = rowRe.exec(line);
+        if (!lm) return;
+        var n = parseInt(clean(lm[1]), 10);
+        if (isFinite(n)) letrCache[n] = fmtDate(lm[2], lm[3], lm[4]);
+      });
+    }
+    return letrCache;
+  }
+  function coverDate(text){
+    var m = text.match(new RegExp("dated[:\\s]*(\\d(?: ?\\d)?)\\s*[- ]\\s*" +
+                    "([A-Za-z]{3,9})\\s*[- ,]*\\s*(\\d(?: ?\\d){3}|\\d{2})\\b", "i")) ||
+            text.match(/dated[:\s]*([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})\b/i);
+    if (!m) return "";
+    return /^\d/.test(m[1]) ? fmtDate(m[1], m[2], m[3])
+                            : fmtDate(m[2], m[1], m[3]);
   }
   var pages = pageTexts.slice(0, 25);
   for (var p = 0; p < pages.length; p++){
@@ -8006,28 +8104,18 @@ function guessRevision(pageTexts){
       }
       if (!best.tr){
         /* This MEL's cover carries no TR at all ("Issue 19 Rev 02 dated
-           …") — the TR level is the highest row in the List of Effective
-           Temporary Revision table in the preliminary pages (LETR,
-           well past the cover). Only table rows count: a line starting
-           "TR-19" followed by its issue date. The "• TR-27 for: …"
-           bullets inside a row's reason are TRs carried forward from the
-           previous revision, renumbered since, so they must not win. */
-        var letrRowRe = new RegExp("^\\s*TR[-\\s]?" + num +
-          "\\s+\\d{1,2}\\s*[- ]\\s*[A-Za-z]{3}\\s*[- ]\\s*\\d{2,4}\\b");
-        for (var r = 0; r < pageTexts.length; r++){
-          var pg = pageTexts[r] || "";
-          if (!/LIST OF EFFECTIVE TEMPORARY|Ident\.?:\s*LETR-/i.test(pg)) continue;
-          pg.split("\n").forEach(function(line){
-            var lm = letrRowRe.exec(line);
-            if (!lm) return;
-            var n = parseInt(clean(lm[1]), 10);
-            if (isFinite(n) && n > (parseInt(best.tr, 10) || 0))
-              best.tr = clean(lm[1], true);
-          });
-        }
+           …") — the TR level is the highest row in the LETR table in
+           the preliminary pages. */
+        var rows = letrRows(), highest = 0;
+        Object.keys(rows).forEach(function(k){
+          if (+k > highest) highest = +k;
+        });
+        if (highest) best.tr = clean(String(highest), true);
       }
     }
-    return "Issue " + best.issue + " Rev " + best.rev + (best.tr ? " TR " + best.tr : "");
+    var date = (best.tr && letrRows()[parseInt(best.tr, 10)]) || coverDate(text);
+    return "Issue " + best.issue + " Rev " + best.rev +
+      (best.tr ? " TR " + best.tr : "") + (date ? " · " + date : "");
   }
   var head = pages.join("\n");
   var m2 = head.match(new RegExp("Issue\\s*" + num, "i")) ||
@@ -8068,11 +8156,14 @@ function commitDoc(result, opts){
      re-derive it from the page text so a cached copy parsed by an older
      build (e.g. "Rev 0" for "Rev 02", or Issue/Rev with no TR) is
      repaired instead of sticking around. A typed/saved revision that is
-     exactly the derived Issue/Rev with the TR missing is upgraded to
-     include the TR; any other typed text is kept as entered. */
+     exactly the derived Issue/Rev with the TR (or the revision date)
+     missing is upgraded to include it; any other typed text is kept
+     as entered. */
   var guessedRevision = (result.pageTexts && guessRevision(result.pageTexts)) ||
                         result.doc.revision || "";
-  if (docPrefs.revision && guessedRevision.indexOf(docPrefs.revision + " TR ") === 0)
+  if (docPrefs.revision &&
+      (guessedRevision.indexOf(docPrefs.revision + " TR ") === 0 ||
+       guessedRevision.indexOf(docPrefs.revision + " · ") === 0))
     docPrefs.revision = guessedRevision;
   state.doc.revision = docPrefs.revision || guessedRevision;
   saveDocPrefs();
@@ -8090,9 +8181,10 @@ function cacheRecord(result){
   /* v2 adds colourPhrases (PDF print colours); v3 strips
      "Intentionally left blank" filler pages out of the parsed
      items; v4 keeps printed table columns apart with tabs so
-     headed tables rebuild as tables. An older cache is reparsed
-     once on open so existing installs pick these up. */
-  return {v:4, fingerprint:result.doc.fingerprint, source:result.doc.source,
+     headed tables rebuild as tables; v5 picks up cross-references
+     printed with en-dashes or wrapped mid-number. An older cache
+     is reparsed once on open so existing installs pick these up. */
+  return {v:5, fingerprint:result.doc.fingerprint, source:result.doc.source,
           etag:result.doc.etag || "", lastModified:result.doc.lastModified || "",
           name:result.doc.name, revision:result.doc.revision,
           pageCount:result.doc.pageCount, sizeBytes:result.doc.sizeBytes,
@@ -8306,7 +8398,7 @@ function init(){
        the newer mel.pdf check then resumes on the next open. If
        the reparse fails, the old cache is restored as-is rather
        than losing the MEL. */
-    if (cache && cache.v !== 4 && cache.bytes && pdfjsReady()){
+    if (cache && cache.v !== 5 && cache.bytes && pdfjsReady()){
       return loadFromBytes(cache.bytes,
         {name:cache.name, revision:cache.revision, source:cache.source,
          etag:cache.etag || "", lastModified:cache.lastModified || ""}, {})
@@ -8572,8 +8664,6 @@ document.addEventListener("pointerdown", function(e){
   if (!(e.target.closest && e.target.closest(".variant-box")) &&
       document.querySelector(".variant-pop"))
     closeVariantPops();
-  var info = $("infoWrap");
-  if (info && info.open && !info.contains(e.target)) info.open = false;
   var qdrop = $("quickSuggest");
   if (qdrop && !qdrop.hidden &&
       !(e.target.closest && e.target.closest(".search-hero")))
@@ -8694,7 +8784,6 @@ document.addEventListener("click", function(e){
     case "back": goBack(); break;
     case "home": navigate({tab:"home", detailStack:[], searchQuery:""}); break;
     case "all-ops":
-      state.opsListMode = "contents";
       clearPaired(); /* the default list, deliberately: no pair to return to */
       navigate({tab:"procedures", detailStack:[], procKind:"o", procRef:"", procPage:0});
       break;
@@ -8704,7 +8793,6 @@ document.addEventListener("click", function(e){
       state.aircraftPickerOpen = false;
       if (tab !== "items") lastItemsTabTap = 0;
       if (tab === "procedures"){
-        state.opsListMode = "contents";
         /* Paired tabs: from an open MEL item this tab returns to
            the exact (o) procedure page last opened through its
            link for that item — the same page, even from the plain
@@ -8837,35 +8925,6 @@ document.addEventListener("click", function(e){
       view.itemsFilter = Object.assign({}, EMPTY_FILTER);
       state.itemsBrowseOpen = true; /* clearing stays in the contents list */
       view.itemsLimit = 60; syncEntryInPlace(); rerenderPreservingScroll();
-      break;
-    case "items-browse": {
-      var browseShowing = state.itemsBrowseOpen || view.itemsFilter.ata ||
-        view.itemsFilter.category || view.itemsFilter.query ||
-        view.itemsFilter.favouritesOnly || view.itemsFilter.placardOnly ||
-        view.itemsFilter.procedure;
-      state.itemsBrowseOpen = !browseShowing;
-      if (browseShowing){
-        /* Hiding drops any applied filter too — otherwise the filter
-           alone would keep the contents list showing and "Hide browse"
-           would look broken. */
-        view.itemsFilter = Object.assign({}, EMPTY_FILTER);
-        view.itemsLimit = 60;
-        syncEntryInPlace();
-      }
-      /* Land at the top either way, where the toggle itself sits:
-         preserving the scroll of the long contents list left the
-         short landing clamped at its bottom, with "Contents list"
-         scrolled off above — hidden browse looked gone for good. */
-      renderAll();
-      window.scrollTo(0, 0);
-      break;
-    }
-    case "browse-mode":
-      /* Operational Procedures only — MEL Items has no mode toggle;
-         its filters live in the contents list. */
-      state.opsListMode = el.getAttribute("data-mode");
-      renderAll();
-      window.scrollTo(0, 0);
       break;
     case "scoped-contents-toggle": {
       /* One map per tab holds both levels: chapter keys ("24") and, in
