@@ -1594,6 +1594,11 @@ function fleetRegistrations(){
   });
   state.items.forEach(function(it){ add(it.applicability); });
   state.ecam.forEach(function(e){ add(e.applicability); });
+  /* Every tail in the Aircraft Allocation Table, including new
+     tails that only inherit applicability through AAT NOTE (2)
+     and may not be named in any "Applicable to:" block yet. */
+  Object.keys(embeddedMsnByReg()).forEach(add);
+  Object.keys(aliasAnchorByReg()).forEach(add);
   regs.sort();
   fleetCache = regs;
   fleetSource = state.pageTexts;
@@ -2328,7 +2333,7 @@ function procedureText(proc){
           truncated:variants.some(function(v){ return v.truncated; })};
 }
 /* Registration -> MSN. The embedded table below is the Aircraft
-   Allocation Table of MEL Issue 19 Rev 02 TR 19 (431 aircraft,
+   Allocation Table of MEL Issue 20 Rev 00 TR 02 (409 aircraft,
    preliminary pages: "02804 VT-IKK 320-232" rows), baked in so AMM
    links carry the selected tail even when no MEL PDF has loaded or
    parsed yet — reading the map only from the loaded PDF left it
@@ -2349,9 +2354,7 @@ var EMBEDDED_MSN_BY_REG =
   "VT-IIB:10579,VT-IID:10876,VT-IIE:10581,VT-IIF:10592,VT-IIG:10602,VT-IIH:10615,VT-IIJ:10625," +
   "VT-IIK:10630,VT-IIL:10646,VT-IIM:10485,VT-IIN:10664,VT-IIO:10668,VT-IIP:10689,VT-IIQ:10740," +
   "VT-IIR:10746,VT-IIS:10766,VT-IIU:10823,VT-IIV:10829,VT-IIW:10719,VT-IIX:10885,VT-IIY:10957," +
-  "VT-IIZ:10986,VT-IJB:08928,VT-IJD:08961,VT-IJE:08967,VT-IJG:08987,VT-IJI:09045,VT-IJJ:09072," +
-  "VT-IJL:09079,VT-IJM:09085,VT-IJN:09094,VT-IJP:09155,VT-IJQ:09212,VT-IJT:09283,VT-IJU:09215," +
-  "VT-IJV:09391,VT-IJW:09385,VT-IJX:09559,VT-IJY:09562,VT-IJZ:09569,VT-IKK:02804,VT-IKN:06819," +
+  "VT-IIZ:10986,VT-IJN:09094,VT-IJQ:09212,VT-IJT:09283,VT-IJV:09391,VT-IJZ:09569,VT-IKK:02804," +
   "VT-IKP:02968,VT-IKQ:04013,VT-IKS:04758,VT-IKT:12770,VT-IKU:12797,VT-IKW:03267,VT-IKX:03334," +
   "VT-IKY:03930,VT-ILB:10190,VT-ILC:10109,VT-ILD:10323,VT-ILE:10585,VT-ILF:10341,VT-ILG:10422," +
   "VT-ILH:10354,VT-ILI:10296,VT-ILJ:10168,VT-ILL:10438,VT-ILM:10240,VT-ILN:10151,VT-ILO:10244," +
@@ -2373,32 +2376,31 @@ var EMBEDDED_MSN_BY_REG =
   "VT-ISC:10090,VT-ISD:09596,VT-ISE:09437,VT-ISF:09591,VT-ISI:09390,VT-ISJ:10023,VT-ISK:09461," +
   "VT-ISL:09471,VT-ISM:10022,VT-ISN:09489,VT-ISO:09561,VT-ISP:10080,VT-ISQ:09382,VT-ISR:10170," +
   "VT-ISS:10332,VT-IST:10444,VT-ISU:10503,VT-ISV:10559,VT-ISW:10556,VT-ISX:10558,VT-ISY:10586," +
-  "VT-ISZ:10420,VT-ITA:06744,VT-ITB:06720,VT-ITF:06860,VT-ITG:06868,VT-ITI:06952,VT-ITK:07001," +
-  "VT-ITL:07033,VT-ITM:07053,VT-ITN:07252,VT-ITO:07329,VT-ITP:07331,VT-ITQ:07391,VT-ITR:07396," +
-  "VT-ITS:06772,VT-ITT:07504,VT-ITU:07510,VT-ITV:06829,VT-ITW:07618,VT-ITX:06904,VT-ITY:06946," +
-  "VT-ITZ:07892,VT-IUF:08989,VT-IUH:08968,VT-IUI:08992,VT-IUJ:09042,VT-IUK:09063,VT-IUL:09106," +
-  "VT-IUM:09112,VT-IUN:09151,VT-IUO:09285,VT-IUP:09156,VT-IUQ:09299,VT-IUR:09298,VT-IUS:09347," +
-  "VT-IUT:09301,VT-IUU:09236,VT-IUV:09396,VT-IUW:09336,VT-IUX:09436,VT-IUY:09443,VT-IUZ:10155," +
-  "VT-IVA:07912,VT-IVB:07914,VT-IVC:07931,VT-IVD:07961,VT-IVE:07083,VT-IVF:07192,VT-IVK:08206," +
-  "VT-IVP:08345,VT-IVQ:08387,VT-IVX:08417,VT-IVY:08460,VT-IVZ:08465,VT-IWM:12152,VT-IWN:12171," +
-  "VT-IWQ:12245,VT-IWR:12155,VT-IWS:12329,VT-IWT:12358,VT-IWU:12252,VT-IWV:12143,VT-IWW:04720," +
-  "VT-IWX:04399,VT-IWY:04438,VT-IWZ:04655,VT-IXA:12097,VT-IXD:12119,VT-IXE:12130,VT-IXF:12192," +
-  "VT-IXG:12214,VT-IXH:12235,VT-IXI:12246,VT-IXJ:12278,VT-IXK:12268,VT-IXL:12293,VT-IXM:12026," +
-  "VT-IXN:12321,VT-IXO:12179,VT-IXP:12038,VT-IXQ:12796,VT-IXT:12806,VT-IZB:08455,VT-IZC:08459," +
-  "VT-IZD:08527,VT-IZE:08540,VT-IZF:08541,VT-IZH:08558,VT-IZI:08570,VT-IZK:08627,VT-IZL:08628," +
-  "VT-IZM:08630,VT-IZN:08654,VT-IZV:08864,VT-NCA:12373,VT-NCB:12339,VT-NCC:12285,VT-NCD:12388," +
-  "VT-NCE:12395,VT-NCF:12231,VT-NCG:12382,VT-NCH:12429,VT-NCI:12444,VT-NCJ:12491,VT-NCK:12464," +
-  "VT-NCL:12512,VT-NCM:12435,VT-NCN:12455,VT-NCO:12530,VT-NCP:12476,VT-NCQ:12493,VT-NCR:12543," +
-  "VT-NCS:12546,VT-NCT:12609,VT-NCU:12623,VT-NCV:12597,VT-NCW:12647,VT-NCX:12616,VT-NCY:12626," +
-  "VT-NCZ:12680,VT-NHA:12685,VT-NHB:12686,VT-NHC:12750,VT-NHD:12733,VT-NHE:12716,VT-NHF:12705," +
-  "VT-NHG:12771,VT-NHH:12794,VT-NHI:12749,VT-NHJ:12798,VT-NHK:12801,VT-NHL:12785,VT-NHM:12879," +
-  "VT-NHN:12908,VT-NHO:12890,VT-NHP:12895,VT-NHQ:12941,VT-NHR:12959,VT-NHS:12938,VT-NHT:13043," +
-  "VT-NHV:13130,VT-NHW:13112,VT-NHX:13053,VT-NHY:13135,VT-NHZ:13149,VT-NLA:12622,VT-NLB:12926," +
-  "VT-NLC:13018,VT-NLD:13173,VT-NOA:13139,VT-NOB:13156,VT-NOC:13214,VT-NOD:13270,VT-NOE:13254," +
-  "VT-NOF:13260,VT-NOG:13290,VT-NOH:13223,VT-NOI:13350,VT-NOJ:13385,VT-NOK:13368,VT-NOL:13398," +
-  "VT-NOM:13377,VT-NON:13283,VT-NOO:13477,VT-NOP:13416,VT-NOQ:13324,VT-NOT:13374,VT-NOU:13230," +
-  "VT-NOV:13441,VT-NOW:13464,VT-NOX:13589,VT-NOY:13532,VT-NOZ:13479,VT-NQA:13505,VT-NQB:13521," +
-  "VT-NQC:13507,VT-NQE:13566,VT-NZA:13620,VT-NZD:13696";
+  "VT-ISZ:10420,VT-ITB:06720,VT-ITG:06868,VT-ITI:06952,VT-ITK:07001,VT-ITL:07033,VT-ITN:07252," +
+  "VT-ITO:07329,VT-ITP:07331,VT-ITQ:07391,VT-ITR:07396,VT-ITS:06772,VT-ITT:07504,VT-ITU:07510," +
+  "VT-ITV:06829,VT-ITW:07618,VT-ITX:06904,VT-ITY:06946,VT-ITZ:07892,VT-IUQ:09299,VT-IUR:09298," +
+  "VT-IUS:09347,VT-IUT:09301,VT-IUU:09236,VT-IUV:09396,VT-IUW:09336,VT-IUX:09436,VT-IUY:09443," +
+  "VT-IUZ:10155,VT-IVA:07912,VT-IVB:07914,VT-IVC:07931,VT-IVD:07961,VT-IVE:07083,VT-IVF:07192," +
+  "VT-IVQ:08387,VT-IVX:08417,VT-IVY:08460,VT-IWM:12152,VT-IWN:12171,VT-IWQ:12245,VT-IWR:12155," +
+  "VT-IWS:12329,VT-IWT:12358,VT-IWU:12252,VT-IWV:12143,VT-IWW:04720,VT-IWX:04399,VT-IWY:04438," +
+  "VT-IWZ:04655,VT-IXA:12097,VT-IXD:12119,VT-IXE:12130,VT-IXF:12192,VT-IXG:12214,VT-IXH:12235," +
+  "VT-IXI:12246,VT-IXJ:12278,VT-IXK:12268,VT-IXL:12293,VT-IXM:12026,VT-IXN:12321,VT-IXO:12179," +
+  "VT-IXP:12038,VT-IXQ:12796,VT-IXT:12806,VT-IZB:08455,VT-IZC:08459,VT-IZD:08527,VT-IZE:08540," +
+  "VT-IZF:08541,VT-IZH:08558,VT-IZK:08627,VT-IZL:08628,VT-IZM:08630,VT-IZN:08654,VT-IZV:08864," +
+  "VT-NCA:12373,VT-NCB:12339,VT-NCC:12285,VT-NCD:12388,VT-NCE:12395,VT-NCF:12231,VT-NCG:12382," +
+  "VT-NCH:12429,VT-NCI:12444,VT-NCJ:12491,VT-NCK:12464,VT-NCL:12512,VT-NCM:12435,VT-NCN:12455," +
+  "VT-NCO:12530,VT-NCP:12476,VT-NCQ:12493,VT-NCR:12543,VT-NCS:12546,VT-NCT:12609,VT-NCU:12623," +
+  "VT-NCV:12597,VT-NCW:12647,VT-NCX:12616,VT-NCY:12626,VT-NCZ:12680,VT-NHA:12685,VT-NHB:12686," +
+  "VT-NHC:12750,VT-NHD:12733,VT-NHE:12716,VT-NHF:12705,VT-NHG:12771,VT-NHH:12794,VT-NHI:12749," +
+  "VT-NHJ:12798,VT-NHK:12801,VT-NHL:12785,VT-NHM:12879,VT-NHN:12908,VT-NHO:12890,VT-NHP:12895," +
+  "VT-NHQ:12941,VT-NHR:12959,VT-NHS:12938,VT-NHT:13043,VT-NHV:13130,VT-NHW:13112,VT-NHX:13053," +
+  "VT-NHY:13135,VT-NHZ:13149,VT-NLA:12622,VT-NLB:12926,VT-NLC:13018,VT-NLD:13173,VT-NLE:13094," +
+  "VT-NOA:13139,VT-NOB:13156,VT-NOC:13214,VT-NOD:13270,VT-NOE:13254,VT-NOF:13260,VT-NOG:13290," +
+  "VT-NOH:13223,VT-NOI:13350,VT-NOJ:13385,VT-NOK:13368,VT-NOL:13398,VT-NOM:13377,VT-NON:13283," +
+  "VT-NOO:13477,VT-NOP:13416,VT-NOQ:13324,VT-NOT:13374,VT-NOU:13230,VT-NOV:13441,VT-NOW:13464," +
+  "VT-NOX:13589,VT-NOY:13532,VT-NOZ:13479,VT-NQA:13505,VT-NQB:13521,VT-NQC:13507,VT-NQD:13390," +
+  "VT-NQE:13566,VT-NQF:13535,VT-NQI:13529,VT-NZA:13620,VT-NZC:13723,VT-NZD:13696,VT-NZE:13618," +
+  "VT-NZF:13764,VT-NZG:13569,VT-NZH:13771";
 var embeddedMsnCache = null;
 function embeddedMsnByReg(){
   if (embeddedMsnCache) return embeddedMsnCache;
@@ -2409,6 +2411,91 @@ function embeddedMsnByReg(){
   });
   embeddedMsnCache = map;
   return map;
+}
+/* Aircraft Allocation Table NOTE (2), Issue 20 Rev 00 TR 02:
+   "ALL ITEMS APPLICABLE TO VT-IOZ ARE ALSO APPLICABLE TO VT-NZC
+   VT-NZD VT-NZE VT-NZF VT-NZG … EXCEPT WHERE SPECIFICALLY
+   MENTIONED." New tails therefore inherit their anchor tail's
+   applicability unless a variant specifically mentions tails from
+   the group. Embedded so filtering works before/without a parsed
+   PDF; a loaded MEL's own AAT note is parsed over it, so a newer
+   revision's notes win. */
+var EMBEDDED_ALIAS_ANCHOR = {
+  "VT-NZC":"VT-IOZ", "VT-NZD":"VT-IOZ", "VT-NZE":"VT-IOZ",
+  "VT-NZF":"VT-IOZ", "VT-NZG":"VT-IOZ",
+  "VT-NQC":"VT-NHW", "VT-NQF":"VT-NHW",
+  "VT-NHY":"VT-NOX",
+  "VT-NQD":"VT-NQA", "VT-NQI":"VT-NQA",
+  "VT-NLE":"VT-NLD"
+};
+var aliasCache = null, aliasSource = null;
+function aliasAnchorByReg(){
+  if (aliasCache && aliasSource === state.pageTexts) return aliasCache;
+  var map = {};
+  Object.keys(EMBEDDED_ALIAS_ANCHOR).forEach(function(reg){
+    map[reg] = EMBEDDED_ALIAS_ANCHOR[reg];
+  });
+  (state.pageTexts || []).forEach(function(pageText){
+    var text = String(pageText || "").replace(/\s+/g, " ");
+    if (text.indexOf("ALSO APPLICABLE TO") === -1) return;
+    var re = /ALL ITEMS APPLICABLE TO (VT-[A-Z]{3}) ARE ALSO APPLICABLE TO:?\s*(.*?)(?=\(\d+\.\d+\)|EXCEPT WHERE|$)/g, m;
+    while ((m = re.exec(text)) !== null){
+      (m[2].match(/VT-[A-Z]{3}/g) || []).forEach(function(reg){
+        if (reg !== m[1]) map[reg] = m[1];
+      });
+    }
+  });
+  aliasCache = map;
+  aliasSource = state.pageTexts;
+  return map;
+}
+/* The MEL revision bundled with this build (assets/mel.pdf in the
+   Space; the website export carries no assets and keeps using the
+   mel.pdf beside the page). A device-uploaded copy older than this
+   gives way to the bundled copy on open, so an Issue 19 upload does
+   not keep shadowing Issue 20; an upload at or beyond this revision
+   still wins, as before. Keep this rank in step with assets/mel.pdf
+   whenever the bundled MEL is replaced. */
+var BUNDLED_MEL_RANK = [20, 0, 2];
+function revisionRank(text){
+  var m = /Issue\s*(\d+)\s*Rev(?:ision)?\s*(\d+)(?:\s*TR[-\s]*(\d+))?/i
+    .exec(String(text || ""));
+  return m ? [+m[1], +m[2], m[3] ? +m[3] : 0] : null;
+}
+function rankBelow(a, b){
+  for (var i = 0; i < 3; i++){
+    if (a[i] !== b[i]) return a[i] < b[i];
+  }
+  return false;
+}
+/* The revision rank of a cached copy, from every label it carries:
+   the stored revision, the stored name (an uploaded file is often
+   named "MEL_Issue 19 Rev 02 TR 12_compressed"), and — when those
+   are missing or look older than the bundle — the revision derived
+   from the PDF's own pages. The highest rank found wins, so a
+   newer upload is never downgraded because one label lagged; a
+   copy with no recognisable rank returns null and is left alone. */
+function cachedRevisionRank(cache){
+  if (!cache) return null;
+  var best = null;
+  [cache.revision, cache.name].forEach(function(text){
+    var rank = revisionRank(text);
+    if (rank && (!best || rankBelow(best, rank))) best = rank;
+  });
+  if ((!best || rankBelow(best, BUNDLED_MEL_RANK)) &&
+      cache.pageTexts && cache.pageTexts.length){
+    var derived = revisionRank(guessRevision(cache.pageTexts));
+    if (derived && (!best || rankBelow(best, derived))) best = derived;
+  }
+  return best;
+}
+/* True only for a device upload provably older than the bundled
+   MEL. Equal/newer uploads, site copies and unranked copies keep
+   winning exactly as before. */
+function uploadGivesWayToBundled(cache){
+  if (!cache || cache.source !== "upload") return false;
+  var rank = cachedRevisionRank(cache);
+  return !!rank && rankBelow(rank, BUNDLED_MEL_RANK);
 }
 var msnCache = null, msnSource = null;
 function aircraftMsnByReg(){
@@ -2717,6 +2804,12 @@ function ensurePageApplicabilityCache(){
   return pageApplicabilityCache;
 }
 function pageVisibleForSearch(page){
+  /* Issue 20's 42-page List of Modifications (criterion/SB/MSN
+     applicability) is front matter, not dispatch content: never a
+     search hit, with or without an aircraft selected. */
+  var pageText = state.pageTexts[page - 1] || "";
+  if (/LIST OF MODIFICATIONS/.test(pageText) &&
+      !/MEL ITEMS|MEL ENTRIES/.test(pageText)) return false;
   var cache = ensurePageApplicabilityCache();
   if (!cache) return true;
   if (cache.hasApplicable[page]) return true;
@@ -4388,8 +4481,21 @@ function regInVariant(reg, variant){
   var a = variantApplicability(variant);
   if (a.all) return "all";
   if (!a.text || /\bexcept\b/i.test(a.text)) return "unknown";
-  return (a.regSet ? a.regSet.has(reg) : a.regs.indexOf(reg) !== -1)
-    ? "listed" : "not";
+  function listed(r){
+    return a.regSet ? a.regSet.has(r) : a.regs.indexOf(r) !== -1;
+  }
+  if (listed(reg)) return "listed";
+  /* AAT NOTE (2) alias: the tail inherits its anchor's items,
+     except where the variant specifically mentions tails from the
+     alias group (then only the mentioned ones count). */
+  var anchors = aliasAnchorByReg(), anchor = anchors[reg];
+  if (anchor && listed(anchor)){
+    var groupMentioned = a.regs.some(function(r){
+      return r !== reg && anchors[r] === anchor;
+    });
+    return groupMentioned ? "not" : "listed";
+  }
+  return "not";
 }
 /* The variant that applies to a registration: one listing it wins
    over an ALL variant; -1 when no variant covers it. */
@@ -6615,7 +6721,7 @@ function uploadPanelHtml(prefix, heading, intro){
     '<input id="' + prefix + '-name" class="input" placeholder="e.g. A320 MEL" value="' +
     esc(state.uploadNames && state.uploadNames[prefix] || "") + '"></div>' +
     '<div class="field"><label for="' + prefix + '-revision">Issue / revision</label>' +
-    '<input id="' + prefix + '-revision" class="input" placeholder="e.g. Issue 19 Rev 02 TR 12 · Feb 2026">' +
+    '<input id="' + prefix + '-revision" class="input" placeholder="e.g. Issue 20 Rev 00 TR 02 · Dec 2026">' +
     '<p class="hint">Shown on Home so you know which MEL copy you\'re reading.</p></div>' +
     (state.uploadError ? '<p class="error-text" role="alert">' + esc(state.uploadError) + "</p>" : "") +
     '<div class="field"><button type="submit" class="btn-primary btn-block"' + (file ? "" : " disabled") +
@@ -6688,7 +6794,7 @@ function savedHtml(){
     '<form data-form="saved-meta"><div class="field"><label for="docNameInput">Name</label>' +
     '<input id="docNameInput" class="input" value="' + esc(doc.name) + '"></div>' +
     '<div class="field"><label for="docRevisionInput">Issue / revision</label>' +
-    '<input id="docRevisionInput" class="input" placeholder="e.g. Issue 19 Rev 02 TR 12 · Feb 2026" value="' +
+    '<input id="docRevisionInput" class="input" placeholder="e.g. Issue 20 Rev 00 TR 02 · Dec 2026" value="' +
     esc(doc.revision) + '"></div>' +
     (state.savedError ? '<p class="error-text" role="alert">' + esc(state.savedError) + "</p>" : "") +
     '<div class="field"><button type="submit" class="btn-primary btn-block">Save name &amp; revision</button></div></form>';
@@ -8052,13 +8158,24 @@ function guessRevision(pageTexts){
       "\\s+(\\d{1,2})\\s*[- ]\\s*([A-Za-z]{3})[A-Za-z]*\\s*[- ]\\s*(\\d{2,4})\\b");
     for (var r = 0; r < pageTexts.length; r++){
       var pg = pageTexts[r] || "";
-      if (!/LIST OF EFFECTIVE TEMPORARY|Ident\.?:\s*LETR-/i.test(pg)) continue;
+      if (!/LIST OF EFFECTIVE TEMPORARY|Ident\.?:\s*(?:PLP-)?LETR-/i.test(pg)) continue;
       pg.split("\n").forEach(function(line){
         var lm = rowRe.exec(line);
         if (!lm) return;
         var n = parseInt(clean(lm[1]), 10);
         if (isFinite(n)) letrCache[n] = fmtDate(lm[2], lm[3], lm[4]);
       });
+      /* The TR number and its issue date are separate table columns
+         and can extract onto adjacent lines ("TR-02" then
+         "31-DEC-26"), so also match across line breaks. The
+         carried-forward bullets ("• TR-16 Introduction of …") have
+         no date straight after the number and never match. */
+      var flatRe = /\bTR[-\s]?(\d{1,3})(?!\d)\s+(\d{1,2})\s*[- ]\s*([A-Za-z]{3})[A-Za-z]*\s*[- ]\s*(\d{2,4})\b/g, fm;
+      while ((fm = flatRe.exec(pg)) !== null){
+        var fn = parseInt(fm[1], 10);
+        if (isFinite(fn) && !letrCache[fn])
+          letrCache[fn] = fmtDate(fm[2], fm[3], fm[4]);
+      }
     }
     return letrCache;
   }
@@ -8280,21 +8397,63 @@ function restoreCache(record, notice){
     .catch(function(){ result.pdf = null; })
     .then(function(){ commitDoc(result, {}); });
 }
-function headMelPdf(){
-  return fetch("mel.pdf", {method:"HEAD", cache:"no-store"}).then(function(res){
-    return {ok:res.ok, status:res.status,
+/* Where the site MEL can live, in order: mel.pdf beside this page
+   (the published website, replaced by hand per revision), then the
+   copy bundled with this build at assets/mel.pdf (the Space, which
+   has no file beside the page). The first that answers is used and
+   remembered for the download; source stays "mel.pdf" either way,
+   so Saved/check-for-update wording is unchanged. */
+var SITE_MEL_URLS = ["mel.pdf", "assets/mel.pdf"];
+var siteMelUrl = "";
+function headOneMelPdf(url){
+  return fetch(url, {method:"HEAD", cache:"no-store"}).then(function(res){
+    return {ok:res.ok, status:res.status, url:url,
             etag:res.headers.get("etag") || "",
             lastModified:res.headers.get("last-modified") || "",
             length:Number(res.headers.get("content-length")) || 0,
             type:res.headers.get("content-type") || ""};
   });
 }
-function downloadMelPdf(){
-  state.cancelLoad = false;
+function headMelPdf(){
+  /* A candidate only counts as the site MEL when HEAD answers OK
+     with a PDF-ish type. An OK with an HTML type is a single-page
+     fallback answering for a file that is not there (mel.pdf beside
+     the page inside the Space), so it must not shadow the bundled
+     assets/mel.pdf; likewise a 405/501 (HEAD unsupported) proves
+     nothing about which candidate exists, so the other candidate
+     gets its chance first and the 405 one is only a fallback that
+     the download then verifies by content. */
+  function definitive(head){
+    return head.ok && (!head.type || /pdf|octet-stream/i.test(head.type));
+  }
+  function headUnsupported(head){
+    return head.status === 405 || head.status === 501;
+  }
+  return headOneMelPdf(SITE_MEL_URLS[0]).then(function(head){
+    if (definitive(head)){ siteMelUrl = head.url; return head; }
+    return headOneMelPdf(SITE_MEL_URLS[1]).then(function(head2){
+      if (definitive(head2)){ siteMelUrl = head2.url; return head2; }
+      if (headUnsupported(head)){ siteMelUrl = head.url; return head; }
+      if (headUnsupported(head2)){ siteMelUrl = head2.url; return head2; }
+      return head2;
+    }).catch(function(){
+      if (headUnsupported(head)){ siteMelUrl = head.url; return head; }
+      return head;
+    });
+  }).catch(function(err){
+    return headOneMelPdf(SITE_MEL_URLS[1]).then(function(head2){
+      if (definitive(head2) || headUnsupported(head2)){
+        siteMelUrl = head2.url; return head2;
+      }
+      throw err;
+    });
+  });
+}
+function downloadMelPdfFrom(url){
   showLoading("Downloading mel.pdf…", true);
   var controller = window.AbortController ? new AbortController() : null;
   state.abortDownload = controller;
-  return fetch("mel.pdf", {cache:"no-store", signal:controller ? controller.signal : undefined})
+  return fetch(url, {cache:"no-store", signal:controller ? controller.signal : undefined})
     .then(function(res){
       if (!res.ok) return null;
       var total = Number(res.headers.get("content-length")) || 0;
@@ -8329,6 +8488,22 @@ function downloadMelPdf(){
       if (magic.indexOf("%PDF") !== 0) return null;
       return downloaded;
     });
+}
+/* Download the site MEL, verifying by content: if the chosen URL
+   answers with a 404 or a non-PDF body (an HTML fallback page),
+   the other candidate gets one try before giving up. A cancel or
+   a network failure does not fall through to the second URL. */
+function downloadMelPdf(){
+  state.cancelLoad = false;
+  var first = siteMelUrl || SITE_MEL_URLS[0];
+  var second = first === SITE_MEL_URLS[0] ? SITE_MEL_URLS[1] : SITE_MEL_URLS[0];
+  return downloadMelPdfFrom(first).then(function(downloaded){
+    if (downloaded){ siteMelUrl = first; return downloaded; }
+    return downloadMelPdfFrom(second).then(function(downloaded2){
+      if (downloaded2) siteMelUrl = second;
+      return downloaded2;
+    });
+  });
 }
 function headMatchesCache(head, cache){
   if (head.etag && cache.etag) return head.etag.replace(/^W\//, "") === cache.etag.replace(/^W\//, "");
@@ -8370,6 +8545,70 @@ function loadSiteMel(cache){
     return null;
   });
 }
+/* Replace a device upload older than the bundled MEL with the
+   bundled assets/mel.pdf itself, in this same open: the stale
+   stored copy is overwritten in IndexedDB by the bundled parse, so
+   the header shows the new revision with no manual clearing and
+   later opens restore the bundled copy directly. Only the bundled
+   URL is tried — never the mel.pdf beside the page, which could be
+   older than the upload. Where there is no bundled copy (the
+   website export), or it cannot be fetched, the upload is restored
+   untouched and the check simply runs again next open. */
+function loadBundledMel(cache){
+  function keepUpload(notice){
+    state.loading = false;
+    state.uploadError = "";
+    return restoreCache(cache, notice);
+  }
+  return headOneMelPdf("assets/mel.pdf").catch(function(){
+    /* HEAD itself failed (blocked or unsupported): still earn the
+       GET below, whose %PDF check is the real proof. */
+    return {ok:true, status:0, url:"assets/mel.pdf", etag:"",
+            lastModified:"", length:0, type:""};
+  }).then(function(head){
+    /* HEAD is only a gate, never the proof: an OK answer (even with
+       an HTML type, which a fallback page would also give), or a
+       server that refuses HEAD, still earns one GET whose bytes
+       must start with %PDF. A plain 404 means no bundled copy. */
+    if (!head.ok && head.status !== 405 && head.status !== 501)
+      return keepUpload();
+    var headSaidPdf = head.ok && (!head.type || /pdf|octet-stream/i.test(head.type));
+    state.cancelLoad = false;
+    return downloadMelPdfFrom("assets/mel.pdf").then(function(downloaded){
+      if (!downloaded){
+        return keepUpload(headSaidPdf
+          ? "The bundled MEL update could not be downloaded — showing the " +
+            "copy uploaded on this device. It will retry next open."
+          : undefined);
+      }
+      siteMelUrl = "assets/mel.pdf";
+      if (cache && cache.fingerprint === fingerprint(downloaded.buf)){
+        cache.source = "mel.pdf";
+        cache.etag = downloaded.meta.etag;
+        cache.lastModified = downloaded.meta.lastModified;
+        return idbPut(cache).catch(function(){}).then(function(){
+          return restoreCache(cache);
+        });
+      }
+      return loadFromBytes(downloaded.buf,
+        {source:"mel.pdf", etag:downloaded.meta.etag,
+         lastModified:downloaded.meta.lastModified}, {})
+        .then(function(result){
+          var updated = "Updated to the bundled MEL Issue 20 Rev 00 TR 02 · " +
+            "31 Dec 2026 — it replaces the older copy uploaded on this device.";
+          state.notice = state.notice ? updated + " " + state.notice : updated;
+          renderAll();
+          return result;
+        });
+    });
+  }).catch(function(err){
+    if (err && (err.name === "AbortError" || err.message === "cancelled"))
+      return keepUpload("Bundled MEL update cancelled — showing the copy " +
+        "uploaded on this device. It will retry next open.");
+    return keepUpload("The bundled MEL update could not be downloaded — " +
+      "showing the copy uploaded on this device. It will retry next open.");
+  });
+}
 function init(){
   loadGlobalPrefs();
   var nav = loadNav();
@@ -8392,6 +8631,16 @@ function init(){
   });
   showLoading("Opening MEL Navigator…", false);
   idbGet().then(function(cache){
+    var isHttp = location.protocol === "http:" || location.protocol === "https:";
+    /* A device upload older than the MEL bundled with this build
+       gives way to the bundled copy in this same open, whatever
+       format its cache record is in — checking this before the
+       reparse below matters, or a stale upload parsed by an older
+       build would be shown once more before updating. An upload at
+       or beyond the bundled revision still wins (see below), and
+       where no bundled copy can be fetched the upload is kept. */
+    if (isHttp && uploadGivesWayToBundled(cache))
+      return loadBundledMel(cache);
     /* A cache parsed by an older build (before alert colours,
        blank filler pages stripped from item cards, or table
        columns kept apart) is reparsed once from its own PDF bytes;
@@ -8411,11 +8660,12 @@ function init(){
        this page: it is restored as-is on every open, so a newer
        revision someone uploaded stays in place after refresh
        instead of reverting to the site file. It only gives way
-       when they delete it or tap "Use mel.pdf beside this page
-       instead" in Saved. Clearing the browser's site data still
+       when they delete it, tap "Use mel.pdf beside this page
+       instead" in Saved, or a newer MEL is bundled with a later
+       build (above). Clearing the browser's site data still
        removes it, like any device-local copy. */
-    if (cache && cache.source === "upload") return restoreCache(cache);
-    var isHttp = location.protocol === "http:" || location.protocol === "https:";
+    if (cache && cache.source === "upload")
+      return restoreCache(cache);
     if (!isHttp){
       if (cache) return restoreCache(cache);
       state.loading = false; renderAll(); return null;
@@ -9470,7 +9720,14 @@ window.MELApp = {parseMelPages:parseMelPages, listItems:listItems, searchEcam:se
                  buildContentsTree:buildContentsTree,
                  melContentsEntries:melContentsEntries,
                  opsContentsEntries:opsContentsEntries,
-                 itemDetail:itemDetail, state:state};
+                 itemDetail:itemDetail, guessRevision:guessRevision,
+                 revisionRank:revisionRank, rankBelow:rankBelow,
+                 cachedRevisionRank:cachedRevisionRank,
+                 uploadGivesWayToBundled:uploadGivesWayToBundled,
+                 bundledMelRank:BUNDLED_MEL_RANK,
+                 aliasAnchorByReg:aliasAnchorByReg, regInVariant:regInVariant,
+                 extractPages:extractPages,
+                 state:state};
 
 init();
 })();
